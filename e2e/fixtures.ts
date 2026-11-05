@@ -48,6 +48,15 @@ export const test = base.extend<{
     });
     await use(context);
   },
+  // A route's handler still at work as a test ends, on a request the page sent late
+  // (route.fetch on a U1, a fulfill on a resent save), would throw "Test ended" and fail
+  // the worker's next test instead, or end its batch. Unrouted first, its outcome is
+  // dropped: it no longer belongs to any test. Waiting for it could hold the teardown
+  // of a failed test on a fetch without a time limit.
+  page: async ({ page }, use) => {
+    await use(page);
+    if (!page.isClosed()) await page.unrouteAll({ behavior: "ignoreErrors" });
+  },
   signIn: async ({ page, baseURL }, use) => {
     await use(async (email, password = DEMO_PASSWORD) => {
       // The page's request context shares its cookies, so the page is signed in too.

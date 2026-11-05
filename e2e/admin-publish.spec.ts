@@ -1,9 +1,8 @@
 import { fileURLToPath } from "node:url";
-import AxeBuilder from "@axe-core/playwright";
 import type { AdminTemplateList } from "@moonx/schemas";
 import type { Page } from "@playwright/test";
 import { WEB_ORIGIN } from "./env";
-import { demo, expect, test } from "./fixtures";
+import { demo, expect, expectNoAxeViolations, test } from "./fixtures";
 
 // 26 and 27 (design-spec 6.17): the operator imports a template file, edits the draft it
 // makes, checks it, and publishes it, as the release steps do with the BCDX files (04).
@@ -16,18 +15,6 @@ const selfAnalysisFile = fileURLToPath(
 );
 
 test.describe.configure({ mode: "serial" });
-
-async function expectNoAxeViolations(page: Page) {
-  // A pending Button's spinner leaves React Aria's announcement in the live region for
-  // 7 seconds; the page is checked once it has gone.
-  await expect(
-    page.locator("[data-live-announcer] [aria-labelledby]"),
-  ).toHaveCount(0, { timeout: 10_000 });
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-    .analyze();
-  expect(violations).toEqual([]);
-}
 
 /** The self analysis's draft, which the first step made. */
 async function draftOf(page: Page) {

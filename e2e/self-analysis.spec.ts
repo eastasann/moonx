@@ -1,4 +1,3 @@
-import AxeBuilder from "@axe-core/playwright";
 import type { Me } from "@moonx/schemas";
 import type { Browser, Page } from "@playwright/test";
 import {
@@ -6,6 +5,7 @@ import {
   test as base,
   demo,
   expect,
+  expectNoAxeViolations,
   nextAddress,
   operatorInvited,
   teamWithMember,
@@ -32,30 +32,6 @@ const phone = {
   isMobile: true,
 };
 const desktop = { viewport: { width: 1440, height: 900 } };
-
-async function expectNoAxeViolations(page: Page) {
-  // A dialog, tray or panel fading in or out has its words part-transparent, which axe
-  // reads as low contrast: the page is checked once overlays have settled.
-  await expect(page.locator("[data-entering], [data-exiting]")).toHaveCount(0);
-  await page.waitForFunction(() =>
-    document
-      .getAnimations()
-      .every(
-        (animation) =>
-          !(animation instanceof CSSTransition) ||
-          animation.playState !== "running",
-      ),
-  );
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-    .analyze();
-  expect(
-    violations.map((violation) => ({
-      id: violation.id,
-      targets: violation.nodes.map((node) => node.target.join(" ")),
-    })),
-  ).toEqual([]);
-}
 
 /** A browser of its own, as someone else on another device. */
 async function otherBrowser(browser: Browser, workerIndex: number) {
@@ -427,10 +403,9 @@ test.describe("10 and 11 on a phone", () => {
       tabBox?.y ?? 0,
     );
     expect(box?.y ?? 0).toBeGreaterThan(600);
-    // axe's target-size flags a row the fold cuts under the fixed bar: checked scrolled
-    // to the end, where none is (as settings.spec.ts and ai.spec.ts do).
-    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-    await expectNoAxeViolations(page);
+    // axe's target-size flags a row the fold cuts under the fixed bar: checked at the
+    // end, where none is.
+    await expectNoAxeViolations(page, { atEnd: true });
     await start.click();
     await expect(page).toHaveURL(/\/self-analysis\/WHY/);
     await expect(
@@ -440,7 +415,6 @@ test.describe("10 and 11 on a phone", () => {
       page.getByRole("button", { name: "Question 1 of 2" }),
     ).toBeVisible();
     await expect(page.getByRole("textbox")).toBeFocused();
-    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-    await expectNoAxeViolations(page);
+    await expectNoAxeViolations(page, { atEnd: true });
   });
 });

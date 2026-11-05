@@ -1,8 +1,13 @@
-import AxeBuilder from "@axe-core/playwright";
 import type { AdminTemplateList, Me } from "@moonx/schemas";
 import type { Page } from "@playwright/test";
 import { WEB_ORIGIN } from "./env";
-import { demo, expect, test, workspaceOf } from "./fixtures";
+import {
+  demo,
+  expect,
+  expectNoAxeViolations,
+  test,
+  workspaceOf,
+} from "./fixtures";
 
 // M8 Update template and the band of 10, 13 and 20 (design-spec 6.0.7・6.0.1・6.0.5): the
 // operator publishes a validation version without one of its questions, and a plan
@@ -19,24 +24,6 @@ const phone = {
   hasTouch: true,
   isMobile: true,
 };
-
-async function expectNoAxeViolations(page: Page) {
-  // A dialog fading in has its words part-transparent, which axe reads as low contrast;
-  // a pending Button's announcement stays in the live region for 7 seconds.
-  await expect(page.locator("[data-entering], [data-exiting]")).toHaveCount(0);
-  await expect(
-    page.locator("[data-live-announcer] [aria-labelledby]"),
-  ).toHaveCount(0, { timeout: 10_000 });
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-    .analyze();
-  expect(
-    violations.map((violation) => ({
-      id: violation.id,
-      targets: violation.nodes.map((node) => node.target.join(" ")),
-    })),
-  ).toEqual([]);
-}
 
 /** The versions of the `kind` template, as AD1 lists them for the operator. */
 async function versionsOf(page: Page, kind: string) {

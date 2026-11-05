@@ -3413,7 +3413,7 @@ GitHub のランナー（ubuntu-latest。4 vCPU・16 GB）で通るようにし�
 
 ## Step 41g: CI の E2E の axe のコントラストの不安定な失敗
 
-Status:
+Status: done 2026-11-06
 
 ```
 PR #12 の最後の ci.yml（実行 42043974539、847ec68、2026-11-05）で、E2E の1件が落ちた: validation.spec.ts:1469「17, 18 and 19 on

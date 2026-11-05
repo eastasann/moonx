@@ -1,10 +1,10 @@
-import AxeBuilder from "@axe-core/playwright";
 import type { Me } from "@moonx/schemas";
 import type { Page } from "@playwright/test";
 import { WEB_ORIGIN } from "./env";
 import {
   demo,
   expect,
+  expectNoAxeViolations,
   expectRingAroundText,
   inviteToBcdx,
   linkMailedTo,
@@ -27,19 +27,6 @@ const phone = {
 
 const INVALID_INVITATION =
   "This invitation is invalid or expired. Ask the person who invited you for a new one.";
-
-async function expectNoAxeViolations(page: Page) {
-  // A Button pending as its screen went (Sign up, Join) left React Aria's announcement of
-  // its spinner, by the spinner's id, in the live region; React Aria clears it after
-  // 7 seconds. The page is checked once it has.
-  await expect(
-    page.locator("[data-live-announcer] [aria-labelledby]"),
-  ).toHaveCount(0, { timeout: 10_000 });
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-    .analyze();
-  expect(violations).toEqual([]);
-}
 
 /** The signed-in user of the page (U1). */
 async function meOf(page: Page) {

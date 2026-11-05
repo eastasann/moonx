@@ -15,7 +15,7 @@ Claude Code のチャットに1つずつコピペして使う（`/draft:implemen
 2. PWA（Step 36）
 3. 仕上げ（Step 37〜39）: 受入スイート・カバレッジ・docs との突き合わせ。公開の前に行う
 4. インフラと CI/CD（Step 40〜41）
-5. 公開（Step 42〜44）: 29・30 の本文（BCDX が用意する）と、人の操作（アカウント・課金・DNS・承認）が要る。無人ループはここで止まる。
+5. 公開（Step 42〜44）: 29・30 のページ（本文は apps/web/src/content/ にある）と、人の操作（アカウント・課金・DNS・承認）が要る。無人ループは Step 43 の前で止まる。
    29 プライバシーポリシーと 30 サポートは本文が無いと作れないので、画面の段階ではなくここ（Step 42）で作る
 
 **チャット分割の目安:** 1ステップ = 1チャット。どのステップも、読む docs が1チャットに余裕を持って収まる大きさにしてある（プロトタイプでは、大きすぎるステップで仕様が劣化した）。
@@ -3411,29 +3411,74 @@ GitHub のランナー（ubuntu-latest。4 vCPU・16 GB）で通るようにし�
 
 ---
 
+## Step 41g: CI の E2E の axe のコントラストの不安定な失敗
+
+Status:
+
+```
+PR #12 の最後の ci.yml（実行 42043974539、847ec68、2026-11-05）で、E2E の1件が落ちた: validation.spec.ts:1469「17, 18 and 19 on
+a phone › 17: a row in a sheet; the totals from the summary bar」の expectNoAxeViolations（e2e/fixtures.ts）が color-contrast を出した。
+同じコードの前の実行（42036028923、dfdb1bd）では通っている。遅いランナーでときどき落ちる検査を、原因を突き止めて直してください。
+
+分かっていること（実行のアーティファクト e2e-test-results のトレース。gh run download 42043974539 -n e2e-test-results で取れる）:
+- 対象: .moon_labelColor_unclassified、p、SegmentedControl の3つの item（role=radio）、.FauPicker_evidence > span:nth-child(1)。どれも
+  シート「Edit cost row」の F/A/U の選択の中
+- 時刻: 行を押す → 約0.45秒後に Amount を fill → 約0.25秒後に F/A/U の group が見える → expectNoAxeViolations の待ち（live region・
+  [data-entering]/[data-exiting]・走っている CSSTransition）が通る → axe の runPartial（約0.7秒）。自動保存（1秒の待ち）より前
+- 待ちは、走っている CSSTransition をその瞬間に1回だけ見る。CSSAnimation と、待ちの後に始まる変化は見ない。SegmentedControl の
+  選択の印は inset-inline-start・width・height・background-color を transition する（choice.css.ts）
+- expectNoAxeViolations は、違反の対象の要素だけを出し、axe が測った色とコントラスト比を出さない
+
+やること:
+1. ランナーと同じ条件（Step 41f の 4 CPU のコンテナ）で、この検査を繰り返して再現し、axe が測った前景・背景の色とコントラスト比を
+   出して、何が色を変えていたかを突き止める。expectNoAxeViolations は、落ちたときに色とコントラスト比も出すようにする
+2. 原因を直す。axe の検査の範囲と規則は減らさない。待つなら、何が終わるのを待つかをはっきりさせ、ほかの axe の検査にも同じ
+   原因が無いかを確かめる（同じ待ちを使うすべての呼び出し）
+3. 1 の条件で、その spec と components.spec.ts の axe の検査を繰り返して、落ちないことを確かめる
+
+まだ作らないもの: Step 42〜44 の対象。GitHub への push はしない（ユーザーのセッションが行う）。
+
+1〜3 が閉じ、make test・make test-e2e・make typecheck・make lint・make doc-lint が通る状態をゴールとする（make test-api には
+PostgreSQL 17 のクライアントが要る。03 1章）。独立のレビューは観点ごとに分けて同時に起動する（/draft:implement）。
+
+完了の前に、参照した docs の決まりを節ごとに実装とテストに突き合わせ、合わない所は実装を直す（docs を実装に合わせて弱めない）。
+仕様を弱める変更は、無人ループでも自分で決めずに止める（blocked と理由）。弱めずに直せる docs の欠けや食い違いは CLAUDE.md と /draft:implement の決まりに従う。
+完了報告とコミットの本文に、自分で決めたこと（決めたこと・理由・ほかの選択肢と採らなかった理由・読んだのに書かれていなかった docs の箇所）をすべて書く。
+```
+
+---
+
 ## Step 42: 29 プライバシーポリシー・30 サポート
 
 Status:
 
 ```
 29 プライバシーポリシーと 30 サポートのページを作り、ほかの画面からのリンクをつないでください。
-本文は BCDX が用意する英語の文章（design-spec 9.2）。本文が apps/web/src/content/ に無ければ、仮の文は書かずにこのステップを
-blocked にし、理由（BCDX の本文待ち）を書く。本文がそろってから進める。
+本文は apps/web/src/content/privacy.md と support.md にある（SDD 9章「規約のページの本文」。2026-11-05 のユーザーの決定で、運営者を dwnfrc と書き、
+問い合わせのメールアドレスは載せない）。本文の文は変えない。本文の事実がこの版の決まりやコードと違うと分かったら、コードが決まりと
+違うならコードを直し、決まりが変わっていたら本文を直して、直した所を完了報告とコミットの本文に挙げる。
 
 参照:
-- docs/design-spec.md 3.1（29・30）・9.2
+- docs/design-spec.md 3.1（29・30）・6.16（アカウントの削除）・6.17
 - docs/screen_flow.mermaid
-- docs/02-01_system-design-doc.md 4章・9章（規約のページの本文）・ADR-004（/privacy・/support をビルドのときに HTML にする）
+- docs/02-01_system-design-doc.md 4章・5.4（U7）・5.5・7.2（個人情報）・9章（規約のページの本文）・ADR-004（/privacy・/support をビルドのときに HTML にする）
 - docs/03_dev-setup.md 1章（29・30 に使うデザインのスキル）
 
 やること:
 1. apps/web/src/content/ の Markdown から、ビルドのときに 29・30 の HTML を作る
 2. 1・2 のフッターと 4 からのリンクをつなぐ
 3. テスト: E2E（1・2・4 から 29・30 が開く。29・30 の axe の検査。SDD 10章の「主要な画面」）、make build-web で HTML ができること
+4. アカウントの削除の欠けを直す: design-spec 6.16 はアカウントを消すとメールアドレスを消すとし、29 の本文も「Your email address is
+   also removed from invitations sent to you.」と書くが、apps/api/src/account-deletion.ts は、その人が送った招待を取り消すだけで、
+   その人あてに送られた招待（invitations の行）のメールアドレスを残す。その人あての招待からもメールアドレスを消すか、行を消す
+   （運営者の 28 と W4 の招待の一覧での見え方を design-spec 6.16・6.17 と SDD 5.5 に合わせて決め、書く）。U7 のテストを足す
+5. 29・30 の本文の事実を、この版の docs とコードに1つずつ突き合わせる（預かる情報・見える人・委託先と地域・残す期間・削除で
+   消えるもの・Cookie と端末に残すもの・画面の文言）。合わない所の扱いは上のとおり
 
 まだ staging には出さない（Step 43）。
 
-make build-web で 29・30 の HTML ができ、make test-e2e・make test-web・make typecheck・make lint が通る状態をゴールとする。
+make build-web で 29・30 の HTML ができ、4 と 5 が閉じ、make test・make test-e2e・make typecheck・make lint・make doc-lint が通る状態を
+ゴールとする（make test-api には PostgreSQL 17 のクライアントが要る。03 1章）。
 
 完了の前に、参照した docs の決まりを節ごとに実装とテストに突き合わせ、合わない所は実装を直す（docs を実装に合わせて弱めない）。
 仕様を弱める変更は、無人ループでも自分で決めずに止める（blocked と理由）。弱めずに直せる docs の欠けや食い違いは CLAUDE.md と /draft:implement の決まりに従う。

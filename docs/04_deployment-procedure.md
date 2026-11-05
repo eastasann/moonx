@@ -168,7 +168,7 @@ make deploy-record ENV=$TARGET SHA=$SHA WRITE=$GITHUB_SHA KIND=deployed
 - [ ] `apps/api/Dockerfile` の最初の `FROM`・`make install`・`make db-migrate` を変える場合: 戻せる版でも `make deploy-migrate` のコンテナで動くままにした（最初の `FROM` は digest で固定した Bun の slim のイメージ、`make db-migrate` が読む接続は `DATABASE_URL_DIRECT`、どちらも apt の make のほかに道具を足さずに動く。SDD 2章「make ターゲット」の `deploy-migrate`）
 - [ ] `infra/terraform/` の変更がある場合: 先に `make infra-apply ENV=$TARGET`（`shared` の変更なら `ENV=shared`）を済ませた
 - [ ] Better Auth の更新を含む場合: staging でログイン（メール・Google）・招待・パスワード再設定を確かめた
-- [ ] 29 プライバシーポリシーと 30 サポートの本文が入っている（BCDX が用意する。design-spec 9.2。本文が無いまま production に出さない）
+- [ ] 29 プライバシーポリシーと 30 サポートの本文が入っていて、その版の決まりとコードに合っている（SDD 9章「規約のページの本文」。本文が無いまま production に出さない）
 - [ ] staging でデプロイ後の確認（6章）が済んだ
 - [ ] 昇格の PR の本文（`make promote` が作る）を読み、production への昇格では staging での確認の結果（6章）を足した
 - [ ] production の昇格は、承認する人が `deploy.yml` を承認できる時間に出す（デプロイのジョブの前で1回。2章「production の承認」）

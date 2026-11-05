@@ -764,7 +764,7 @@ Web は環境ごとの値をビルドに入れず、API が HTML の meta 要素
 | ルート | 画面（design-spec 参照） | 補足 |
 |---|---|---|
 | `/` | 1 ランディング | ビルド時に HTML を作る |
-| `/privacy` | 29 プライバシーポリシー | 公開。ビルド時に HTML を作る。本文は BCDX が用意する文章（9章「規約のページの本文」） |
+| `/privacy` | 29 プライバシーポリシー | 公開。ビルド時に HTML を作る。本文は9章「規約のページの本文」 |
 | `/support` | 30 サポート | 同上 |
 | `/login` | 2 ログイン / 新規登録（ログイン） | `?next=<戻る先のパス>&error=<エラーコード>&requestId=<…>`（`error` は 2 に出す状態。例: `ACCOUNT_SUSPENDED`、Google のログインの失敗。`requestId` は、Google のログインの失敗の転送に API が付ける、その転送の応答のリクエスト ID（8.3）。想定外のエラーの `Ref` に使う。5.4） |
 | `/forgot-password` | 2（パスワード再設定のメールを送る） | |
@@ -2620,7 +2620,7 @@ design-spec 2.1（ロール）・2.2（権限マトリクス）・3章（認証�
 | 実行環境 | `Intl.NumberFormat` / `Intl.DateTimeFormat` を使う（ブラウザと Bun） |
 | 文字の表示 | 日本語・タガログ語・Hiligaynon の混在を表示できるフォント（06_design-tokens.json の代替フォント。PDF にも埋め込む。ADR-012） |
 | テンプレートの中身 | 設問・EXAMPLE・ガイダンスは1言語（英語）でテンプレートに持ち、UI の多言語化とは別に扱う（design-spec 1.2） |
-| 規約のページの本文 | 29 プライバシーポリシーと 30 サポートの本文は、BCDX が用意する英語の文章をそのまま Markdown のファイルで持つ（`apps/web/src/content/`。ビルド時に HTML にする）。法的な文章を1つのまとまりで扱うため、カタログに分けて入れない。見出し・ナビ・リンクの文言はカタログに置く |
+| 規約のページの本文 | 29 プライバシーポリシーと 30 サポートの本文は、英語の文章を Markdown のファイルで持つ（`apps/web/src/content/privacy.md`・`support.md`。ビルド時に HTML にする）。本文は moonx の運営者を dwnfrc と書き、問い合わせのメールアドレスを載せない（依頼と質問は、招待した人を通して運営者に届ける。どれも 2026-11-05 のユーザーの決定）。本文に書く事実（預かる情報・見える人・委託先と地域・残す期間・削除で消えるもの）は、この文書と design-spec の決まりと同じにし、決まりやコードが変わったら本文も直す。法的な文章を1つのまとまりで扱うため、カタログに分けて入れない。見出し・ナビ・リンクの文言はカタログに置く |
 | React Aria の文言 | React Aria が部品の中に持つ英語の文言のうち、部品から上書きできるものは `components` のカタログに置き、`packages/ui-web` の部品が React Aria に渡す（Picker のプレースホルダー「Select an item」、日付の欄のプレースホルダー「mm」「dd」「yyyy」、SearchField の「Clear search」、ComboBox の「Show suggestions」と候補の一覧の名前「Suggestions」、DatePicker の「Calendar」、カレンダーの「Previous」「Next」、TagGroup の「Remove」、Toast の閉じるボタンの「Close」とトーストの領域の名前（「1 notification.」。件数の複数形はカタログ）、Breadcrumbs の一覧の名前「Breadcrumbs」、Tree の枝を開閉するボタンの「Expand」「Collapse」）。上書きできないもの（React Aria の内部で作り、部品から渡す口が無い）は、React Aria の英語（en-US）の文言をそのまま使う（2026-10-16 のユーザーの決定）: Popover とトレイと、閉じられる Dialog（`isDismissable`）と、Panel の引き出しとトレイと、MentionTextArea のトレイの「Dismiss」（読み上げだけのボタン）、日付の欄の名前（month・day・year）と値の読み上げ（月の欄の「9 – September」）と空の欄の「Empty」、選んだ日付の読み上げ（「Selected Date: …」）、カレンダーの日の読み上げ（「Today, …」「… selected」）、カレンダーの名前・読み上げだけの見出し・月を移ったときの知らせ（どれも表示中の月）と、読み上げだけの「Next」のボタン（見える「Previous」「Next」はカタログの文言）、ComboBox の読み上げ（候補の数・フォーカスした候補・「…, selected」）、TagGroup のタグの説明（「Press Delete to remove tag.」）、TableView・ListView・CardView・Tree で選んだときの読み上げ（「… selected.」「… not selected.」と選んだ数）。部品を足すときも同じ基準で分け、上書きできないものをこの一覧に足す |
 | 確認用ページ | `packages/ui-web/src/preview/`（`/dev/components`）は開発専用で、英語の文字列を直接持つ。この章の「UI の文言はカタログに置く」の対象外（`scripts/check-screens.ts` は `apps/web/src` だけを見る） |
 | 言語を足すとき | `locales/<lang>/` を足し、`users.locale` 列と 4 アカウント設定の言語の選択を足す（今は作らない） |

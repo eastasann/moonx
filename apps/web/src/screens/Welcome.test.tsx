@@ -192,6 +192,12 @@ describe("2 Sign up from an invitation (design-spec 6.16)", () => {
     const email = within(form).getByRole("textbox", { name: /Email/ });
     expect((email as HTMLInputElement).value).toBe("new.member@bcdx.example");
     expect(email.hasAttribute("readonly")).toBe(true);
+    // 2's foot (design-spec 6.16), inside PageFrame's main.
+    expect(
+      within(document.querySelector("footer") as HTMLElement)
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("href")),
+    ).toEqual(["/privacy", "/support"]);
     const name = within(form).getByRole("textbox", { name: /Display name/ });
     await user.type(name, "x".repeat(61));
     await user.tab();

@@ -824,6 +824,43 @@ describe("9 Workspace Settings (design-spec 6.16)", () => {
     ]);
   });
 
+  test("All: an invitation sent to an account since deleted names Deleted user, with nothing to send (6.16)", async () => {
+    const user = userEvent.setup();
+    const accepted: Invitation = {
+      ...pending,
+      id: "4b2e8f1a-7777-4777-8777-777777777777",
+      email: null,
+      status: "accepted",
+      acceptedAt: "2026-10-21T02:00:00.000Z",
+    };
+    const cancelled: Invitation = {
+      ...pending,
+      id: "4b2e8f1a-8888-4888-8888-888888888888",
+      email: null,
+      status: "revoked",
+    };
+    settingsApi({
+      answer: ({ method, path }) =>
+        method === "GET" && path === `${invitationsPath}?status=all`
+          ? Response.json({ items: [pending, accepted, cancelled] })
+          : undefined,
+    });
+    renderApp(base);
+    await screen.findByText("new.member@bcdx.example");
+    await user.click(screen.getByRole("radio", { name: "All" }));
+    const rows = (await screen.findAllByText("Deleted user")).map(
+      (title) => title.closest("li") as HTMLElement,
+    );
+    expect(rows).toHaveLength(2);
+    const [first, second] = rows as [HTMLElement, HTMLElement];
+    expect(within(first).getByText("Member · accepted Oct 21")).toBeTruthy();
+    expect(
+      within(second).getByText("Member · sent Oct 20 · cancelled"),
+    ).toBeTruthy();
+    expect(within(first).queryByRole("button")).toBeNull();
+    expect(within(second).queryByRole("button")).toBeNull();
+  });
+
   test("no invitations: No pending invitations, and with All, No invitations yet", async () => {
     const user = userEvent.setup();
     const calls = settingsApi({ invitations: [] });

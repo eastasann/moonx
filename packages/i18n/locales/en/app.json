@@ -13,6 +13,10 @@
     "switchWorkspace": "Switch workspace",
     "logOut": "Log out"
   },
+  "pages": {
+    "privacy": "Privacy Policy",
+    "support": "Support"
+  },
   "separator": " · ",
   "userBadge": {
     "former_member": "(former member)",

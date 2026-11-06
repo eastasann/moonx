@@ -135,7 +135,7 @@ const preferenceSpec: RowFieldsSpec<PreferenceValues> = {
  * account. Outside any workspace, the frame stands in the one last opened.
  */
 export function AccountScreen() {
-  const { t } = useTranslation(["settings"]);
+  const { t } = useTranslation(["settings", "app"]);
   const { me } = useWorkspace();
   useDocumentTitle(t("settings:account.title"));
   const { requestLogOut, confirmation } = useLogOutRequest();
@@ -203,6 +203,21 @@ export function AccountScreen() {
               </Text>
             ),
             content: <MembershipList me={me} ownerships={ownerships} />,
+          },
+          {
+            id: "about",
+            title: t("settings:account.about.title"),
+            description: (
+              <Text variant="body-sm" tone="secondary">
+                {t("settings:account.about.lead")}
+              </Text>
+            ),
+            content: (
+              <Stack gap="space-200">
+                <Link href="/privacy">{t("app:pages.privacy")}</Link>
+                <Link href="/support">{t("app:pages.support")}</Link>
+              </Stack>
+            ),
           },
           {
             id: "log-out",

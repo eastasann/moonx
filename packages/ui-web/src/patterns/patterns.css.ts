@@ -1220,22 +1220,26 @@ export const slidePosition = style({
 const pub = vars.layout.public;
 
 /** The public page's column: 1160px with its gutters, centred (.wrap). */
-const publicColumn = {
-  width: "100%",
-  maxWidth: `calc(${vars.layout.publicMax} + 2 * ${gutter.mobile})`,
-  marginInline: "auto",
-  paddingInline: gutter.mobile,
-  "@media": {
-    [tabletUp]: {
-      maxWidth: `calc(${vars.layout.publicMax} + 2 * ${gutter.tablet})`,
-      paddingInline: gutter.tablet,
+/** A centred column of content at most `max` wide, the page's gutters on top. */
+const centredColumn = (max: string) =>
+  ({
+    width: "100%",
+    maxWidth: `calc(${max} + 2 * ${gutter.mobile})`,
+    marginInline: "auto",
+    paddingInline: gutter.mobile,
+    "@media": {
+      [tabletUp]: {
+        maxWidth: `calc(${max} + 2 * ${gutter.tablet})`,
+        paddingInline: gutter.tablet,
+      },
+      [desktopUp]: {
+        maxWidth: `calc(${max} + 2 * ${gutter.desktop})`,
+        paddingInline: gutter.desktop,
+      },
     },
-    [desktopUp]: {
-      maxWidth: `calc(${vars.layout.publicMax} + 2 * ${gutter.desktop})`,
-      paddingInline: gutter.desktop,
-    },
-  },
-} as const;
+  }) as const;
+
+const publicColumn = centredColumn(vars.layout.publicMax);
 
 /** A public page's body text is 16px at every width (s01-landing.html body). */
 export const publicRoot = style({
@@ -1417,31 +1421,49 @@ export const publicCloseAction = style({
   "@media": { [tabletUp]: { marginInlineStart: "auto" } },
 });
 
-/** The foot: a hairline across, "moonx" and the links at the end (s01 footer). */
+/**
+ * The foot of J and of 2's B (s01 footer): a hairline across, "moonx" and the links at
+ * the end. From the tablet breakpoint up it rests on the bottom of a page shorter than the
+ * window; a phone's B keeps it under the form, above the actions held at the bottom.
+ */
 export const publicFooter = style({
   borderBlockStart: `${vars.borderWidth.hairline} solid ${vars.color.border.hairline}`,
+  "@media": { [tabletUp]: { marginBlockStart: "auto" } },
 });
 
-export const publicFooterInner = style({
-  ...publicColumn,
-  ...typography("callout"),
-  display: "flex",
-  flexDirection: "column",
-  alignItems: "flex-start",
-  // "moonx" at the start whether or not the links follow it (they push to the end).
-  justifyContent: "flex-start",
-  gap: pub.footerGapMobile,
-  paddingBlock: pub.footerPaddingYMobile,
-  color: vars.color.text.secondary,
-  "@media": {
-    ...publicColumn["@media"],
-    [tabletUp]: {
-      ...publicColumn["@media"][tabletUp],
-      flexDirection: "row",
-      alignItems: "center",
-      gap: pub.footerGap,
-      minHeight: pub.footerHeight,
-      paddingBlock: 0,
+const footColumn = (column: ReturnType<typeof centredColumn>) =>
+  ({
+    ...column,
+    "@media": {
+      ...column["@media"],
+      [tabletUp]: {
+        ...column["@media"][tabletUp],
+        flexDirection: "row",
+        alignItems: "center",
+        gap: pub.footerGap,
+        minHeight: pub.footerHeight,
+        paddingBlock: 0,
+      },
+    },
+  }) as const;
+
+/** The foot's line in the page's column: J's public column, or B's form column. */
+export const publicFooterInner = recipe({
+  base: {
+    ...typography("callout"),
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "flex-start",
+    // "moonx" at the start whether or not the links follow it (they push to the end).
+    justifyContent: "flex-start",
+    gap: pub.footerGapMobile,
+    paddingBlock: pub.footerPaddingYMobile,
+    color: vars.color.text.secondary,
+  },
+  variants: {
+    column: {
+      public: footColumn(publicColumn),
+      form: footColumn(centredColumn(vars.layout.formColumnMax)),
     },
   },
 });

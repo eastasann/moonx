@@ -350,7 +350,7 @@ export const invitations = pgTable(
     workspaceId: uuid().references(() => workspaces.id, {
       onDelete: "cascade",
     }), // null = an invitation without a workspace
-    email: text().notNull(),
+    email: text(), // null = removed when the account it was sent to was deleted (SDD 5.4 U7)
     role: workspaceRole(),
     grantsAdmin: boolean().notNull().default(false), // true = whoever accepts becomes an operator. Only `make admin-create` sets it, and only without a workspace
     tokenHash: text().notNull().unique("invitations_token_hash_unique"), // SHA-256. The token itself is never stored
@@ -371,6 +371,10 @@ export const invitations = pgTable(
     check(
       "invitations_admin_without_workspace",
       sql`not ${t.grantsAdmin} or ${t.workspaceId} is null`,
+    ),
+    check(
+      "invitations_pending_email",
+      sql`${t.status} <> 'pending' or ${t.email} is not null`,
     ),
   ],
 );

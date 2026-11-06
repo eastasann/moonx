@@ -66,6 +66,7 @@
 | Sentry の使用量 | Sentry の使用量の画面 | SDD 11章「無料枠の使用量」 |
 | Resend の送信数 | Resend の管理画面。まとめて招待する前にも見る | SDD 11章「無料枠の使用量」 |
 | メールの送信の失敗と戻り（バウンス） | Resend の管理画面 → Emails | SDD 11章「メール」。あれば 3.13 |
+| 写真の消し残し | 4章の Cloud Logging で `jsonPayload.message="photo removal failed"`（直近の7日） | 0件。あれば 3.18 |
 | Cloud Run の無料枠 | 請求のレポート（6.1 の「費用の確認」） | SDD 11章「無料枠の使用量」 |
 
 ---
@@ -460,6 +461,16 @@ for N in $(seq 1 <その実行の attempt>); do gh run view <RUN_ID> --attempt "
 
 ほかの場合は消さない（名前の書き込みのコミットが手元にも GitHub にも無い、またはその書き込みで版のファイルが名前の SHA を持つ。後者で `make promote` が止まるのは、その書き込みが `origin/main` の履歴から消えたか、`main` に squash マージでない取り込み（いくつかのコミットの push など）があったとき）。どれかの実行のどれかの試行のログに `Recorded <その名前>` があれば、`deploy.yml` が書いたもので、原因は `main` の履歴なので、その書き込みが `origin/main` から消えた・squash マージでない形で入った理由を調べて直す（`main` の保護が外れていないかも確かめる。03 5.4 H）。ログに無くても、`deploy.yml` が書かなかったことにはならない（実行は90日で消え、production の承認を待つ間にも日がたつ。記録を書いた直後に取り消された試行は名前を出さない）。どちらのときも、直せなければ5章のエスカレーション
 
+### 3.18 写真のファイルが消えずに残った
+
+**症状:** Cloud Logging に `photo removal failed`（`error`）が出ている。写真を替えたとき・消したとき・アカウントを削除したときに、DB はもう指していない写真のファイルを API が消せなかった（SDD 5.4 U3・U7。DB の変更は済んでいて、利用者には成功と答えている）。ファイルは URL を知る人にはそのまま開けるので、放っておくと、消したはずの写真が残り続ける（29 の本文に、アカウントの削除で写真が消えると書いてある）。
+
+**対処:**
+1. ログの `requestId` でその時刻の前後のログを見て（4章）、Cloud Storage の失敗か（権限・障害）を確かめる。権限なら ADR-024 のロールが Terraform のとおりかを `make infra-plan` で確かめる
+2. DB が指している写真の一覧を、Neon の SQL Editor（production のブランチ）で取る: `select avatar_url from users where avatar_url is not null;`
+3. バケットのファイルの一覧を取る: `gcloud storage ls -l gs://{GCP_PROJECT_ID}-moonx-production-avatars/`（2 の URL `https://storage.googleapis.com/{バケット}/{名前}` と `gs://{バケット}/{名前}` は同じファイル）
+4. 2 に無いファイルのうち、作られてから1時間より古いものを `gcloud storage rm` で消す（新しいものは、写真を上げている途中で DB にまだ入っていないことがある。U3 はファイルを書いてから DB を変える）
+
 ---
 
 ## 4. ログ確認方法
@@ -545,8 +556,8 @@ gcloud run services describe moonx-api-production --region=asia-southeast1 --for
 ### データが消えた・壊れたとき
 
 1. 壊し続けているなら、先に止める（API を前のリビジョンに戻す。04 5.2）
-2. Neon で、壊れる前の時点から新しいブランチを作り、中身を比べる。必要な行だけを production に戻す
-3. 全体を戻すときは、Neon の復元（Restore）で production のブランチを過去の時点に戻す。その時点より後に書かれたデータは消える。無料プランは戻せる期間が短い
+2. Neon で、壊れる前の時点から新しいブランチを作り、中身を比べる。必要な行だけを production に戻す。比べ終えたら、そのブランチを消す（アカウントの削除で消した個人情報が、ブランチに残り続けないように。バックアップは30日で消える。SDD 7.2「個人情報」）
+3. 全体を戻すときは、Neon の復元（Restore）で production のブランチを過去の時点に戻す。その時点より後に書かれたデータは消える。無料プランは戻せる期間が短い。戻す前の状態が別のブランチとして残っていれば（Neon のコンソールの Branches）、戻した結果を確かめた後でそのブランチも消す（2 と同じ理由）
 4. 戻せる期間を過ぎていたら、`pg_dump` のバックアップから戻す（6.2）
 5. 個人情報が漏れた可能性があれば、BCDX と相談して利用者に知らせる
 
@@ -573,7 +584,7 @@ gcloud run services describe moonx-api-production --region=asia-southeast1 --for
 | Better Auth のセキュリティ修正 | 公開されたら数日以内 | GitHub で better-auth の Releases と Security advisories を Watch し、Dependabot alerts を ON にしておく。上げたら staging でログイン・招待・パスワード再設定を確かめる（ADR-010） |
 | DB のバックアップの確認 | 週1回 | `db-backup.yml` が毎回成功し、バケットにファイルが増えているか（6.2） |
 | バックアップを戻す練習 | 四半期に1回 | 6.2 の「戻す練習」 |
-| 使用量・無料枠・ダッシュボードの遅さの確認 | 週1回（Cloud Run の無料枠は月1回の費用の確認で見る） | 2章「定期に見るもの」 |
+| 使用量・無料枠・ダッシュボードの遅さ・写真の消し残しの確認 | 週1回（Cloud Run の無料枠は月1回の費用の確認で見る） | 2章「定期に見るもの」 |
 | KPI の集計の確認 | 月1回 | `kpi.yml` の月1回の実行が成功しているかを見て（`gh run list --workflow=kpi.yml --limit=1`）、実行の要約の件数を運営者に渡す（04 2章・SDD 11章）。失敗していたら `gh run view <RUN_ID> --log-failed` で原因を見る（接続の失敗なら 6.2 と同じ確かめ方。`CHECK_WORKSPACE_ID` が空・UUID でないと止まるので、そのときは 03 5.4 K のとおり入れ直す） |
 | `change_history` の増え方 | 月1回 | 3.3 の SQL で大きさを見る。前の月からの増え方で、無料プランの容量（ADR-008）に届く時期を見積もる。近ければ Neon の有料プランか移行を決める（ADR-008） |
 | Sentry の issue の棚卸し | 週1回 | 新しい issue・増えている issue を見て、直すか無視するかを決める |

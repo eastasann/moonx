@@ -19,6 +19,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { InvalidInvitation } from "../components/InvalidInvitation";
+import { PageLinks } from "../components/PageLinks";
 import { failureCode, SendFailure } from "../components/SendFailure";
 import { StandaloneFrame } from "../components/StandaloneFrame";
 import { StandaloneLoading } from "../components/StandaloneLoading";
@@ -48,6 +49,7 @@ function SignUpSkeleton() {
   return (
     <FocusPattern
       header={<Heading level={1}>{t("auth:signUp.title")}</Heading>}
+      footerLinks={<PageLinks />}
     >
       <Text>{t("auth:google")}</Text>
       <Text>{t("auth:email")}</Text>
@@ -217,6 +219,7 @@ function SignUpForm({
   return (
     <StandaloneFrame>
       <FocusPattern
+        footerLinks={<PageLinks />}
         header={
           <Stack gap="space-75">
             <Text variant="caption" tone="secondary">

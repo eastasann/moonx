@@ -30,7 +30,13 @@ import { ApiError, isUniqueViolation } from "./errors";
 import { lockActiveCaller, lockInvitations } from "./lock";
 import { loadMe } from "./me";
 import { lockMembers } from "./membership";
-import { isValidInvitation, sentTo, setUpNewUser } from "./registration";
+import {
+  addressOf,
+  isValidInvitation,
+  lockValidInvitationsTo,
+  sentTo,
+  setUpNewUser,
+} from "./registration";
 
 const BY_TOKEN = "/api/v1/invitations/by-token";
 
@@ -66,12 +72,16 @@ async function findByToken(
   return invitation;
 }
 
-/** Not revoked, and not a pending invitation past its expiry (SDD 5.4 U4). */
+/**
+ * Not revoked, not a pending invitation past its expiry, and not an accepted one whose
+ * address was removed with the account it was sent to (SDD 5.4 U4, U7): that one names
+ * nobody to show it to or accept it as.
+ */
 const isUsable = (
   invitation: typeof invitations.$inferSelect,
   at: Date,
 ): boolean =>
-  invitation.status === "accepted" ||
+  (invitation.status === "accepted" && invitation.email !== null) ||
   (invitation.status === "pending" && invitation.expiresAt > at);
 
 /** What the invitation routes need from the app. */
@@ -120,7 +130,7 @@ export function invitationRoutes({
         const { invitation } = row;
         return {
           status: invitation.status === "accepted" ? "accepted" : "pending",
-          email: invitation.email,
+          email: addressOf(invitation),
           workspace: row.workspace,
           role: invitation.role,
           // A deleted inviter is no inviter, as in the invitation mail (design-spec 6.16).
@@ -139,7 +149,7 @@ export function invitationRoutes({
         detail: {
           summary: "U4 Show an invitation",
           description:
-            "Public. A revoked, expired or unknown link answers 410 INVITATION_INVALID; an accepted one answers with status accepted.",
+            "Public. A revoked, expired or unknown link answers 410 INVITATION_INVALID; an accepted one answers with status accepted, unless its address was removed with the account it was sent to (410 too).",
         },
       },
     )
@@ -151,26 +161,41 @@ export function invitationRoutes({
         const passwordHash = await context.password.hash(body.password);
         const user = await db
           .transaction(async (tx) => {
-            // Locked, so two sign-ups through one link cannot both pass the checks.
-            const invitation = await findByToken(tx, params.token, true);
+            // The address's valid invitations in the order of their ids, the link's
+            // among them (see lockValidInvitationsTo), so two sign-ups through one link
+            // cannot both pass the checks. A link no longer valid takes no lock: locked
+            // after the others, it would break the order.
+            const seen = await findByToken(tx, params.token, false);
             if (
-              invitation === undefined ||
-              invitation.status !== "pending" ||
-              invitation.expiresAt <= at
+              seen === undefined ||
+              seen.status !== "pending" ||
+              seen.expiresAt <= at
             ) {
               throw invalid();
             }
+            const locked = await lockValidInvitationsTo(
+              tx,
+              addressOf(seen),
+              at,
+            );
+            // Read again under the lock: revoked, accepted or resent with a new link
+            // meanwhile, it is not the link's any more.
+            const invitation = await findByToken(tx, params.token, false);
+            if (invitation === undefined || !locked.includes(invitation.id)) {
+              throw invalid();
+            }
+            const email = addressOf(invitation);
             const [taken] = await tx
               .select({ id: users.id })
               .from(users)
-              .where(sql`lower(${users.email}) = lower(${invitation.email})`);
+              .where(sql`lower(${users.email}) = lower(${email})`);
             if (taken !== undefined) throw emailTaken();
             const [user] = await tx
               .insert(users)
               .values({
                 // Lowercased like Better Auth's own sign-ups: it lowercases an address
                 // and then looks it up exactly, so any capital would lock the user out.
-                email: invitation.email.toLowerCase(),
+                email: email.toLowerCase(),
                 // The link came to this address, which proves it. Better Auth links a
                 // Google sign-in only to an account whose address is verified.
                 emailVerified: true,
@@ -195,6 +220,7 @@ export function invitationRoutes({
               tx,
               { id: user.id, email: user.email, displayName: body.displayName },
               at,
+              locked,
             );
             return user;
           })
@@ -244,11 +270,12 @@ export function invitationRoutes({
           if (invitation === undefined || !isUsable(invitation, at)) {
             throw invalid();
           }
-          if (!sameEmail(invitation.email, caller.email)) {
+          const invitedEmail = addressOf(invitation);
+          if (!sameEmail(invitedEmail, caller.email)) {
             throw new ApiError(
               "INVITATION_EMAIL_MISMATCH",
               "The invitation was sent to another address",
-              { invitedEmail: invitation.email },
+              { invitedEmail },
             );
           }
           if (invitation.status === "accepted") {
@@ -322,7 +349,7 @@ const emailTaken = () =>
 /** An invitation `make admin-create` issued, and the token of its link. */
 export interface AdminInvitation {
   token: string;
-  invitation: typeof invitations.$inferSelect;
+  invitation: typeof invitations.$inferSelect & { email: string };
 }
 
 /**
@@ -374,7 +401,7 @@ export async function issueAdminInvitation(
             .where(eq(invitations.id, existing.id))
             .returning();
     if (row === undefined) throw new Error("invitation write returned no row");
-    return row;
+    return { ...row, email: addressOf(row) };
   });
   return { token, invitation };
 }

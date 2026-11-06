@@ -56,6 +56,7 @@ import {
   SlowLoadingState,
   useSlowLoading,
 } from "../components/states";
+import { invitationRecipient } from "../components/UserName";
 import { WorkspaceFrame } from "../components/WorkspaceFrame";
 import {
   dashboardHref,
@@ -306,6 +307,7 @@ type MemberChange = Exclude<MemberQuestion, { kind: "leave" }>;
 interface InvitationAction {
   kind: "resend" | "cancel";
   invitationId: string;
+  /** Whom its row names ({@link invitationRecipient}), which its words say. */
   email: string;
 }
 
@@ -814,7 +816,8 @@ function Invitations() {
       ) : (
         <SettingsList aria-label={t("settings:workspace.invitations.list")}>
           {query.data.items.map((invitation) => {
-            const { id, email, status } = invitation;
+            const { id, status } = invitation;
+            const email = invitationRecipient(invitation);
             const canResend = status === "pending" || status === "expired";
             return (
               <SettingsListItem

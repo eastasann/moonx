@@ -15,6 +15,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import { PageLinks } from "../components/PageLinks";
 import { StandaloneFrame } from "../components/StandaloneFrame";
 import { dashboardHref } from "../components/workspace";
 import { signedInQuery } from "../lib/queries";
@@ -70,6 +71,7 @@ export function LandingScreen() {
             {t("landing:logIn")}
           </Button>
         }
+        footerLinks={<PageLinks />}
       >
         <PublicSection
           layout="hero"

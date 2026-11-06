@@ -122,7 +122,7 @@ const phone = {
 
 test.describe("the manifest and the icons (ADR-031)", () => {
   test("every page names the manifest and the icons", async ({ page }) => {
-    for (const path of ["/", "/login"]) {
+    for (const path of ["/", "/login", "/privacy", "/support"]) {
       await page.goto(path);
       const href = (selector: string) =>
         page.locator(selector).getAttribute("href");
@@ -250,6 +250,38 @@ test.describe("the manifest and the icons (ADR-031)", () => {
 });
 
 test.describe("the CSP of SDD 7.2 on the Web's pages", () => {
+  test("29 and 30 are built into their own HTML: the title and the whole text before any script runs", async ({
+    request,
+  }) => {
+    for (const [path, title, heading, last] of [
+      [
+        "/privacy",
+        "Privacy Policy",
+        "What we keep",
+        "When we change this policy, we update this page and the date at the top.",
+      ],
+      [
+        "/support",
+        "Support",
+        "How do I get an account?",
+        "explains what is removed and what stays.",
+      ],
+    ] as const) {
+      const response = await request.get(path);
+      expect(response.status(), path).toBe(200);
+      expect(response.headers()["content-type"]).toBe(
+        "text/html; charset=utf-8",
+      );
+      expect(response.headers()["cache-control"]).toBe("no-cache");
+      const html = await response.text();
+      expect(html).toContain(`<title>${title} · moonx</title>`);
+      expect(html).toMatch(new RegExp(`<h1[^>]*>${title}</h1>`));
+      expect(html).toContain(heading);
+      expect(html).toContain(last);
+      expect(html).toContain('<meta name="moonx-app-env" content="local">');
+    }
+  });
+
   test("refuses nothing the pages load or run: no inline script, no font as data", async ({
     page,
     signIn,
@@ -272,6 +304,12 @@ test.describe("the CSP of SDD 7.2 on the Web's pages", () => {
 
     await page.goto("/login");
     await expect(page.getByRole("heading", { name: "Log in" })).toBeVisible();
+    expect(await refused()).toEqual([]);
+
+    await page.goto("/privacy");
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Privacy Policy" }),
+    ).toBeVisible();
     expect(await refused()).toEqual([]);
 
     const workspace = await signedInUser(signIn, "pwa-csp");
@@ -475,6 +513,8 @@ test.describe("the service worker (ADR-031)", () => {
     // The landing and the pages are never kept, nor the Japanese fonts before use.
     expect(urls).not.toContain(at("/"));
     expect(urls).not.toContain(at("/index.html"));
+    expect(urls).not.toContain(at("/privacy/index.html"));
+    expect(urls).not.toContain(at("/support/index.html"));
     expect(urls.filter((url) => url.includes("/api/"))).toEqual([]);
     expect(urls.filter((url) => url.includes("ibm-plex-sans-jp-"))).toEqual([]);
 

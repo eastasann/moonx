@@ -17,6 +17,7 @@ import {
 import { MetricGroup, MetricTile } from "../components/MetricTile";
 import { MoonGlyph } from "../components/MoonGlyph";
 import { Panel, PanelFooter } from "../components/Panel";
+import { Prose } from "../components/Prose";
 import { QuestionCard } from "../components/QuestionCard";
 import { RowList, RowListItem } from "../components/RowList";
 import { Slide } from "../components/Slide";
@@ -87,6 +88,63 @@ export function DescriptionListSection() {
           </DescriptionListItem>
           <DescriptionListItem label="Market type">Mixed</DescriptionListItem>
         </DescriptionList>
+      </Specimen>
+    </Section>
+  );
+}
+
+export function ProseSection() {
+  return (
+    <Section title="Prose">
+      <Specimen name="a page read as text (29・30)">
+        <Prose
+          blocks={[
+            {
+              type: "heading",
+              level: 2,
+              children: [{ type: "text", value: "What we keep" }],
+            },
+            {
+              type: "paragraph",
+              children: [
+                {
+                  type: "strong",
+                  children: [{ type: "text", value: "Your account." }],
+                },
+                {
+                  type: "text",
+                  value:
+                    " Your email address, your display name and your time zone.",
+                },
+              ],
+            },
+            {
+              type: "heading",
+              level: 3,
+              children: [{ type: "text", value: "Who can see my work?" }],
+            },
+            {
+              type: "list",
+              items: [
+                [
+                  {
+                    type: "text",
+                    value: "People in the workspace you work in.",
+                  },
+                ],
+                [
+                  { type: "text", value: "The " },
+                  {
+                    type: "link",
+                    href: "#prose-privacy",
+                    children: [{ type: "text", value: "Privacy Policy" }],
+                  },
+                  { type: "text", value: " explains who sees what." },
+                ],
+              ],
+            },
+          ]}
+        />
       </Specimen>
     </Section>
   );

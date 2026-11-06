@@ -3450,7 +3450,7 @@ PostgreSQL 17 のクライアントが要る。03 1章）。独立のレビュ�
 
 ## Step 42: 29 プライバシーポリシー・30 サポート
 
-Status:
+Status: done 2026-11-06
 
 ```
 29 プライバシーポリシーと 30 サポートのページを作り、ほかの画面からのリンクをつないでください。
@@ -3479,6 +3479,91 @@ Status:
 
 make build-web で 29・30 の HTML ができ、4 と 5 が閉じ、make test・make test-e2e・make typecheck・make lint・make doc-lint が通る状態を
 ゴールとする（make test-api には PostgreSQL 17 のクライアントが要る。03 1章）。
+
+完了の前に、参照した docs の決まりを節ごとに実装とテストに突き合わせ、合わない所は実装を直す（docs を実装に合わせて弱めない）。
+仕様を弱める変更は、無人ループでも自分で決めずに止める（blocked と理由）。弱めずに直せる docs の欠けや食い違いは CLAUDE.md と /draft:implement の決まりに従う。
+完了報告とコミットの本文に、自分で決めたこと（決めたこと・理由・ほかの選択肢と採らなかった理由・読んだのに書かれていなかった docs の箇所）をすべて書く。
+```
+
+---
+
+## Step 42b: Cloud Run のリクエストのログに残る URL
+
+Status: blocked 2026-11-06
+仕様の決定が要る: Cloud Run のリクエストのログが URL をクエリごと残し（検索の語・運営者のメールの検索・招待と再設定のトークン）、SDD 7.2 と 29 の本文に反する。直すとアラート・runbook の調べ方・URL の作りのどれかが変わるので、下の案 A〜C をユーザーが選ぶ
+
+```
+Step 42 の 29 の本文の突き合わせで分かった食い違いを、選ばれた案で直してください。
+
+食い違い: Cloud Run は、リクエストごとのログ（`run.googleapis.com/requests`。runbook 1章「ログ構成」の「Cloud Run のリクエストのログ」）に、
+URL をクエリ文字列ごと、User-Agent・Referer・IP と一緒に残す。URL には利用者が書いた語とトークンが入る:
+- 検索と絞り込み: 6 の `q`（I1）、14 の検索（V6 の `q`）、22 の `assigneeName`（P9）、28 の Users の `q`（AD7。表示名かメールで探すので、運営者が
+  探したメールが残る）。ページを開き直したときの画面の URL（SDD 4章の検索パラメータ）も同じ
+- トークン: 招待の `/invite/{token}` と U4〜U6 の `/api/v1/invitations/by-token/{token}`、パスワードの再設定の `/reset-password?token=`
+  （と、A7 の Referer）
+一方、SDD 7.2「個人情報」は「ログと Sentry には本文・回答・メールを出さない（userId だけ）」とし、29 の本文（Technical records）は
+「These logs do not contain what you write or your email address.」と書く。アプリが書くログ（ADR-023。`route` はルートの型でクエリを
+持たない）は合っている。リクエストのログは、5xx のアラートの指標（infra/terraform/modules/monitoring の `google_logging_metric`）と、
+runbook 1章の「アプリのログが出ない失敗（起動の失敗・タイムアウト・メモリ不足）もここに出る」が使っている。
+
+案（ユーザーが選ぶ。推奨は A）:
+- A: リクエストのログを `_Default` のバケットに入れない（ログのルーターの除外フィルター。Terraform）。5xx のアラートは、Cloud Run の
+  組み込みの指標 `run.googleapis.com/request_count`（`metric.label.response_code_class`）の 5xx の割合に替える（閾値と時間の幅は
+  SDD 11章のまま）。失うもの: アプリのログが出ない失敗の URL を1件ずつ追う手段（件数は組み込みの指標に出て、起動の失敗とメモリ不足は
+  Cloud Run の system のログに出る）。runbook 1章・4章、SDD 11章を直す。トークンもログに残らなくなる
+- B: 書いた語とトークンを URL に載せない（検索と絞り込みを本体で送る形にし、画面の URL にも持たない。招待と再設定のトークンも URL から
+  外す）。リクエストのログとアラートは今のまま。SDD 4章・5章、画面、メールのリンクの作りが変わる
+- C: リクエストのログに URL（書いた語とトークンを含む）が残ることを認め、SDD 7.2 と 29 の本文にそう書く（SDD 7.2 の約束を弱める）
+
+決めた案のとおりに実装し、ソースの docs（SDD 7.2・11章、runbook 1章・4章、B なら SDD 4章・5章と design-spec、C なら 29 の本文）を直す。
+A と B は、29 の本文の「These logs do not contain what you write or your email address.」が事実になる。Step 43 の staging で、
+選んだ案のとおりにログに残ること・残らないことを確かめる項目を Step 43 に足す（Step 43 がもう終わっていれば、staging でこの
+Step の中で確かめる）。
+
+この Step を閉じる前に production に出さない（29 の本文の事実が合わないまま出すことになる。Step 44 の 1）。
+
+make lint・make test・make test-e2e・make typecheck・make doc-lint が通る状態をゴールとする（make test-api には PostgreSQL 17 の
+クライアントが要る。03 1章）。
+
+完了の前に、参照した docs の決まりを節ごとに実装とテストに突き合わせ、合わない所は実装を直す（docs を実装に合わせて弱めない）。
+仕様を弱める変更は、無人ループでも自分で決めずに止める（blocked と理由）。弱めずに直せる docs の欠けや食い違いは CLAUDE.md と /draft:implement の決まりに従う。
+完了報告とコミットの本文に、自分で決めたこと（決めたこと・理由・ほかの選択肢と採らなかった理由・読んだのに書かれていなかった docs の箇所）をすべて書く。
+```
+
+---
+
+## Step 42c: 復元のあとにアカウントの削除を当て直す
+
+Status: blocked 2026-11-06
+仕様の決定が要る: 戻した状態で、削除した人がほかにメンバーのいるワークスペースの最後の Owner に戻っていたときの扱い（やること 2）を、ユーザーが選ぶ。どれを選んでも design-spec 6.16 の止める条件か 29 の本文のどちらかに触れる
+
+```
+production の DB を過去の時点に戻すと（runbook 5章「データが消えた・壊れたとき」の 2（過去のブランチから行を戻す）・3（Neon の復元）・
+4（6.2 の pg_dump から戻す））、
+戻した時点より後に削除したアカウントが、メール・表示名・写真の URL・自己分析ごと戻る。29 の本文はアカウントの削除でそれらが消えるとし、
+design-spec 6.16 は元に戻せないとする。runbook には、戻した後に削除を当て直す手順も、そのための道具も無い。Step 42 の 29 の本文の
+突き合わせで分かった。戻した後に、その時点より後の削除を当て直せるようにしてください。
+
+参照:
+- docs/design-spec.md 6.16「アカウントの削除」
+- docs/02-01_system-design-doc.md 5.4 U7・7.1「実装」（lock の順番）・7.2「個人情報」・8.3（アクセスログの項目）・2章「make ターゲット」
+- docs/05_operation-runbook.md 4章（Cloud Logging）・5章・6.2
+- docs/04_deployment-procedure.md（本番の DB に触れる操作の手順。実装のセッションは本番に触れない。CLAUDE.md）
+- apps/api/src/account-deletion.ts（`deleteAccount`）
+
+やること:
+1. 当て直す対象の見つけ方を決めて runbook に書く（例: 戻す前の DB の `users.status = 'deleted'` の id、戻した時点より後に U7 が 204 を
+   返したアクセスログの `userId`。Cloud Logging の保持は30日で、バックアップも30日で消える）。戻す前の DB から読むなら、runbook 5章の 3 が
+   戻す前の状態のブランチを消すより前に読む手順にする
+2. 運営者が、見つけた id のアカウントを U7 と同じ処理（`deleteAccount`。本人のセッションは要らない）で消し直す make のターゲットを作る。
+   すでに消えている id は何もしない。写真のファイルはもう無いので、消せないことを失敗にしない。
+   戻した状態で、ほかにメンバーのいるワークスペースの最後の Owner に戻っている人（削除の前に Owner を譲った記録も、戻した時点より後なら
+   消えている）の扱いは、ユーザーが決める（案: Owner のいないワークスペースとして残す（28 の停止した最後の Owner と同じ。design-spec 6.17）、
+   残ったメンバーのだれかを Owner にする、その人の削除を当て直さずに運営者が本人に知らせる）。決めた扱いを design-spec 6.16 と runbook に書く
+3. runbook 5章の 2・3・4 と 6.2「本番に戻すとき」に、戻した後に 1・2 を行う手順を足す（2 は、戻した行に削除したアカウントの行が入っていないかを確かめる）
+4. テスト: 実際の PostgreSQL で、消し直したアカウントが U7 の後と同じになること、消えている id で何も変わらないこと、2 の止まる人の扱い
+
+make test・make typecheck・make lint・make doc-lint が通る状態をゴールとする（make test-api には PostgreSQL 17 のクライアントが要る。03 1章）。
 
 完了の前に、参照した docs の決まりを節ごとに実装とテストに突き合わせ、合わない所は実装を直す（docs を実装に合わせて弱めない）。
 仕様を弱める変更は、無人ループでも自分で決めずに止める（blocked と理由）。弱めずに直せる docs の欠けや食い違いは CLAUDE.md と /draft:implement の決まりに従う。
@@ -3551,10 +3636,10 @@ staging で確かめた版を production に公開してください。ユーザ
 - docs/03_dev-setup.md 5.4（A〜K の production の分）
 - docs/04_deployment-procedure.md 4章（チェックリスト・昇格の PR）・6章
 - docs/05_operation-runbook.md 6.2（バックアップ）
-- docs/design-spec.md 9.2（29・30 の本文）
+- docs/02-01_system-design-doc.md 9章「規約のページの本文」・docs/04_deployment-procedure.md 4.1（29・30 の本文）
 
 やること:
-1. 29・30 の本文が入っていること（Step 42）を確かめる（無いまま production に出さない。04 4.1）
+1. 29・30 の本文が入っていて、その事実が合っていること（Step 42・42b・42c）を確かめる（無いまま、合わないまま production に出さない。04 4.1）
 2. 5.4 の production の分を、ユーザーと一緒に進める
 3. production への昇格（make promote ENV=production）、運営者の作成、テンプレートの取り込みと公開、04 6章の確認。昇格では、本物の実行で
    次を確かめる（ADR-016・ADR-027。03 5.4 K）: GitHub の環境 production の承認を求められるのが1回だけであること。承認を待っている

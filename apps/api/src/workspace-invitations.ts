@@ -31,7 +31,7 @@ import { ApiError } from "./errors";
 import { lockActiveCaller, lockInvitations } from "./lock";
 import type { Mailer } from "./mail";
 import type { Limit, RateLimiter } from "./rate-limit";
-import { isValidInvitation, sentTo } from "./registration";
+import { addressOf, isValidInvitation, sentTo } from "./registration";
 import { loadUserRefs } from "./user-refs";
 
 /**
@@ -479,11 +479,13 @@ export function workspaceInvitationRoutes({
           await lockActiveCaller(tx, caller.id);
           await lockInvitations(tx, found.workspaceId);
           const invitation = await openInvitation(tx, found.id, true);
+          // openInvitation lets only a pending one through.
+          const email = addressOf(invitation);
           await refuseDuplicate(
             tx,
             {
               workspaceId: invitation.workspaceId,
-              email: invitation.email,
+              email,
               except: invitation.id,
             },
             at,
@@ -511,7 +513,7 @@ export function workspaceInvitationRoutes({
             mailer,
             config.betterAuthUrl,
             {
-              to: invitation.email,
+              to: email,
               token,
               workspace:
                 workspace === undefined || invitation.role === null

@@ -18,9 +18,11 @@ import { buildTestApp, connectTestDatabase, uniqueIp } from "./test-app";
 import {
   cookiesOf,
   duringAccountDeletion,
+  type InvitationValues,
   signIn,
   testFixtures,
   uniqueEmail,
+  untilBlockedBy,
 } from "./test-fixtures";
 
 const database = connectTestDatabase();
@@ -79,9 +81,7 @@ const invitationRow = async (id: string) =>
   (await db.select().from(invitations).where(eq(invitations.id, id)))[0];
 
 /** A workspace with its owner as a member, and an invitation to it. */
-async function workspaceInvitation(
-  values: Partial<typeof invitations.$inferInsert> = {},
-) {
+async function workspaceInvitation(values: InvitationValues = {}) {
   const owner = await fixtures.createUser({ displayName: "Inviter" });
   const workspace = await fixtures.createWorkspace({
     createdById: owner.id,
@@ -179,6 +179,20 @@ describe("U4 GET /api/v1/invitations/by-token/{token}", () => {
     }
   });
 
+  test("answers 410 INVITATION_INVALID for an accepted one whose address went with the account it was sent to", async () => {
+    const { invitation } = await workspaceInvitation({ status: "accepted" });
+    // As U7 leaves it (SDD 5.4 U7).
+    await db
+      .update(invitations)
+      .set({ email: null })
+      .where(eq(invitations.id, invitation.id));
+
+    const response = await preview(invitation.token);
+
+    expect(response.status).toBe(410);
+    expect((await errorOf(response)).code).toBe("INVITATION_INVALID");
+  });
+
   test("goes by the app's clock", async () => {
     const { invitation } = await workspaceInvitation();
     const { app: later } = buildTestApp(database, {
@@ -268,6 +282,56 @@ describe("U5 POST /api/v1/invitations/by-token/{token}/sign-up", () => {
         acceptedById: me.id,
       });
     }
+  });
+
+  test("locks the address's valid invitations in the order of their ids before the link's, so a deletion holding one of them cannot deadlock with it", async () => {
+    const email = uniqueEmail("ordered");
+    // The link's invitation last in id order, as U7 of the person who sent both locks
+    // them: U5 taking it first would wait on the other while U7 waits on it.
+    const [lower, higher] = [
+      crypto.randomUUID(),
+      crypto.randomUUID(),
+    ].sort() as [string, string];
+    await fixtures.createInvitation({ id: lower, email });
+    const { invitation } = await workspaceInvitation({ id: higher, email });
+
+    const started: { response?: Promise<Response> } = {};
+    await db.transaction(async (tx) => {
+      const lock = (id: string) =>
+        tx
+          .select({ id: invitations.id })
+          .from(invitations)
+          .where(eq(invitations.id, id))
+          .for("update");
+      await lock(lower);
+      started.response = signUp(invitation.token);
+      await untilBlockedBy(db, tx);
+      await lock(higher);
+    });
+    const response = await started.response;
+
+    expect(response?.status).toBe(201);
+    expect((await invitationRow(lower))?.status).toBe("accepted");
+  });
+
+  test("through a link no longer valid answers at once, taking no lock on the address's valid invitations", async () => {
+    const email = uniqueEmail("stale");
+    const { invitation: stale } = await workspaceInvitation({
+      email,
+      status: "revoked",
+    });
+    const valid = await fixtures.createInvitation({ email });
+
+    await db.transaction(async (tx) => {
+      await tx
+        .select({ id: invitations.id })
+        .from(invitations)
+        .where(eq(invitations.id, valid.id))
+        .for("update");
+      // Waiting on the row held here would never end: the transaction ends after it.
+      const response = await signUp(stale.token);
+      expect(response.status).toBe(410);
+    });
   });
 
   test("stores the address in lower case, so its owner can sign in", async () => {
@@ -435,9 +499,7 @@ describe("U5 POST /api/v1/invitations/by-token/{token}/sign-up", () => {
 
 describe("U6 POST /api/v1/invitations/by-token/{token}/accept", () => {
   /** An account, signed in, with an invitation to its address written in capitals. */
-  async function invitee(
-    invitationValues: Partial<typeof invitations.$inferInsert> = {},
-  ) {
+  async function invitee(invitationValues: InvitationValues = {}) {
     const email = uniqueEmail("invited");
     const setup = await workspaceInvitation({
       email: email.toUpperCase(),
@@ -610,6 +672,22 @@ describe("U6 POST /api/v1/invitations/by-token/{token}/accept", () => {
       await signIn(app, user.email, uniqueIp()),
     );
     expect(unknown.status).toBe(410);
+  });
+
+  test("answers 410 INVITATION_INVALID for an accepted one whose address went with the account it was sent to", async () => {
+    const stranger = await fixtures.createUser();
+    const cookie = await signIn(app, stranger.email, uniqueIp());
+    const { invitation } = await workspaceInvitation({ status: "accepted" });
+    // As U7 leaves it (SDD 5.4 U7): no address to tell the stranger to log in with.
+    await db
+      .update(invitations)
+      .set({ email: null })
+      .where(eq(invitations.id, invitation.id));
+
+    const response = await accept(invitation.token, cookie);
+
+    expect(response.status).toBe(410);
+    expect((await errorOf(response)).code).toBe("INVITATION_INVALID");
   });
 
   test("makes an operator only through an invitation that grants it", async () => {

@@ -297,6 +297,11 @@ const components: [string, string, (section: Locator) => Locator][] = [
       s.getByText("Office workers in Bacolod who buy pasalubong for family."),
   ],
   [
+    "Prose",
+    "Prose",
+    (s) => s.getByRole("heading", { level: 2, name: "What we keep" }),
+  ],
+  [
     "QuestionCard",
     "QuestionCard",
     (s) => s.getByRole("region", { name: "WHO" }),

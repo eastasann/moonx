@@ -28,6 +28,7 @@
     "@moonx/api": "workspace:*",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.8",
+    "@types/mdast": "^4.0.4",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vanilla-extract/css": "^1.21.3",
@@ -36,6 +37,7 @@
     "@vitest/coverage-v8": "5.0.3",
     "happy-dom": "^21.0.1",
     "i18next": "^26.4.4",
+    "mdast-util-from-markdown": "^2.1.0",
     "vite": "^8.3.4",
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.0.3"

@@ -20,13 +20,13 @@ On the Log in page, choose "Forgot password?" and enter your email. We send a "R
 
 ### I was asked to sign in again in the middle of my work.
 
-Your session ended, and a "Sign in again" window opens. Enter your password and choose "Sign in": what you had not saved yet is kept and sent. If you sign in with Google, you go to the Log in page instead, and changes on that page that were not saved yet are lost.
+Your session ended. If you had changes that were not saved yet, a "Sign in again" window opens: enter your password and choose "Sign in", and what you had not saved is sent. If you sign in with Google, choose "Sign in on the login page" instead: you log in there and come back to the same page, but changes that were not saved yet are lost. Without unsaved changes, you go to the Log in page and come back after you log in.
 
 ## Working in moonx
 
 ### Who can see my work?
 
-People in the workspace you work in. Your self analysis stays private until you share it with a workspace. The [Privacy Policy](/privacy) explains who sees what.
+People in the workspace you work in. Your self analysis stays private until you share it with a workspace; then that workspace's Owners and Members can read it. The [Privacy Policy](/privacy) explains who sees what.
 
 ### I need access to another workspace, or a different role.
 
@@ -38,7 +38,7 @@ moonx needs a connection. If you go offline, a band at the top says "You're offl
 
 ### How do I add moonx to my iPhone's Home Screen?
 
-Open moonx in Safari, tap Share, then Add to Home Screen. The Home Screen app keeps its own sign-in, so you log in there once. Invitation and password links open in Safari.
+Open moonx in Safari, tap Share, then Add to Home Screen. The Home Screen app keeps its own sign-in, so you log in there too. Invitation and password links open in Safari.
 
 ### Can I write in a language other than English?
 
@@ -46,7 +46,7 @@ Yes. The screens are in English, but you can answer in any language.
 
 ### How do I get my work out of moonx?
 
-Use Export for AI for your self analysis (Markdown or JSON). Owners and Members can also export an idea's validation and a plan, and download a Pitch Deck as a PDF.
+Use Export for AI for your self analysis (Markdown or JSON). Owners and Members can also export an idea's validation and a plan, and anyone in a workspace can download its Pitch Deck as a PDF.
 
 ## When something goes wrong
 

@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { ana, apiError, renderApp, stubApi } from "../test/api";
 
@@ -28,6 +28,14 @@ describe("1 Landing (design-spec 6.16・5章「認証」)", () => {
       }).textContent,
     ).toContain("₱145,000+");
     expect(document.title).toBe("Home · moonx");
+    expect(
+      within(document.querySelector("footer") as HTMLElement)
+        .getAllByRole("link")
+        .map((link) => [link.textContent, link.getAttribute("href")]),
+    ).toEqual([
+      ["Privacy Policy", "/privacy"],
+      ["Support", "/support"],
+    ]);
     await waitFor(() => expect(fetch).toHaveBeenCalled());
     expect(router.state.location.pathname).toBe("/");
   });

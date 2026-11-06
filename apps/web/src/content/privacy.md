@@ -1,4 +1,4 @@
-Last updated: 5 November 2026
+Last updated: 6 November 2026
 
 moonx is a web app for planning a local business, from a self analysis to an idea's validation and a business plan. moonx is operated by dwnfrc ("we", "us"). This policy explains what personal information moonx keeps, why, who can see it, and what you can do about it. It follows the Philippine Data Privacy Act of 2012 (Republic Act No. 10173).
 
@@ -6,11 +6,11 @@ moonx is invite-only. You can use it only after someone invites you by email.
 
 ## What we keep
 
-**Your account.** Your email address, your display name, your profile photo if you add one, your time zone, your theme setting, when you signed up and when you last used moonx. If you sign in with a password, we keep only a hash of it, never the password itself. If you sign in with Google, we receive your email address, your name and your Google account ID from Google. We do not keep your Google photo or any Google access tokens.
+**Your account.** Your email address, your display name, your profile photo if you add one, your time zone, your theme setting, the workspace you opened last, when you signed up and when you last used moonx. If you sign in with a password, we keep only a hash of it, never the password itself. If you sign in with Google, we receive from Google your email address and whether Google has verified it, your name, your Google photo and your Google account ID. We do not keep your Google photo or any Google access tokens.
 
-**Your sign-ins.** For each signed-in session, the IP address and browser information (user agent). A session ends 30 days after you last use it, or when you log out or change your password. To protect sign-in and other actions from abuse, moonx counts attempts per IP address or per account.
+**Your sign-ins.** For each signed-in session, the IP address and browser information (user agent). A session ends 30 days after you last use it, when you log out, or when your account is suspended or deleted. Changing or setting your password ends your sessions on your other devices, and resetting it ends all of them. To protect sign-in and other actions from abuse, moonx counts attempts per IP address or per account.
 
-**What you write.** Your self analysis, your ideas and their validation, the numbers you enter, your plans, comments and decisions. For each change, the change history keeps who made it, when, the value before and after, and whether it was made on a phone-sized screen. Your self analysis can include personal matters, such as the income you hope for.
+**What you write.** Your self analysis, your ideas and their validation, the numbers you enter, your plans, comments and decisions. For each change, the change history keeps who made it, when, the value before and after, and whether it was made on a phone-sized screen. When one person changes the same item by hand again within 10 minutes of their last change, the changes are usually kept as one. Your self analysis can include personal matters, such as the income you hope for.
 
 **Notifications.** The notifications moonx shows you, such as a mention in a comment.
 
@@ -23,7 +23,7 @@ moonx is invite-only. You can use it only after someone invites you by email.
 - To run moonx for you and your workspaces: sign-in, saving your work, showing it to the people you work with, building your Pitch Deck PDF.
 - To send you two kinds of email: invitations and password resets. We do not send marketing email.
 - To keep moonx secure and working: limiting repeated attempts, finding the cause of errors.
-- To count how moonx is used. These counts are numbers only, such as how many ideas were created in a month. Counting does not read what you write.
+- To count how moonx is used. These counts are numbers only, such as how many ideas were created in a month. Counting does not read your answers, comments or other text, only states such as which decision was recorded.
 
 ## Who can see it
 
@@ -37,11 +37,11 @@ moonx is invite-only. You can use it only after someone invites you by email.
 
 **The people who run moonx.** A small number of people who keep moonx running can access its database, using two-factor sign-in.
 
-**AI tools you choose.** moonx does not send your data to any AI service. When you use Export for AI, you copy or download your own text and paste it where you choose. When you import an AI's reply, moonx reads it in your browser before you save anything.
+**AI tools you choose.** moonx does not send your data to any AI service. When you use Export for AI, you copy or download the text yourself and paste it where you choose. When you import an AI's reply, moonx reads it in your browser before you save anything.
 
 ## Services we use
 
-- Google Cloud: runs the app, stores profile photos and backups in Singapore, and keeps the server logs.
+- Google Cloud: runs the app and stores profile photos and backups in Singapore. It also keeps the server logs, which are not limited to Singapore.
 - Neon: hosts the database, in Singapore.
 - Resend: sends the invitation and password reset emails.
 - Sentry: receives the error reports described above.
@@ -52,7 +52,7 @@ Your information is stored outside the Philippines, mainly in Singapore. GitHub,
 
 ## How long we keep it
 
-- Your account and your self analysis: until you delete your account.
+- Your account, your sign-in records and your self analysis: until you delete your account. Logging out removes that session's record at once.
 - What you write in workspaces, with its change history: as long as the workspace exists, also after you delete your account (see below).
 - Server logs: 30 days.
 - Backups: a daily copy of the database, each kept for 30 days.
@@ -71,11 +71,11 @@ Deleted information leaves our backups within 30 days.
 
 moonx uses one cookie to keep you signed in, and a short-lived one while you sign in with Google. We do not use advertising or analytics cookies, and moonx loads no third-party scripts.
 
-moonx keeps its app files on your device so it opens fast and can tell you when you are offline. It does not keep your data there. Your browser also remembers two small display choices, such as whether you closed the tip about adding moonx to your Home Screen.
+moonx keeps its app files on your device so it opens fast and can tell you when you are offline. It does not keep your data there. Your browser also remembers two small display choices, such as whether you closed the tip about adding moonx to your Home Screen. Until you close the tab, it also remembers where you scrolled on each page.
 
 ## How we protect it
 
-All connections use encryption (HTTPS). Our providers encrypt stored data. Passwords are stored only as hashes. Changing or resetting your password signs you out on your other devices. The backup and usage-count jobs read the database with a read-only account, and the backup job can only add files, never delete them. If a security incident affects your information, we will tell you.
+All connections use encryption (HTTPS). Neon and Google Cloud encrypt the data they store for moonx. Passwords are stored only as hashes. Changing or resetting your password signs you out on your other devices. The backup and usage-count jobs read the database with a read-only account, and the backup job can only add files, never delete them. If a security incident affects your information, we will tell you.
 
 ## Your rights
 
@@ -84,7 +84,7 @@ Under the Data Privacy Act, you have the right to be informed about how your inf
 You can do much of this yourself in moonx:
 
 - Correct your name, photo and time zone on the Account page.
-- Download your self analysis with Export for AI. Owners and Members can also export an idea's validation and a plan, and download a Pitch Deck as a PDF.
+- Download your self analysis with Export for AI. Owners and Members can also export an idea's validation and a plan, and anyone in a workspace can download its Pitch Deck as a PDF.
 - Delete your account on the Account page.
 
 For anything else, including questions about this policy, ask the person who invited you. They can reach moonx's operators.

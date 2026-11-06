@@ -7,6 +7,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** The foot's links to 29 and 30 (design-spec 6.16 2), inside PageFrame's main. */
+const footLinks = () =>
+  within(document.querySelector("footer") as HTMLElement)
+    .getAllByRole("link")
+    .map((link) => [link.textContent, link.getAttribute("href")]);
+
 describe("2 Forgot password? (design-spec 6.16)", () => {
   test("the address by 6.0.8, then the answer that tells nothing of the account", async () => {
     const calls = stubApi(({ path }) =>
@@ -33,6 +39,10 @@ describe("2 Forgot password? (design-spec 6.16)", () => {
       calls.filter(({ path }) => path === "/api/auth/request-password-reset"),
     ).toHaveLength(1);
     expect(document.title).toBe("Reset your password · moonx");
+    expect(footLinks()).toEqual([
+      ["Privacy Policy", "/privacy"],
+      ["Support", "/support"],
+    ]);
   });
 });
 
@@ -66,6 +76,10 @@ describe("2 Choose a new password (design-spec 6.16)", () => {
     await user.tab();
     expect(screen.getByText("Use at least 8 characters")).toBeTruthy();
     await user.type(password, "-but-long-now");
+    expect(footLinks()).toEqual([
+      ["Privacy Policy", "/privacy"],
+      ["Support", "/support"],
+    ]);
     await user.click(screen.getByRole("button", { name: "Save password" }));
     expect(
       await screen.findByText("This link has expired or was already used."),

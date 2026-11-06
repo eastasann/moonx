@@ -20,6 +20,7 @@ import {
   MentionTextAreaSection,
   MetricTileSection,
   PanelSection,
+  ProseSection,
   QuestionCardSection,
   RowListSection,
   SlideSection,
@@ -260,6 +261,7 @@ function Gallery() {
           <MetricTileSection />
           <RowListSection />
           <DescriptionListSection />
+          <ProseSection />
           <QuestionCardSection />
           <DiffTextSection />
           <MentionTextAreaSection />

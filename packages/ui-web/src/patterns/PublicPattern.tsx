@@ -38,16 +38,33 @@ export function PublicPattern({
           )}
         </header>
         <div className={styles.publicMain}>{children}</div>
-        <footer className={styles.publicFooter}>
-          <div className={styles.publicFooterInner}>
-            <span>{name}</span>
-            {footerLinks != null && (
-              <div className={styles.publicFooterLinks}>{footerLinks}</div>
-            )}
-          </div>
-        </footer>
+        <PageFoot column="public" links={footerLinks} />
       </div>
     </Density>
+  );
+}
+
+/**
+ * The foot of J and of 2's B: "moonx" and the links to 29 and 30, in the line of the
+ * page's column. Not exported from the package: the patterns place it.
+ */
+export function PageFoot({
+  column,
+  links,
+}: {
+  column: "public" | "form";
+  links?: ReactNode;
+}) {
+  const { t } = useTranslation(["components"]);
+  return (
+    <footer className={styles.publicFooter}>
+      <div className={styles.publicFooterInner({ column })}>
+        <span>{t("components:nav.brand")}</span>
+        {links != null && (
+          <div className={styles.publicFooterLinks}>{links}</div>
+        )}
+      </div>
+    </footer>
   );
 }
 

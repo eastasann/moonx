@@ -67,6 +67,72 @@ test.describe("on a desktop", () => {
     await expectNoAxeViolations(page);
   });
 
+  test("29 and 30 open from the foot of 1 and 2 and from 4, and from each other; their Log in goes to 2; both pass axe", async ({
+    page,
+    signIn,
+  }) => {
+    const title = (name: string) =>
+      page.getByRole("heading", { level: 1, name });
+    const foot = (name: string) =>
+      page.locator("footer").getByRole("link", { name });
+    const logIn = () => page.getByRole("button", { name: "Log in" });
+
+    await page.goto("/");
+    await foot("Support").click();
+    await expect(page).toHaveURL(`${WEB_ORIGIN}/support`);
+    await expect(title("Support")).toBeVisible();
+    await expect(page).toHaveTitle("Support · moonx");
+    await expect(
+      page.getByRole("heading", { level: 3, name: "How do I get an account?" }),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
+    // 30's text links to 29.
+    await page
+      .locator("p")
+      .getByRole("link", { name: "Privacy Policy" })
+      .first()
+      .click();
+    await expect(page).toHaveURL(`${WEB_ORIGIN}/privacy`);
+    await expect(title("Privacy Policy")).toBeVisible();
+    await expect(page).toHaveTitle("Privacy Policy · moonx");
+    await expect(
+      page.getByRole("heading", { level: 2, name: "Deleting your account" }),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
+    await foot("Support").click();
+    await expect(title("Support")).toBeVisible();
+    await foot("Privacy Policy").click();
+    await expect(title("Privacy Policy")).toBeVisible();
+    // J's Log in, as on 1.
+    await logIn().click();
+    await expect(page).toHaveURL(`${WEB_ORIGIN}/login`);
+
+    await foot("Support").click();
+    await expect(title("Support")).toBeVisible();
+    await logIn().click();
+    await expect(page).toHaveURL(`${WEB_ORIGIN}/login`);
+    await foot("Privacy Policy").click();
+    await expect(title("Privacy Policy")).toBeVisible();
+    await page.goto("/");
+    await foot("Privacy Policy").click();
+    await expect(title("Privacy Policy")).toBeVisible();
+    await page.goto("/forgot-password");
+    await foot("Support").click();
+    await expect(title("Support")).toBeVisible();
+
+    await signIn(demo.owner);
+    await page.goto("/account");
+    const about = page.getByRole("region", { name: "Privacy and support" });
+    await about.getByRole("link", { name: "Support" }).click();
+    await expect(page).toHaveURL(`${WEB_ORIGIN}/support`);
+    await expect(title("Support")).toBeVisible();
+    await page.goBack();
+    await about.getByRole("link", { name: "Privacy Policy" }).click();
+    // Signed in, 29 stays: unlike 1, it does not move on to the dashboard.
+    await expect(title("Privacy Policy")).toBeVisible();
+    await expect(page).toHaveURL(`${WEB_ORIGIN}/privacy`);
+  });
+
   test("1 signed in goes on to the workspace opened last", async ({
     page,
     signIn,
@@ -345,6 +411,24 @@ test.describe("on a phone", () => {
     expect((box?.y ?? 0) + (box?.height ?? 0)).toBeGreaterThan(844 - 40);
     expect(box?.width ?? 0).toBeGreaterThan(390 - 2 * 32);
     await expectNoAxeViolations(page);
+  });
+
+  test("29 and 30 read on a phone: one column, no sideways scroll, axe passes", async ({
+    page,
+  }) => {
+    for (const [path, name] of [
+      ["/privacy", "Privacy Policy"],
+      ["/support", "Support"],
+    ] as const) {
+      await page.goto(path);
+      await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+      ).toBe(true);
+      await expectNoAxeViolations(page);
+    }
   });
 
   test("More's Log out goes to 1", async ({ page }, testInfo) => {

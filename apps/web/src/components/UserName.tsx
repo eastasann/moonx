@@ -1,5 +1,5 @@
 import { i18n } from "@moonx/i18n";
-import type { UserRef } from "@moonx/schemas";
+import type { Invitation, UserRef } from "@moonx/schemas";
 import { Badge } from "@moonx/ui-web";
 import { useTranslation } from "react-i18next";
 
@@ -12,6 +12,15 @@ const badgeWords = (user: UserRef) =>
 /** The name {@link UserName} shows, the catalog's "Deleted user" for a deleted account. */
 const shownName = (user: UserRef) =>
   user.badge === "deleted" ? i18n.t("app:userBadge.deleted") : user.displayName;
+
+/**
+ * Whom an invitation names in 9's and 28's invitations (design-spec 6.16・6.17), in its
+ * rows, headings and words: its address, or the catalog's "Deleted user" once the
+ * address went with the account it was sent to (SDD 5.5 Invitation).
+ */
+export const invitationRecipient = (
+  invitation: Pick<Invitation, "email">,
+): string => invitation.email ?? i18n.t("app:userBadge.deleted");
 
 /**
  * {@link UserName} as text, for a name inside a sentence or a label ("by Kenji Mori

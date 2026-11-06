@@ -63,6 +63,7 @@ import {
   SlowLoadingState,
   useSlowLoading,
 } from "../components/states";
+import { invitationRecipient } from "../components/UserName";
 import { WorkspaceFrame } from "../components/WorkspaceFrame";
 import { dashboardHref, useWorkspace } from "../components/workspace";
 import { ApiError, api, inPath, unwrap } from "../lib/api";
@@ -846,7 +847,8 @@ function InvitationDetail({ invitation }: { invitation: Invitation }) {
   const sendThrough = useSendThrough();
   const resendTo = useResend();
   const isShown = useIsMounted();
-  const { id, email, status } = invitation;
+  const { id, status } = invitation;
+  const email = invitationRecipient(invitation);
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: [...adminKey, "invitations"] });
   /** W5 or W7, the list read again, and the toast that says so. */
@@ -1298,7 +1300,7 @@ function useInvitationsTab(
           const [key] = [...keys];
           if (key !== undefined) onSelect(String(key));
         }}
-        textValue={(invitation) => invitation.email}
+        textValue={invitationRecipient}
         renderEmptyState={() => (
           <IllustratedMessage
             headingLevel={2}
@@ -1315,7 +1317,7 @@ function useInvitationsTab(
           if (column === "email") {
             return (
               <Stack gap="space-25">
-                <Text variant="label">{invitation.email}</Text>
+                <Text variant="label">{invitationRecipient(invitation)}</Text>
                 <Text variant="caption" tone="secondary">
                   {invitation.workspace === null || invitation.role === null
                     ? t("admin:invitations.noWorkspace")

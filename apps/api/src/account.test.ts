@@ -16,7 +16,12 @@ import {
   workspaces,
 } from "@moonx/db";
 import { i18n } from "@moonx/i18n";
-import { errorBodySchema, meSchema } from "@moonx/schemas";
+import {
+  adminInvitationPageSchema,
+  errorBodySchema,
+  invitationListSchema,
+  meSchema,
+} from "@moonx/schemas";
 import { and, eq } from "drizzle-orm";
 import sharp from "sharp";
 import { DELETION_PASSWORD_LIMIT } from "./account";
@@ -27,6 +32,7 @@ import { buildTestApp, connectTestDatabase, uniqueIp } from "./test-app";
 import {
   apiRequest,
   duringAccountDeletion,
+  type InvitationValues,
   photoForm,
   signIn,
   TEST_PASSWORD,
@@ -1114,6 +1120,218 @@ describe("U7 POST /api/v1/me/delete", () => {
     expect(await statusOf(valid.id)).toBe("revoked");
     expect(await statusOf(expired.id)).toBe("pending");
     expect(await statusOf(others.id)).toBe("pending");
+  });
+
+  test("removes the address from the invitations sent to the user, revoking those not accepted", async () => {
+    const team = await fixtures.createTeam();
+    const elsewhere = await fixtures.createTeam();
+    const { user, cookie } = await signedInUser();
+    await fixtures.addMember(team.workspace.id, user.id, "owner");
+    const past = new Date(Date.now() - MINUTE_MS);
+    const earlier = new Date(Date.now() - 60 * MINUTE_MS);
+    // Each state an invitation can be in, and the one it ends in.
+    const states: [InvitationValues, "accepted" | "revoked"][] = [
+      [{}, "revoked"],
+      [{ expiresAt: past }, "revoked"],
+      [
+        { status: "accepted", acceptedById: user.id, acceptedAt: past },
+        "accepted",
+      ],
+      [{ status: "revoked" }, "revoked"],
+    ];
+    // The address matches in any letter case (design-spec 6.0.8).
+    const capitalized = `${user.email.charAt(0).toUpperCase()}${user.email.slice(1)}`;
+    const toWorkspace: { id: string; status: "accepted" | "revoked" }[] = [];
+    const toNone: { id: string; status: "accepted" | "revoked" }[] = [];
+    for (const [values, status] of states) {
+      const invitedToWorkspace = await fixtures.createInvitation({
+        email: user.email.toUpperCase(),
+        workspaceId: elsewhere.workspace.id,
+        role: "member",
+        invitedById: elsewhere.owner.id,
+        updatedAt: earlier,
+        ...values,
+      });
+      toWorkspace.push({ id: invitedToWorkspace.id, status });
+      const invitedToNone = await fixtures.createInvitation({
+        email: capitalized,
+        invitedById: elsewhere.admin.id,
+        updatedAt: earlier,
+        ...values,
+      });
+      toNone.push({ id: invitedToNone.id, status });
+    }
+    const toSomeoneElse = await fixtures.createInvitation({
+      email: uniqueEmail(),
+      workspaceId: elsewhere.workspace.id,
+      role: "member",
+      invitedById: elsewhere.owner.id,
+      updatedAt: earlier,
+    });
+    const sentValid = await fixtures.createInvitation({
+      email: uniqueEmail(),
+      workspaceId: team.workspace.id,
+      role: "member",
+      invitedById: user.id,
+    });
+    const sentExpired = await fixtures.createInvitation({
+      email: uniqueEmail(),
+      workspaceId: team.workspace.id,
+      role: "member",
+      invitedById: user.id,
+      expiresAt: past,
+    });
+    const before = Date.now();
+
+    const response = await deleteAccount(cookie, {
+      confirmEmail: user.email,
+      password: TEST_PASSWORD,
+    });
+
+    expect(response.status).toBe(204);
+    const rowOf = async (id: string) =>
+      (await db.select().from(invitations).where(eq(invitations.id, id)))[0];
+    for (const { id, status } of [...toWorkspace, ...toNone]) {
+      const row = await rowOf(id);
+      expect(row).toMatchObject({ email: null, status });
+      expect(row?.updatedAt.getTime()).toBeGreaterThanOrEqual(before);
+    }
+    expect(await rowOf(toSomeoneElse.id)).toMatchObject({
+      email: toSomeoneElse.email,
+      status: "pending",
+      updatedAt: earlier,
+    });
+    expect(await rowOf(sentValid.id)).toMatchObject({
+      email: sentValid.email,
+      status: "revoked",
+    });
+    expect(await rowOf(sentExpired.id)).toMatchObject({
+      email: sentExpired.email,
+      status: "pending",
+    });
+
+    // The lists keep them, without the address.
+    const ownerCookie = await signIn(app, elsewhere.owner.email, uniqueIp());
+    const listed = invitationListSchema.parse(
+      await (
+        await app.handle(
+          apiRequest(
+            "GET",
+            `/api/v1/workspaces/${elsewhere.workspace.id}/invitations?status=all`,
+            { cookie: ownerCookie },
+          ),
+        )
+      ).json(),
+    ).items;
+    const byId = (a: { id: string }, b: { id: string }) =>
+      a.id.localeCompare(b.id);
+    expect(
+      listed.map(({ id, email, status }) => ({ id, email, status })).sort(byId),
+    ).toEqual(
+      [
+        {
+          id: toSomeoneElse.id,
+          email: toSomeoneElse.email,
+          status: "pending" as const,
+        },
+        ...toWorkspace.map(({ id, status }) => ({ id, email: null, status })),
+      ].sort(byId),
+    );
+    const adminCookie = await signIn(app, elsewhere.admin.email, uniqueIp());
+    const all = adminInvitationPageSchema.parse(
+      await (
+        await app.handle(
+          apiRequest("GET", "/api/v1/admin/invitations?status=all&limit=200", {
+            cookie: adminCookie,
+          }),
+        )
+      ).json(),
+    ).items;
+    for (const { id, status } of [...toWorkspace, ...toNone]) {
+      expect(all.find((invitation) => invitation.id === id)).toMatchObject({
+        email: null,
+        status,
+      });
+    }
+  });
+
+  test("locks the invitations in the order of their ids, so two deletions whose users invited each other cannot deadlock", async () => {
+    const team = await fixtures.createTeam();
+    const { user, cookie } = await signedInUser();
+    await fixtures.addMember(team.workspace.id, user.id, "owner");
+    // The one the user sent last in id order: taking it first, as its own statement
+    // would, deadlocks with a deletion of the other user, which holds the first.
+    const [lower, higher] = [
+      crypto.randomUUID(),
+      crypto.randomUUID(),
+    ].sort() as [string, string];
+    const received = await fixtures.createInvitation({
+      id: lower,
+      email: user.email,
+      workspaceId: team.workspace.id,
+      role: "viewer",
+      invitedById: team.owner.id,
+    });
+    await fixtures.createInvitation({
+      id: higher,
+      email: team.owner.email,
+      invitedById: user.id,
+    });
+
+    const started: { response?: Promise<Response> } = {};
+    await db.transaction(async (tx) => {
+      const lock = (id: string) =>
+        tx
+          .select({ id: invitations.id })
+          .from(invitations)
+          .where(eq(invitations.id, id))
+          .for("update");
+      await lock(received.id);
+      started.response = deleteAccount(cookie, {
+        confirmEmail: user.email,
+        password: TEST_PASSWORD,
+      });
+      await untilBlockedBy(db, tx);
+      await lock(higher);
+    });
+    const response = await started.response;
+
+    expect(response?.status).toBe(204);
+  });
+
+  test("locks the invitations to a personal workspace it deletes before the members', so an acceptance holding one cannot deadlock with it", async () => {
+    const { user, cookie } = await signedInUser();
+    const personal = await personalWorkspace(user.id);
+    // Sent by someone else (an operator can, AD9), so no other rule locks it first.
+    const operator = await fixtures.createUser({ isAdmin: true });
+    const invitation = await fixtures.createInvitation({
+      email: uniqueEmail("guest"),
+      workspaceId: personal.id,
+      role: "viewer",
+      invitedById: operator.id,
+    });
+
+    // As U6 does: the invitation's row, then the workspace's members.
+    const started: { response?: Promise<Response> } = {};
+    await db.transaction(async (tx) => {
+      await tx
+        .select({ id: invitations.id })
+        .from(invitations)
+        .where(eq(invitations.id, invitation.id))
+        .for("update");
+      started.response = deleteAccount(cookie, {
+        confirmEmail: user.email,
+        password: TEST_PASSWORD,
+      });
+      await untilBlockedBy(db, tx);
+      await lockMembers(tx, personal.id);
+    });
+    const response = await started.response;
+
+    expect(response?.status).toBe(204);
+    expect(
+      await db.select().from(workspaces).where(eq(workspaces.id, personal.id)),
+    ).toEqual([]);
   });
 
   test("takes the user off the member lists", async () => {

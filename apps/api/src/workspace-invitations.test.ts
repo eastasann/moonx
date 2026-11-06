@@ -20,6 +20,7 @@ import {
 import {
   apiRequest,
   duringAccountDeletion,
+  type InvitationValues,
   signIn,
   testFixtures,
   uniqueEmail,
@@ -301,10 +302,7 @@ describe("W4 POST /api/v1/workspaces/{workspaceId}/invitations", () => {
 describe("W4 GET /api/v1/workspaces/{workspaceId}/invitations", () => {
   test("lists the ones that can be accepted, or all of them, newest first", async () => {
     const team = await fixtures.createTeam();
-    const make = (
-      values: Partial<typeof invitations.$inferInsert>,
-      daysAgo: number,
-    ) =>
+    const make = (values: InvitationValues, daysAgo: number) =>
       fixtures.createInvitation({
         email: uniqueEmail(),
         workspaceId: team.workspace.id,

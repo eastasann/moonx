@@ -74,6 +74,14 @@ const bcdxVersionsOf = new WeakMap<
   Map<keyof typeof BCDX_FILES, Promise<typeof templateVersions.$inferSelect>>
 >();
 
+/**
+ * The columns of an invitation a test makes, which always has its address: only U7
+ * removes one (SDD 5.4 U7).
+ */
+export type InvitationValues = Partial<
+  Omit<typeof invitations.$inferInsert, "email">
+> & { email?: string };
+
 /** The fixtures, bound to the test database. */
 export function testFixtures(db: Database) {
   const bcdxVersions = bcdxVersionsOf.get(db) ?? new Map();
@@ -110,7 +118,7 @@ export function testFixtures(db: Database) {
 
   /** An invitation and the token of its link, valid for 7 days unless `values` say otherwise. */
   async function createInvitation(
-    values: Partial<typeof invitations.$inferInsert> & { email: string },
+    values: InvitationValues & { email: string },
   ) {
     const token = crypto.randomUUID();
     const [invitation] = await db
@@ -121,7 +129,11 @@ export function testFixtures(db: Database) {
         ...values,
       })
       .returning();
-    return { ...required(invitation, "invitation"), token };
+    return {
+      ...required(invitation, "invitation"),
+      email: values.email,
+      token,
+    };
   }
 
   /** A workspace created by `createdById` (a new user when left out), with no members. */

@@ -13,6 +13,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { PageLinks } from "../components/PageLinks";
 import { SendFailure } from "../components/SendFailure";
 import { StandaloneFrame } from "../components/StandaloneFrame";
 import { useGoogleStart } from "../components/useGoogleStart";
@@ -130,6 +131,7 @@ export function LoginScreen({ next, error, requestId }: LoginSearch) {
   return (
     <StandaloneFrame>
       <FocusPattern
+        footerLinks={<PageLinks />}
         header={
           <Stack gap="space-75">
             <Text variant="caption" tone="secondary">

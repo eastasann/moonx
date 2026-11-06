@@ -47,6 +47,21 @@ describe("2 Log in (design-spec 6.16)", () => {
     expect(document.title).toBe("Log in · moonx");
   });
 
+  test("the foot's links to 29 and 30, after Log in", async () => {
+    signedOutApi(() => Response.json({}));
+    renderApp("/login");
+    await screen.findByRole("heading", { level: 1, name: "Log in" });
+    const privacy = screen.getByRole("link", { name: "Privacy Policy" });
+    expect(privacy.getAttribute("href")).toBe("/privacy");
+    expect(
+      screen.getByRole("link", { name: "Support" }).getAttribute("href"),
+    ).toBe("/support");
+    expect(
+      logIn().compareDocumentPosition(privacy) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   test("a wrong password: Email or password is incorrect, the input kept", async () => {
     const calls = signedOutApi(() =>
       authError(401, "INVALID_EMAIL_OR_PASSWORD"),

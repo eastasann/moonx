@@ -15,12 +15,12 @@ import {
   workspaces,
 } from "@moonx/db";
 import { i18n } from "@moonx/i18n";
-import { and, asc, eq, inArray, like } from "drizzle-orm";
+import { and, asc, eq, inArray, like, or, sql } from "drizzle-orm";
 import type { ClientKind } from "./entry";
 import { ApiError } from "./errors";
 import { lockActiveCaller } from "./lock";
 import { lockMembers, memberCounts, releaseMember } from "./membership";
-import { isValidInvitation } from "./registration";
+import { isValidInvitation, sentTo } from "./registration";
 
 /**
  * Locks `workspaceId`'s ideas, then their plans, in the order every write inside the
@@ -71,7 +71,8 @@ export const DELETED_USER_NAME: string = i18n.t("app:userBadge.deleted");
  *   workspace loses the member as W3 DELETE removes one, with "Deleted user" as the
  *   assignee's name; a team workspace left without members stays as a record.
  * - The user's notifications go, and the invitations they sent that are still valid are
- *   revoked.
+ *   revoked. The invitations sent to their address stay in the invitation lists without
+ *   it, and those not accepted yet, valid or expired, are revoked.
  *
  * The photo file is the caller's to remove once this commits.
  *
@@ -88,12 +89,61 @@ export async function deleteAccount(
   // The user's own writes wait for this one, or finished before it (a second U7 is
   // refused here): no membership, invitation or photo of theirs appears meanwhile.
   await lockActiveCaller(tx, userId, "exclusive");
+  // Without the row's lock, which comes after the members' (below): only U7 changes an
+  // address, and another U7 of this user waits for the lock above.
+  const [account] = await tx
+    .select({ email: users.email })
+    .from(users)
+    .where(eq(users.id, userId));
+  if (account === undefined) throw new Error(`No user ${userId}`);
+  const sentByUser = and(
+    eq(invitations.invitedById, userId),
+    isValidInvitation(at),
+  );
+  const sentToUser = sentTo(account.email);
+  // The invitations to the user's personal workspaces too: deleting one with nobody
+  // else in it (below) deletes them with it.
+  const toOwnPersonal = inArray(
+    invitations.workspaceId,
+    tx
+      .select({ id: workspaces.id })
+      .from(workspaces)
+      .where(
+        and(
+          eq(workspaces.isPersonal, true),
+          eq(workspaces.createdById, userId),
+        ),
+      ),
+  );
   // Before the members' locks, in the order U6 takes an invitation and then its
-  // workspace's members, so the two cannot deadlock.
+  // workspace's members, so the two cannot deadlock. Locked in the order of their ids
+  // first, so neither can two deletions whose users invited each other.
+  const lockedRows = await tx
+    .select({ id: invitations.id })
+    .from(invitations)
+    .where(or(sentByUser, sentToUser, toOwnPersonal))
+    .orderBy(asc(invitations.id))
+    .for("update");
+  // Only the rows locked above: one sent meanwhile is one sent after the deletion, which
+  // keeps its address, and taking it here would break the order.
+  const locked = inArray(
+    invitations.id,
+    lockedRows.map((row) => row.id),
+  );
   await tx
     .update(invitations)
     .set({ status: "revoked", updatedAt: at })
-    .where(and(eq(invitations.invitedById, userId), isValidInvitation(at)));
+    .where(and(locked, sentByUser));
+  // One statement, so the check `invitations_pending_email` never sees a pending one
+  // without its address.
+  await tx
+    .update(invitations)
+    .set({
+      email: null,
+      status: sql`case when ${invitations.status} = 'pending' then 'revoked' else ${invitations.status} end`,
+      updatedAt: at,
+    })
+    .where(and(locked, sentToUser));
   const memberOf = await tx
     .select({ id: memberships.workspaceId })
     .from(memberships)

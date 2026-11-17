@@ -3489,8 +3489,9 @@ make build-web で 29・30 の HTML ができ、4 と 5 が閉じ、make test・
 
 ## Step 42b: Cloud Run のリクエストのログに残る URL
 
-Status:
+Status: done 2026-11-18
 決まったこと: 案 A（ユーザーが 2026-11-06 に決めた）。リクエストのログを _Default のバケットに入れず、5xx のアラートは Cloud Run の組み込みの指標に替える
+実装で替えなかったもの: 5xx のアラートは SDD 11章のログベースの指標のまま（ユーザーが定義したログベースの指標は除外したログも数え、組み込みの request_count はインスタンスに届かずに Cloud Run が返した 5xx を数えないため。弱めない方を Step 42b のループが選んだ。ADR-023 の捨てた案）
 
 ```
 Step 42 の 29 の本文の突き合わせで分かった食い違いを、選ばれた案で直してください。
@@ -3603,7 +3604,11 @@ docs/03_dev-setup.md 5.4 のチェックリストに沿って、staging に Web 
    Web と API の Sentry（7.2 のとおり中身が削られて届くこと。release が SHA で、ソースマップが当たって元のソースの行で読めること）、
    deploy.yml が Cloud Storage に書くデプロイの記録（作成だけの権限で2つとも書けること。03 5.4 K）、
    make push-api-image がタグを尋ねる Artifact Registry の API（build.yml の push のジョブを再実行して、タグがあると上書きせずに
-   失敗すること）
+   失敗すること）、Cloud Run のリクエストのログを保存しないこと（Step 42b。SDD 7.2・11章。6 と 14 の検索に語を、28 の Users の検索に
+   メールを入れて開き、招待のリンクとパスワードの再設定のリンクを開いた後で、gcloud logging read 'LOG_ID("run.googleapis.com/requests")'
+   --freshness=1h が何も返さず、その語・メール・トークンで探しても（gcloud logging read '"<語>"' --freshness=1h）staging のどのログにも
+   当たらないこと。同じリクエストのアプリのアクセスログ（jsonPayload.message="request"。route はルートの型でクエリを持たない）は
+   残っていること）、Cloud Trace の API が止まっていて（03 5.4 B）トレースが残っていないこと
 5. 7.3 の性能の目安のうち本物の環境で測るもの（Cloud Run の0台からの起動・スマホの回線での表示）、PWA の実機での確認（03 3.5）。
    スマホの回線での表示は、ログインした画面（5 ダッシュボードなど）を初めて開いたときも測る。`load` の後に始まる Service Worker の
    事前のキャッシュ（日本語の書体を除くビルドのすべて）が、データを読む画面の表示と回線を取り合っていないかを見る（手元の
@@ -3652,12 +3657,15 @@ staging で確かめた版を production に公開してください。ユーザ
 5. db-backup.yml を手で1回動かし、バックアップができることを確かめる（05 6.2）
 6. CHECK_WORKSPACE_ID を GitHub の環境 production-backup に入れた後で、kpi.yml を手で1回動かし、成功して実行の要約に件数の表が
    出ることを確かめる（03 5.4 K。db-backup.yml と同じ形）
-7. 手順どおりに進まなかった所は、03・04・05 の該当の手順を直す（合意の上で）
+7. Cloud Run のリクエストのログを保存しない production でも、エラー率のアラートのログベースの指標に件数が出ることを確かめる（Step 42b。
+   ユーザーが定義したログベースの指標は除外したログも数える。SDD 11章）: 05 4章「Cloud Monitoring（リクエストの件数）」のコマンドを、
+   filter を moonx-api-production-requests にして動かし、3 の確認の後で件数が出ること
+8. 手順どおりに進まなかった所は、03・04・05 の該当の手順を直す（合意の上で）
 
 これで初期リリースのプロンプト集は終わる。このあとの変更は /draft:feature で行う。
 
 production で 04 6章のチェックリストがすべて通り、3 の承認と記録の確かめと 4 の記録の読み取りが期待どおりで、db-backup.yml と
-kpi.yml の1回目が成功した状態をゴールとする。
+kpi.yml の1回目が成功し、7 の指標に件数が出た状態をゴールとする。
 
 完了の前に、参照した docs の決まりを節ごとに実装とテストに突き合わせ、合わない所は実装を直す（docs を実装に合わせて弱めない）。
 仕様を弱める変更は、無人ループでも自分で決めずに止める（blocked と理由）。弱めずに直せる docs の欠けや食い違いは CLAUDE.md と /draft:implement の決まりに従う。

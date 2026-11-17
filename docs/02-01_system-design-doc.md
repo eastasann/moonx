@@ -70,7 +70,7 @@
 | 対象 | 管理方法 |
 |---|---|
 | Google Cloud の環境ごとの資源（Cloud Run・Cloud Run のドメインマッピング（`{DOMAIN}`・`stg.{DOMAIN}`）・Secret Manager・写真のバケットと、それに書く独自のロール（ADR-024）・API のサービスアカウント。Monitoring のアラートは production だけ。11章） | **Terraform**（`infra/terraform/envs/{staging,production}/`） |
-| Google Cloud の共有の資源（Artifact Registry のリポジトリ `moonx`・Workload Identity Federation と、CI が入るデプロイ用のサービスアカウント `moonx-deploy`・バックアップのバケット `{GCP_PROJECT_ID}-moonx-backups` と、それに書く独自のロール（ADR-028）・デプロイの記録のバケット `{GCP_PROJECT_ID}-moonx-deploys` と、それに書く独自のロール（ADR-016）・予算アラートと通知のチャンネル） | **Terraform**（`infra/terraform/envs/shared/`。状態は Cloud Storage のバケット `{GCP_PROJECT_ID}-tfstate`） |
+| Google Cloud の共有の資源（Artifact Registry のリポジトリ `moonx`・Workload Identity Federation と、CI が入るデプロイ用のサービスアカウント `moonx-deploy`・バックアップのバケット `{GCP_PROJECT_ID}-moonx-backups` と、それに書く独自のロール（ADR-028）・デプロイの記録のバケット `{GCP_PROJECT_ID}-moonx-deploys` と、それに書く独自のロール（ADR-016）・予算アラートと通知のチャンネル・Cloud Run のリクエストのログを `_Default` のシンクに入れない除外（7.2「個人情報」・11章）） | **Terraform**（`infra/terraform/envs/shared/`。状態は Cloud Storage のバケット `{GCP_PROJECT_ID}-tfstate`） |
 | `dwnfrc.app` の DNS のレコード（Web の CNAME 2つ（`{DOMAIN}`・`stg.{DOMAIN}` → `ghs.googlehosted.com`）、Resend の MX と TXT、DMARC の TXT、Search Console の所有の確認の TXT） | **Vercel の画面で手で入れる**（`dwnfrc.app` は Vercel で登録し、DNS も Vercel。Vercel のトークンはチームの全プロジェクトを触れるので、Terraform にも手元にも持たせない。手順は 03_dev-setup.md） |
 | Search Console での `dwnfrc.app` の所有の確認 | ドメインマッピングを作る Google のアカウント（`make infra-apply` を動かすアカウント）で確認する（03_dev-setup.md） |
 | Google の OAuth の同意画面とクライアント | Google Cloud のコンソール（Terraform では作れないため。手順は 03_dev-setup.md） |
@@ -604,15 +604,15 @@ Web は環境ごとの値をビルドに入れず、API が HTML の meta 要素
 
 ### ADR-023: 監視とログは Sentry と Cloud Logging
 
-**状態・日付:** 採用（2026-10-01。2026-10-03 に Cloudflare の Workers Logs を外した。2026-10-11 にスマホの Sentry のプロジェクトを外した）
+**状態・日付:** 採用（2026-10-01。2026-10-03 に Cloudflare の Workers Logs を外した。2026-10-11 にスマホの Sentry のプロジェクトを外した。2026-11-06 に Cloud Run のリクエストのログを保存しないことにした（ユーザーの決定））
 
-**決定:** エラーは Sentry（無料枠。プロジェクトは `moonx-web` と `moonx-api`）に送る。API のログは1行1つの JSON（`severity`・`message`・`requestId`・`userId`・`route`・`status`・`latencyMs`・`client`・`clientIp`）で標準出力に書き、Cloud Logging が集める。リクエスト ID は API が入口で作り（8.3）、エラーの応答と Sentry にも入れる。死活確認は Cloud Monitoring の稼働時間チェック（`/api/health`）。詳細は11章。
+**決定:** エラーは Sentry（無料枠。プロジェクトは `moonx-web` と `moonx-api`）に送る。API のログは1行1つの JSON（`severity`・`message`・`requestId`・`userId`・`route`・`status`・`latencyMs`・`client`・`clientIp`）で標準出力に書き、Cloud Logging が集める。リクエスト ID は API が入口で作り（8.3）、エラーの応答と Sentry にも入れる。Cloud Run が書くリクエストのログは保存しない（URL をクエリ文字列ごと書くため。7.2「個人情報」）。死活確認は Cloud Monitoring の稼働時間チェック（`/api/health`）。詳細は11章。
 
 **理由:** どれも無料枠で足りる。リクエスト ID で、利用者が見たエラーとログ・Sentry をつなげられる。
 
-**捨てた案:** Google Cloud の Error Reporting（無料だが、Web のエラーとソースマップを扱えず、API だけになる）。
+**捨てた案:** Google Cloud の Error Reporting（無料だが、Web のエラーとソースマップを扱えず、API だけになる）。Cloud Run のリクエストのログを保存したまま、検索と絞り込みの語とトークンを URL から外す（画面の URL・API・メールのリンクの作りが変わる）か、URL が残ると 7.2 と 29 の本文に書く（7.2 の約束を弱める）。どちらも 2026-11-06 にユーザーが選ばなかった。エラー率を Cloud Run の組み込みの指標 `run.googleapis.com/request_count` で数える（インスタンスに届かずに Cloud Run が返した 5xx を数えない。ログベースの指標は除外したログも数えるので、替える理由が無い）。
 
-**トレードオフ:** Sentry の無料枠（月5,000件）を超えると届かなくなる。同じエラーが大量に出たら Sentry の側で間引く。
+**トレードオフ:** Sentry の無料枠（月5,000件）を超えると届かなくなる。同じエラーが大量に出たら Sentry の側で間引く。アプリのログが出ない失敗（起動の失敗・タイムアウト・メモリ不足）は、URL を1件ずつ追えない（起動の失敗とメモリ不足は Cloud Run の system のログに出る。production では、件数とステータスがリクエストのログを数えるログベースの指標に出る。11章）。
 
 ### ADR-024: プロフィール写真は Cloud Storage
 
@@ -2498,7 +2498,7 @@ design-spec 2.1（ロール）・2.2（権限マトリクス）・3章（認証�
 | セッション | HttpOnly・Secure・SameSite=Lax の Cookie。パスワードの再設定・変更、停止、アカウントの削除でセッションを消す。ログアウトしたら、まだ保存できていない値（ADR-021）も捨てる |
 | アップロード | プロフィール写真だけ。種類はファイルの中身で確かめ（拡張子を信じない）、形式と大きさは design-spec 6.0.8。sharp で 512×512 の WebP に変換し、位置情報などのメタデータを落とす |
 | セキュリティヘッダー | API が、静的ファイルを含むすべての応答に付ける（ADR-004）: `Content-Security-Policy`（`default-src 'self'; script-src 'self'; img-src 'self' data: https://storage.googleapis.com; connect-src 'self' {WEB_SENTRY_DSN のオリジン}; style-src 'self' 'unsafe-inline'; font-src 'self'; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'`。`connect-src` の2つ目は Web の Sentry がイベントを送る先で、SDK は DSN のオリジンの `/api/<プロジェクト ID>/envelope/` に送る。`WEB_SENTRY_DSN` が空なら書かず、`'self'` だけにする。Sentry は組織の DSN のホストを地域ごとに分けて発行する（`o<number>.ingest.us.sentry.io`・`o<number>.ingest.de.sentry.io`）。CSP の `*.` はその後ろの文字列で終わるホストだけに合うので、`https://*.ingest.sentry.io` はこれらに合わない。`WEB_SENTRY_DSN` が http か https の URL でないとき、ホストに英数字・ハイフン・ドット以外の文字があるときは、ヘッダーの区切りを壊さないよう API は起動しない（2章「環境変数」））、`X-Content-Type-Options: nosniff`、`Referrer-Policy: strict-origin-when-cross-origin`、`Permissions-Policy: camera=(), geolocation=(), microphone=(), payment=(), usb=()`（アプリが使わない機能を止める。写真はファイルの選択で受け取るので、カメラの API は使わない）、`Strict-Transport-Security: max-age=31536000; includeSubDomains`（staging・production だけ。local は HTTP なので付けない）。環境ごとの値は meta 要素で渡し、インラインのスクリプトを使わない（ADR-004） |
-| 個人情報 | 持つもの: メール・表示名・写真・タイムゾーン・表示モード・最後に開いたワークスペース・登録日と最終利用日・セッションの IP と User-Agent（セッションの行は、ログアウト・パスワードの変更と設定（ほかの端末の分）・再設定（すべて）・停止・アカウントの削除で消える。期限が切れたまま使われなかった行は、アカウントを削除するまで残る。5.4「セッション」）・アクセスログの呼び出し元の IP（Cloud Logging。保持は30日。11章）・自己分析の回答（収入の希望額など、本人にとって機微な内容）・事業のアイデアと数字。通信は TLS、保存時の暗号化は Neon と Google Cloud の標準に任せ、列ごとの暗号化はしない（Google のログインのトークンは持たない。5.4「Google」。運営者も、ワークスペースに所属していなければアプリから中身を見られない。自分あての招待で所属できることは 7.1「運営者」。DB に入れるのは開発者1〜2人に限り、Neon・Google Cloud・Vercel（DNS）・GitHub（DB の接続文字列を持つ環境のシークレットと、それを使うワークフローを動かせる）のアカウントは2段階認証を必須にする）。ログと Sentry には本文・回答・メールを出さない（`userId` だけ。Sentry は、利用者の情報・Cookie・ヘッダー・本文・クエリ・DB の値・スタックの変数をすべて集めない設定にする（設定の名前は使う版のドキュメントに合わせる）。さらにブレッドクラム（画面遷移の URL を記録する）はすべて捨て、イベントのリクエストのヘッダー・Cookie・クエリ文字列は消す。イベントに載る URL は、クエリ・フラグメント・招待のトークン（`/invite/<token>` のパス）を持たない）。アカウントの削除は U7。バックアップは30日で消える（ADR-028）ので、削除した情報は30日以内にバックアップからも消える。ログインの Cookie（5.4「セッション」と、Google のログインの間だけの短い Cookie）のほかに端末に置くのは、アプリのファイル（Service Worker のキャッシュ。ADR-031）、2つの表示の選択（iPhone のホーム画面の案内を閉じたか（design-spec 6.0.6）と 11 の Focus（design-spec 4.1 C）。localStorage）、タブを閉じるまでの各画面のスクロールの位置（TanStack Router のスクロールの復元。sessionStorage）だけで、利用者のデータは置かない |
+| 個人情報 | 持つもの: メール・表示名・写真・タイムゾーン・表示モード・最後に開いたワークスペース・登録日と最終利用日・セッションの IP と User-Agent（セッションの行は、ログアウト・パスワードの変更と設定（ほかの端末の分）・再設定（すべて）・停止・アカウントの削除で消える。期限が切れたまま使われなかった行は、アカウントを削除するまで残る。5.4「セッション」）・アクセスログの呼び出し元の IP（Cloud Logging。保持は30日。11章）・自己分析の回答（収入の希望額など、本人にとって機微な内容）・事業のアイデアと数字。通信は TLS、保存時の暗号化は Neon と Google Cloud の標準に任せ、列ごとの暗号化はしない（Google のログインのトークンは持たない。5.4「Google」。運営者も、ワークスペースに所属していなければアプリから中身を見られない。自分あての招待で所属できることは 7.1「運営者」。DB に入れるのは開発者1〜2人に限り、Neon・Google Cloud・Vercel（DNS）・GitHub（DB の接続文字列を持つ環境のシークレットと、それを使うワークフローを動かせる）のアカウントは2段階認証を必須にする）。ログと Sentry には本文・回答・メールを出さない（`userId` だけ。Sentry は、利用者の情報・Cookie・ヘッダー・本文・クエリ・DB の値・スタックの変数をすべて集めない設定にする（設定の名前は使う版のドキュメントに合わせる）。さらにブレッドクラム（画面遷移の URL を記録する）はすべて捨て、イベントのリクエストのヘッダー・Cookie・クエリ文字列は消す。イベントに載る URL は、クエリ・フラグメント・招待のトークン（`/invite/<token>` のパス）を持たない）。Cloud Run が書くリクエストのログ（URL をクエリ文字列ごと、User-Agent・Referer・IP と一緒に書くので、検索と絞り込みの語（運営者が探したメールを含む）と、招待とパスワードの再設定のトークンが入る）は保存しない（11章）。Cloud Run が受けたリクエストの一部から自動で作るトレース（Cloud Trace）も、URL のパスにトークンが入りうるので残さない（Cloud Trace の API を止める。アプリはトレースを使わない。03_dev-setup.md 5.4 B）。アカウントの削除は U7。バックアップは30日で消える（ADR-028）ので、削除した情報は30日以内にバックアップからも消える。ログインの Cookie（5.4「セッション」と、Google のログインの間だけの短い Cookie）のほかに端末に置くのは、アプリのファイル（Service Worker のキャッシュ。ADR-031）、2つの表示の選択（iPhone のホーム画面の案内を閉じたか（design-spec 6.0.6）と 11 の Focus（design-spec 4.1 C）。localStorage）、タブを閉じるまでの各画面のスクロールの位置（TanStack Router のスクロールの復元。sessionStorage）だけで、利用者のデータは置かない |
 | 依存の脆弱性 | GitHub の Dependabot のアラートを有効にする。Better Auth・Elysia・Drizzle のセキュリティ修正は速やかに取り込む（05_operation-runbook.md） |
 
 ### 7.3 パフォーマンス
@@ -2659,8 +2659,9 @@ Cloud Monitoring のアラート（死活・エラー率・レイテンシ・メ
 | API のエラー | Sentry（プロジェクト `moonx-api`） | `environment` = staging / production、`release` = コミット SHA、タグに `requestId`・`route`。ユーザーは `userId` だけ。新しい issue でメール通知。ソースマップは `make build-api-image` が上げる（2章「make ターゲット」） |
 | Web のエラー | Sentry（プロジェクト `moonx-web`） | `environment` と DSN は API が HTML の meta 要素で渡す（ADR-004）。`release` = コミット SHA（`build-web` が入れる）。送るのは Web 自身の失敗と、画面が想定外として出した API の 4xx（8.2）と、画面に出さない送信（U2 で最後に開いたワークスペースを記録する送信。所属が外れた後の 422 と 429 を除く）のふつうは返らない 4xx で、4xx はタグに `requestId` を入れる（画面の `Ref` と同じ値で、API のログと Sentry の `moonx-api` の検索に使う）。ユーザーはログインしている間の `userId` だけ。ソースマップは `make build-api-image` が上げ、配る静的ファイル（イメージ）には入れない（ソースを公開しないため）。Sentry は最初の描画の前に始め、最初の描画の失敗も送る |
 | API のログ | Cloud Logging | 標準出力に1行1つの JSON（`severity`・`message`・`requestId`・`userId`・`route`・`status`・`latencyMs`・`client`・`clientIp`。8.3）。保持は既定の30日。置き場所はプロジェクトの `_Default` バケットで、その場所は既定の `global`（シンガポールに限らない。29 の本文もそう書く） |
+| Cloud Run のリクエストのログ | Cloud Logging（保存しない） | Cloud Run は URL をクエリ文字列ごと（検索と絞り込みの語、招待とパスワードの再設定のトークン）、User-Agent・Referer・IP と一緒に書くので、`_Default` のシンクの除外（Terraform の `envs/shared`。両方の環境）で保存しない（7.2「個人情報」）。ユーザーが定義したログベースの指標は除外したログも数えるので、エラー率の指標はこのログを数える。アプリのログが出ない失敗のうち、起動の失敗とメモリ不足は Cloud Run の system のログに出る。タイムアウトなどの URL は残らない |
 | 死活 | Cloud Monitoring の稼働時間チェック | `https://{DOMAIN}/api/health`（Z1。DB に触れない）を5分ごと、3つの地域から。2つ以上の地域で失敗が5分続いたらメール。最初の構築では、証明書ができるまで作らない（03 5.4 I・J） |
-| エラー率 | Cloud Monitoring（ログベースの指標） | 5xx が10分間で全体の1%を超える、または5分で5件を超えたらメール |
+| エラー率 | Cloud Monitoring（ログベースの指標。Cloud Run のリクエストのログを数え、インスタンスに届かずに Cloud Run が返した 5xx も入る。5xx の指標はステータスコードをラベルに持つ） | 5xx が10分間で全体の1%を超える、または5分で5件を超えたらメール |
 | レイテンシ | Cloud Run の指標 | リクエストの p95 が15分続けて3秒を超えたらメール（0台からの起動を含むため、目標の 7.3 より緩くする） |
 | メモリ | Cloud Run の指標 | メモリの使用率が5分続けて90%を超えたらメール（PDF の作成で足りなくなる兆し） |
 | 台数 | Cloud Run の指標 | 台数が上限の3台に10分続けて張り付いたらメール |

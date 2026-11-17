@@ -251,6 +251,13 @@ make infra-apply ENV=staging    # 適用
     billingbudgets.googleapis.com
   ```
 
+- [ ] Cloud Trace の API を止める（Cloud Run は受けたリクエストの一部から自動でトレースを作り、URL のパスに招待のトークンが入りうる。アプリはトレースを使わない。SDD 7.2「個人情報」）。新しいプロジェクトでは既定で有効になっていることがある。有効にしてから3日以内の API は止められないので、その確かめだけを飛ばす（`--bypass-api-usage-check`。ベータのコマンドにだけある）。ほかのサービスが依存していて止められないと言われたら、`--force`（依存するサービスも止める）を付けずに、出たメッセージをユーザーに見せて決める
+
+  ```bash
+  gcloud beta services disable cloudtrace.googleapis.com --bypass-api-usage-check
+  gcloud services list --enabled --filter="config.name=cloudtrace.googleapis.com"   # 何も出ない
+  ```
+
 - [ ] Terraform の状態のバケットを作る
 
   ```bash
@@ -340,6 +347,7 @@ make infra-apply ENV=staging    # 適用
   gcloud storage buckets describe gs://{GCP_PROJECT_ID}-moonx-deploys
   gcloud storage buckets get-iam-policy gs://{GCP_PROJECT_ID}-moonx-deploys
   gcloud billing budgets list --billing-account=<BILLING_ACCOUNT_ID>
+  gcloud logging sinks describe _Default --format="yaml(exclusions)"
 
   gcloud iam workload-identity-pools list --location=global
   gcloud iam workload-identity-pools providers list \
@@ -351,6 +359,7 @@ make infra-apply ENV=staging    # 適用
   - バックアップのバケットが公開されない設定になっていること（05 6.2）
   - デプロイの記録のバケットが公開されない設定で、古いものを消す設定（lifecycle）が無く、デプロイ用のサービスアカウントには独自のロール `moonxDeployRecordWriter`（オブジェクトの作成だけ）しか付いていないこと（ADR-016。`make promote` を動かす人は、プロジェクトのオーナーなどの権限で一覧できる）
   - 予算アラートの金額が SDD 11章のとおりであること
+  - `_Default` のシンクの除外に `cloud-run-requests`（Cloud Run のリクエストのログ。SDD 11章）があり、`disabled: true` でないこと
   - WIF の `attributeCondition` が、このリポジトリ（`<org>/moonx`）の `main` で動くワークフローに限っていること（`assertion.repository == '<org>/moonx' && assertion.ref == 'refs/heads/main'`。ADR-027）。プロバイダの `name` とデプロイ用のサービスアカウントのメール（`make infra-apply ENV=shared` が最後に出す output の `workload_identity_provider`・`deploy_service_account`）は、リポジトリの変数 `GCP_WORKLOAD_IDENTITY_PROVIDER` / `GCP_DEPLOY_SERVICE_ACCOUNT` に入れる（H。鍵は作らない。ADR-027）
 
 - [ ] Resend の画面でドメインの確認（Verify）が通ったことを確かめる

@@ -15,7 +15,8 @@
 | ソース | 出力先 | 保持期間 | 内容 |
 |---|---|---|---|
 | API（Cloud Run の標準出力） | Cloud Logging | SDD 11章（`_Default` バケット） | 1行1つの JSON（項目は ADR-023） |
-| Cloud Run のリクエストのログ | Cloud Logging | API と同じ `_Default` バケット | URL・ステータス・時間。アプリのログが出ない失敗（起動の失敗・タイムアウト・メモリ不足）もここと system のログに出る |
+| Cloud Run のリクエストのログ | 保存しない（`_Default` のシンクの除外。SDD 11章） | — | Cloud Run は URL をクエリ文字列ごと書くので、保存しない（SDD 7.2「個人情報」）。production では、件数とステータスは、このログを数えるログベースの指標で見る（4章「Cloud Monitoring（リクエストの件数）」）。タイムアウトなど、アプリのログが出ない失敗の URL は追えない |
+| Cloud Run の system のログ | Cloud Logging | API と同じ `_Default` バケット | アプリのログが出ない失敗のうち、起動の失敗とメモリ不足（3.6・3.7）。インスタンスの起動（3.4） |
 | 稼働時間チェック | Cloud Monitoring | Cloud Monitoring の保持期間 | `https://{DOMAIN}/api/health` の結果 |
 | エラー（Web・API） | Sentry の2つのプロジェクト（`moonx-web` / `moonx-api`） | Sentry の無料プランの保持期間 | 例外・リクエスト ID・リリース（版）・environment |
 | メール | Resend の管理画面（Emails） | Resend のプランの保持期間（短い） | 送信・配達・バウンス |
@@ -47,7 +48,7 @@
 | アラート（SDD 11章の項目） | まず見るもの | 対処 |
 |---|---|---|
 | 死活（稼働時間チェック） | 3.9 の切り分け（ドメインで呼ぶ・Cloud Run を直接呼ぶ・ドメインマッピングと DNS）。外部のサービスの障害（5章） | 3.9。API 側なら 3.5・3.7 |
-| エラー率（5xx） | 4章の「5xx」のコマンド。直前にデプロイしていないか | 3.5。デプロイが原因なら戻す（04 5章） |
+| エラー率（5xx） | 3.5 の確認（アプリのログの 5xx と、Cloud Run 自身が返したものを含むステータスごとの件数）。直前にデプロイしていないか | 3.5。デプロイが原因なら戻す（04 5章） |
 | レイテンシ | 4章の「遅いリクエスト」のコマンドで、遅いルートを探す | 0台からの起動なら 3.4、DB が休んでいた後なら 3.1、PDF なら 3.6 |
 | メモリ | Cloud Monitoring の Cloud Run のメモリの使用率（`container/memory/utilizations`）。PDF の作成と重なっているか | 3.6 |
 | 台数 | Cloud Monitoring の Cloud Run の台数（`container/instance_count`）と、同じ時間のリクエスト数。4章の Cloud Logging で、同じ呼び出しの繰り返しや攻撃が無いか | 遅いルートがあれば直す（3.5）。繰り返しや攻撃なら、ログで送り元と呼び先を特定して止める（回数制限は SDD 7.2）。利用が本当に増えたなら、上限の台数（ADR-007）を見直すかをユーザーと決める |
@@ -160,11 +161,13 @@ gcloud logging read \
   'resource.type="cloud_run_revision" AND resource.labels.service_name="moonx-api-production" AND jsonPayload.status>=500' \
   --freshness=1h --limit=20 --format=json
 
-# Cloud Run 自身が返した 5xx（アプリのログが無いもの）
+# アプリが返した 5xx の件数（ステータスごと）
 gcloud logging read \
-  'resource.type="cloud_run_revision" AND resource.labels.service_name="moonx-api-production" AND logName:"run.googleapis.com%2Frequests" AND httpRequest.status>=500' \
-  --freshness=1h --limit=20
+  'resource.type="cloud_run_revision" AND resource.labels.service_name="moonx-api-production" AND jsonPayload.status>=500' \
+  --freshness=1h --format='value(jsonPayload.status)' | sort | uniq -c
 ```
+
+Cloud Run 自身が返した 5xx（アプリのログが無いもの）は、リクエストのログを保存しない（1章）ので、上のアプリの件数を、4章「Cloud Monitoring（リクエストの件数）」のステータスごとの件数と比べる。そちらの件数がアプリのログより多ければ、その差の分を Cloud Run が返している。
 
 **対処:**
 
@@ -172,8 +175,8 @@ gcloud logging read \
 |---|---|---|
 | アプリのログに 500 と例外 | コードの不具合 | Sentry（`moonx-api`）で同じリクエスト ID を見る。直前のデプロイが原因なら戻す（04 5.1・5.2） |
 | DB の接続のエラー | Neon | 3.1〜3.3 |
-| リクエストのログだけに 503 | インスタンスが足りない（上限の台数。ADR-007）、起動の失敗 | 3.7。台数のグラフを見る |
-| リクエストのログだけに 504 | タイムアウト（ADR-007） | `latencyMs` で遅いルートを探す。PDF なら 3.6 |
+| アプリのログに無い 503 | インスタンスが足りない（上限の台数。ADR-007）、起動の失敗 | 3.7。台数のグラフを見る |
+| アプリのログに無い 504 | タイムアウト（ADR-007） | `latencyMs` で遅いルートを探す。PDF なら 3.6 |
 | メモリの上限のメッセージ | メモリ不足 | 3.6 |
 
 ### 3.6 Cloud Run: PDF の作成でメモリ不足
@@ -513,6 +516,27 @@ gcloud run revisions list --service=moonx-api-production --region=asia-southeast
 # どのリビジョンに流れているか
 gcloud run services describe moonx-api-production --region=asia-southeast1 --format="yaml(status.traffic)"
 ```
+
+### Cloud Monitoring（リクエストの件数）
+
+Cloud Run のリクエストのログは保存しない（1章）。production では、このログを数えるログベースの指標（`moonx-api-production-requests` と、ステータスコードをラベル `status` に持つ `moonx-api-production-5xx`。SDD 11章）で件数を見る。除外したログも数えるので、インスタンスに届かずに Cloud Run が返したものも入る。staging にはこの指標が無いので、Cloud Run の組み込みの指標 `run.googleapis.com/request_count` で見る（下のコマンドの `filter` を `metric.type="run.googleapis.com/request_count" AND resource.labels.service_name="moonx-api-staging" AND metric.labels.response_code_class="5xx"` に、`groupByFields` を `metric.label.response_code` にする）。この指標はインスタンスに届いたリクエストだけを数え、Cloud Run がインスタンスに渡さずに返した 5xx は入らない。
+
+```bash
+# 5xx の件数（直近1時間、ステータスコードごと。何も出なければ0件）
+START=$(bun -e 'console.log(new Date(Date.now() - 3600e3).toISOString())')
+END=$(bun -e 'console.log(new Date().toISOString())')
+curl -fsS -G -H "Authorization: Bearer $(gcloud auth print-access-token)" \
+  "https://monitoring.googleapis.com/v3/projects/{GCP_PROJECT_ID}/timeSeries" \
+  --data-urlencode 'filter=metric.type="logging.googleapis.com/user/moonx-api-production-5xx"' \
+  --data-urlencode "interval.startTime=$START" --data-urlencode "interval.endTime=$END" \
+  --data-urlencode 'aggregation.alignmentPeriod=60s' \
+  --data-urlencode 'aggregation.perSeriesAligner=ALIGN_SUM' \
+  --data-urlencode 'aggregation.crossSeriesReducer=REDUCE_SUM' \
+  --data-urlencode 'aggregation.groupByFields=metric.label.status' \
+  | bun -e 'const { timeSeries = [] } = await Bun.stdin.json(); for (const s of timeSeries) console.log(s.metric.labels?.status ?? s.metric.labels?.response_code ?? "all", s.points.reduce((n, p) => n + Number(p.value.int64Value), 0))'
+```
+
+全体の件数は、`filter` を `moonx-api-production-requests` にして `groupByFields` の行を外す。
 
 ### Neon
 

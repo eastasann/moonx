@@ -348,7 +348,7 @@ gcloud logging read \
 - [ ] `/api/health` と `/api/health/db` が 200 を返す
 - [ ] Cloud Run のイメージの SHA が `deploy/{env}/version` と同じで、最新のリビジョンに 100% 流れている
 - [ ] `deploy.yml` のデプロイのジョブが成功し、この書き込みの「出した」記録（`-deployed`）がある（2章「デプロイの記録」）
-- [ ] Cloud Logging にエラーが増えていない。Sentry（`moonx-web` / `moonx-api`）に新しい issue が出ていない
+- [ ] Cloud Logging にエラーが増えていない。Cloud Run のリクエストのログは保存しない（SDD 11章）ので、Cloud Run 自身が返した 5xx は、05 4章「Cloud Monitoring（リクエストの件数）」の 5xx の件数が増えていないことで見る。Sentry（`moonx-web` / `moonx-api`）に新しい issue が出ていない
 - [ ] ドメインマッピングの証明書が有効で、`https://{DOMAIN}`（staging は `https://stg.{DOMAIN}`）で Web と API の両方が開く
 - [ ] Web のトップ（ランディング）が出る。画面の HTML がマニフェストを指し、マニフェストと Service Worker のファイル（パスは ADR-031）が 200 で返る
 - [ ] セキュリティヘッダー（CSP・HSTS など。SDD 7.2）が画面の応答に付いている

@@ -10,6 +10,10 @@ locals {
   documentation = "Follow docs/05_operation-runbook.md chapter 2."
 }
 
+# The request logs are kept out of storage (envs/shared, SDD 7.2), yet user-defined
+# log-based metrics count excluded entries too. So these still see every request,
+# including the 5xx Cloud Run answers without reaching an instance, which its built-in
+# request_count leaves out. Never extract the URL or its query into a label (SDD 7.2).
 resource "google_logging_metric" "requests" {
   name   = "${var.service_name}-requests"
   filter = "${local.request_logs} AND ${local.log_resource_filter}"
@@ -24,9 +28,20 @@ resource "google_logging_metric" "server_errors" {
   name   = "${var.service_name}-5xx"
   filter = "${local.request_logs} AND ${local.log_resource_filter} AND httpRequest.status >= 500"
 
+  # 05_operation-runbook.md 3.5 tells Cloud Run's own 503 and 504 apart by it.
   metric_descriptor {
     metric_kind = "DELTA"
     value_type  = "INT64"
+
+    labels {
+      key         = "status"
+      value_type  = "STRING"
+      description = "HTTP status of the response."
+    }
+  }
+
+  label_extractors = {
+    status = "EXTRACT(httpRequest.status)"
   }
 }
 

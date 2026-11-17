@@ -1,4 +1,4 @@
-Last updated: 6 November 2026
+Last updated: 18 November 2026
 
 moonx is a web app for planning a local business, from a self analysis to an idea's validation and a business plan. moonx is operated by dwnfrc ("we", "us"). This policy explains what personal information moonx keeps, why, who can see it, and what you can do about it. It follows the Philippine Data Privacy Act of 2012 (Republic Act No. 10173).
 
@@ -16,7 +16,7 @@ moonx is invite-only. You can use it only after someone invites you by email.
 
 **Invitations.** When someone invites you, we keep your email address, the role you were invited to, who invited you, when the invitation expires and whether it was accepted.
 
-**Technical records.** Our servers log each request: the time, the address of the page or action, the result, your account ID, your IP address and browser information. These logs do not contain what you write or your email address. When something fails, an error report goes to our error monitoring service, Sentry. It carries your account ID and technical details of the error. It does not carry your cookies, what you typed, your answers or the addresses of invitation and password links. Error reports from your browser go directly to Sentry, which can see your IP address.
+**Technical records.** Our servers log each request: the time, the kind of request (such as opening a page or saving an idea, not the full address), the result, your account ID, your IP address and, for a change, whether it was made on a phone-sized screen. These logs do not contain what you write or your email address. When something fails, an error report goes to our error monitoring service, Sentry. It carries your account ID and technical details of the error. It does not carry your cookies, what you typed, your answers or the addresses of invitation and password links. Error reports from your browser go directly to Sentry, which can see your IP address.
 
 ## How we use it
 

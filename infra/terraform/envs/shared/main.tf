@@ -112,6 +112,18 @@ resource "google_storage_bucket_iam_member" "deploys_deploy" {
   member = google_service_account.deploy.member
 }
 
+# SDD 7.2「個人情報」: Cloud Run's request logs hold each URL with its query string
+# (search words) and the invitation and password-reset tokens, so they are not stored.
+# The exclusion goes on the _Default sink, the only sink that would store them. Here it
+# covers both environments, which share the project, before either service exists
+# (03_dev-setup.md 5.4 G applies envs/shared before I creates the services). The 5xx
+# alert's log-based metrics still count them (modules/monitoring).
+resource "google_logging_project_exclusion" "cloud_run_requests" {
+  name        = "cloud-run-requests"
+  description = "Cloud Run request logs keep URLs with search words and tokens (SDD 7.2, 11)."
+  filter      = "LOG_ID(\"run.googleapis.com/requests\")"
+}
+
 # ADR-027
 resource "google_iam_workload_identity_pool" "github" {
   workload_identity_pool_id = "github"

@@ -1,0 +1,48 @@
+# The daily removal of expired sessions in both environments (SDD 5.4「セッション」,
+# ADR-032, 04_deployment-procedure.md 2章). How to check it: 05_operation-runbook.md 6.1.
+name: session-cleanup
+
+on:
+  schedule:
+    # 01:47 in Manila, before the day's backup (db-backup.yml); off the hour, when
+    # scheduled runs queue less.
+    - cron: "47 17 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# GitHub runs bash with pipefail only when the shell is named.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    strategy:
+      # One environment's failure leaves the other's rows to go all the same.
+      fail-fast: false
+      matrix:
+        target: [staging, production]
+    # The connection of moonx_session_cleanup, which can read expires_at and delete rows of
+    # sessions and nothing else, is this environment's DATABASE_URL_DIRECT. No Google Cloud,
+    # so no id-token.
+    environment: ${{ matrix.target }}-session-cleanup
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # PostgreSQL 17's psql first on PATH, the server's version, as in kpi.yml: the
+      # runner's own client is older.
+      - name: PostgreSQL 17 client
+        run: |
+          sudo apt-get install --yes --no-install-recommends postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install --yes --no-install-recommends postgresql-client-17
+          echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"
+          /usr/lib/postgresql/17/bin/psql --version
+      - run: make session-cleanup ENV="$TARGET"
+        env:
+          TARGET: ${{ matrix.target }}
+          DATABASE_URL_DIRECT: ${{ secrets.DATABASE_URL_DIRECT }}

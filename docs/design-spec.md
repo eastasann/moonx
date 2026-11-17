@@ -2269,7 +2269,7 @@ Web（パターン A）            スマホは Ideas → Due soon → Self anal
 
 **パスワード再設定のメール**（2 の「Forgot password?」）: テキストだけのメール。件名「Reset your moonx password」。本文は「Someone asked to reset the password of your moonx account.」、空行、「Open this link within 1 hour to choose a new password:」とリンク、空行、「If it wasn't you, ignore this email. Your password stays the same.」。
 
-**29・30**（パターン J。PublicPattern と PublicSection の stack）: 上のバーは 1 と同じ（三日月の印と「moonx」、右に枠の [Log in]。押すと 2 へ）。節は1つで、題（「Privacy Policy」「Support」。display-2）の下に本文（4.5 の Prose）を置き、下に 1 と同じフッターを置く。本文の見出しは、節が level 2、30 の問いが level 3。ログインしている人も開け、1 と違って 5 へは移らない（4 から開いて読むため）。
+**29・30**（パターン J。PublicPattern と PublicSection の stack）: 上のバーは 1 と同じ（三日月の印と「moonx」、右に枠の [Log in]。押すと 2 へ）。ログインしている人には、[Log in] の代わりに枠の「Back to moonx」（同じ Button の secondary）を出し、押すと、ログイン済みで 1 を開いたときと同じ先（最後に開いたワークスペースの 5）へ移る。ログインしているかの確かめは 1 と同じもの（5章「認証」）で、確かめの答えが来るまでと、確かめが失敗したときは [Log in] を出す（29・30 はビルドのときに HTML にするので、答えの前の形はログインしていない人と同じにする。1 も答えの前は [Log in] を出している）。節は1つで、題（「Privacy Policy」「Support」。display-2）の下に本文（4.5 の Prose）を置き、下に 1 と同じフッターを置く。本文の見出しは、節が level 2、30 の問いが level 3。ログインしている人も開け、1 と違って 5 へは自動では移らない（4 から開いて読むため）。
 
 **4 と 9 の細部**:
 

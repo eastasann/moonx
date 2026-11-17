@@ -45,17 +45,18 @@ moonx is invite-only. You can use it only after someone invites you by email.
 - Neon: hosts the database, in Singapore.
 - Resend: sends the invitation and password reset emails.
 - Sentry: receives the error reports described above.
-- GitHub: runs the daily backup and the monthly usage counts.
+- GitHub: runs the daily backup, the daily removal of ended sessions and the monthly usage counts.
 - Google: signs you in when you choose Google, under Google's own privacy policy.
 
 Your information is stored outside the Philippines, mainly in Singapore. GitHub, Google, Resend and Sentry may process it in other countries.
 
 ## How long we keep it
 
-- Your account, your sign-in records and your self analysis: until you delete your account. Logging out removes that session's record at once.
+- Your account and your self analysis: until you delete your account.
+- Your sign-in records: until the session ends. When it ends because you log out, change, set or reset your password, or your account is suspended or deleted, its record is removed at once. A session that ends after 30 days without use is removed by a daily cleanup, usually within a day.
 - What you write in workspaces, with its change history: as long as the workspace exists, also after you delete your account (see below).
 - Server logs: 30 days.
-- Backups: a daily copy of the database, each kept for 30 days.
+- Backups: a daily copy of the database, each kept for 30 days. If we ever restore the database to an earlier point, the copy from before the restore is also kept for 30 days.
 - Error reports and email delivery records: as long as Sentry and Resend keep them under their plans.
 - Invitation links stop working after 7 days, and password reset links after 1 hour. The invitation record stays in the workspace's invitation list.
 
@@ -75,7 +76,7 @@ moonx keeps its app files on your device so it opens fast and can tell you when 
 
 ## How we protect it
 
-All connections use encryption (HTTPS). Neon and Google Cloud encrypt the data they store for moonx. Passwords are stored only as hashes. Changing or resetting your password signs you out on your other devices. The backup and usage-count jobs read the database with a read-only account, and the backup job can only add files, never delete them. If a security incident affects your information, we will tell you.
+All connections use encryption (HTTPS). Neon and Google Cloud encrypt the data they store for moonx. Passwords are stored only as hashes. Changing or resetting your password signs you out on your other devices. The backup and usage-count jobs read the database with a read-only account, and the backup job can only add files, never delete them. The job that removes ended sessions can see only when each session ends, not its IP address or browser information. If a security incident affects your information, we will tell you.
 
 ## Your rights
 

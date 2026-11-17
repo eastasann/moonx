@@ -56,8 +56,9 @@ shell-quote = '$(subst ','\'',$(1))'
 .PHONY: install setup env-file dev dev-api dev-web build build-web build-api-image \
 	test test-domain test-api test-web test-e2e coverage first-paint lint format \
 	typecheck db-up db-down db-generate db-check db-migrate db-seed db-reset \
-	db-studio tokens openapi kpi doc-lint admin-create account-redelete infra-plan infra-apply \
-	push-api-image deploy-api deploy-record deploy-migrate promote promote-check db-backup
+	db-studio tokens openapi kpi session-cleanup doc-lint admin-create account-redelete \
+	infra-plan infra-apply push-api-image deploy-api deploy-record deploy-migrate promote \
+	promote-check db-backup
 
 install:
 	bun install --frozen-lockfile
@@ -281,6 +282,15 @@ kpi:
 	set -o errexit; $(DIRECT_URL_WITHOUT_PASSWORD); \
 	psql "$$url" --no-psqlrc --quiet --set=ON_ERROR_STOP=1 \
 		--set=check_workspace_id="$$CHECK_WORKSPACE_ID" --file=packages/db/queries/kpi.sql
+
+# SDD 5.4「セッション」: the rows of sessions that expired unused go, with their IP and
+# user agent, once a day (session-cleanup.yml, ADR-032). The role it runs as reads
+# expires_at alone, so the job never sees a token. psql prints how many rows went.
+session-cleanup:
+	$(call require-env,staging production)
+	set -o errexit; $(DIRECT_URL_WITHOUT_PASSWORD); \
+	psql "$$url" --no-psqlrc --set=ON_ERROR_STOP=1 \
+		--command='delete from sessions where expires_at < now()'
 
 doc-lint:
 	scripts/doc-lint.sh --docs

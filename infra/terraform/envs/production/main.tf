@@ -31,6 +31,8 @@ module "monitoring" {
 
   project_id           = var.project_id
   service_name         = module.environment.service_name
+  requests_metric      = module.environment.requests_metric
+  server_errors_metric = module.environment.server_errors_metric
   host                 = var.domain
   notification_channel = data.google_monitoring_notification_channel.alerts.name
   uptime_check_enabled = var.uptime_check_enabled

@@ -3,6 +3,14 @@ locals {
   service_name = "moonx-api-${var.environment}"
   origin       = "https://${var.host}"
 
+  # Log queries follow the LogEntry fields, resource.labels; Monitoring filters name the
+  # same label resource.label instead (modules/monitoring).
+  request_logs = join(" AND ", [
+    "log_name = \"projects/${var.project_id}/logs/run.googleapis.com%2Frequests\"",
+    "resource.type = \"cloud_run_revision\"",
+    "resource.labels.service_name = \"${local.service_name}\"",
+  ])
+
   # Keyed by the environment variable each secret fills (SDD 2章「環境変数」).
   secrets = {
     DATABASE_URL         = "moonx-${var.environment}-database-url"
@@ -252,5 +260,46 @@ resource "google_cloud_run_domain_mapping" "web" {
 
   spec {
     route_name = google_cloud_run_v2_service.api[0].name
+  }
+}
+
+# The request logs are kept out of storage (envs/shared, SDD 7.2), yet user-defined
+# log-based metrics count excluded entries too. So these still see every request,
+# including the 5xx Cloud Run answers without reaching an instance, which its built-in
+# request_count leaves out (ADR-023). Both environments have them: production's alerts
+# read them (modules/monitoring), and the post-deploy check reads them on either
+# (05_operation-runbook.md 4章). Never extract the URL or its query into a label (SDD 7.2).
+resource "google_logging_metric" "requests" {
+  count = var.bootstrap ? 0 : 1
+
+  name   = "${local.service_name}-requests"
+  filter = local.request_logs
+
+  metric_descriptor {
+    metric_kind = "DELTA"
+    value_type  = "INT64"
+  }
+}
+
+resource "google_logging_metric" "server_errors" {
+  count = var.bootstrap ? 0 : 1
+
+  name   = "${local.service_name}-5xx"
+  filter = "${local.request_logs} AND httpRequest.status >= 500"
+
+  # 05_operation-runbook.md 3.5 tells Cloud Run's own 503 and 504 apart by it.
+  metric_descriptor {
+    metric_kind = "DELTA"
+    value_type  = "INT64"
+
+    labels {
+      key         = "status"
+      value_type  = "STRING"
+      description = "HTTP status of the response."
+    }
+  }
+
+  label_extractors = {
+    status = "EXTRACT(httpRequest.status)"
   }
 }

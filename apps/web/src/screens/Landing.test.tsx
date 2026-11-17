@@ -50,6 +50,28 @@ describe("1 Landing (design-spec 6.16・5章「認証」)", () => {
     );
   });
 
+  test("when asking fails after an earlier answer that someone is signed in, 1 still opens", async () => {
+    let isUp = true;
+    stubApi(({ path }) => {
+      if (path !== "/api/v1/me") return undefined;
+      return isUp ? Response.json(ana) : apiError(500, "INTERNAL");
+    });
+    // 29 asks first and keeps the answer; 1 then asks again, and that fails.
+    const router = renderApp("/privacy");
+    await screen.findByRole("button", { name: "Back to moonx" });
+    isUp = false;
+    await router.navigate({ to: "/" });
+    await heading();
+    await waitFor(() => {
+      const state = router.options.context.queryClient.getQueryState([
+        "me",
+        "if-signed-in",
+      ]);
+      expect(state?.status).toBe("error");
+    });
+    expect(router.state.location.pathname).toBe("/");
+  });
+
   test("when asking who is signed in fails, 1 still opens", async () => {
     stubApi(({ path }) =>
       path === "/api/v1/me" ? apiError(500, "INTERNAL") : undefined,

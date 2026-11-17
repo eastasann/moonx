@@ -76,6 +76,16 @@ test.describe("on a desktop", () => {
     const foot = (name: string) =>
       page.locator("footer").getByRole("link", { name });
     const logIn = () => page.getByRole("button", { name: "Log in" });
+    // Opens 29 or 30 and waits for its own answer that no one is signed in: its Log in
+    // also shows before the answer (design-spec 6.16). Waiting from before the click
+    // leaves out a question of the page before, which may still be on its way.
+    const openSignedOut = async (open: () => Promise<void>) => {
+      const asked = page.waitForRequest(
+        (request) => new URL(request.url()).pathname === "/api/v1/me",
+      );
+      await open();
+      expect((await (await asked).response())?.status()).toBe(401);
+    };
 
     await page.goto("/");
     await foot("Support").click();
@@ -101,13 +111,13 @@ test.describe("on a desktop", () => {
     await expectNoAxeViolations(page);
     await foot("Support").click();
     await expect(title("Support")).toBeVisible();
-    await foot("Privacy Policy").click();
+    await openSignedOut(() => foot("Privacy Policy").click());
     await expect(title("Privacy Policy")).toBeVisible();
     // J's Log in, as on 1.
     await logIn().click();
     await expect(page).toHaveURL(`${WEB_ORIGIN}/login`);
 
-    await foot("Support").click();
+    await openSignedOut(() => foot("Support").click());
     await expect(title("Support")).toBeVisible();
     await logIn().click();
     await expect(page).toHaveURL(`${WEB_ORIGIN}/login`);
@@ -140,6 +150,25 @@ test.describe("on a desktop", () => {
     const me = await signIn(demo.viewer);
     await page.goto("/");
     await expect(page).toHaveURL(`${WEB_ORIGIN}/w/${me.lastWorkspaceId}`);
+  });
+
+  test("29 and 30 signed in: Back to moonx in place of Log in, to where 1 goes", async ({
+    page,
+    signIn,
+  }) => {
+    const me = await signIn(demo.viewer);
+    for (const [path, name] of [
+      ["/privacy", "Privacy Policy"],
+      ["/support", "Support"],
+    ] as const) {
+      await page.goto(path);
+      await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+      const back = page.getByRole("button", { name: "Back to moonx" });
+      await expect(back).toBeVisible();
+      await expect(page.getByRole("button", { name: "Log in" })).toHaveCount(0);
+      await back.click();
+      await expect(page).toHaveURL(`${WEB_ORIGIN}/w/${me.lastWorkspaceId}`);
+    }
   });
 
   test("the invitation's link: sign up, 3 to BCDX's 5, then Log out to 1 and Log in to the workspace opened last", async ({

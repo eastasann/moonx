@@ -11,14 +11,12 @@ import {
   Stack,
   Text,
 } from "@moonx/ui-web";
-import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { PageLinks } from "../components/PageLinks";
 import { StandaloneFrame } from "../components/StandaloneFrame";
-import { dashboardHref } from "../components/workspace";
-import { signedInQuery } from "../lib/queries";
+import { useSignedInHome } from "../components/signedInHome";
 import { useDocumentTitle } from "../lib/title";
 
 /** The example's currency: the app starts in the Philippines (design-spec 5章「登録時」). */
@@ -30,17 +28,11 @@ const BREAK_EVEN_PER_DAY = 14.4;
 
 /**
  * Takes a signed-in visitor on to the dashboard of the workspace they opened last
- * (design-spec 5章「認証」). Only an answer asked on this visit counts: a cached one may
- * be of a session ended since. Without an answer (the API down) the page stays.
+ * (design-spec 5章「認証」). Without an answer (the API down) the page stays.
  */
 function useLeaveWhenSignedIn() {
   const navigate = useNavigate();
-  const { data: me, isFetchedAfterMount } = useQuery({
-    ...signedInQuery(),
-    refetchOnMount: "always",
-  });
-  const href =
-    isFetchedAfterMount && me != null ? dashboardHref(me) : undefined;
+  const href = useSignedInHome();
   useEffect(() => {
     if (href !== undefined) void navigate({ href, replace: true });
   }, [href, navigate]);

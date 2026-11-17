@@ -3573,6 +3573,71 @@ make test・make typecheck・make lint・make doc-lint が通る状態をゴー�
 
 ---
 
+## Step 42d: 公開の段階の点検の直し
+
+Status:
+
+```
+Step 42〜42c の docs の差分の監査（新しいサブエージェント1体）で見つかったものを、1つのステップで閉じてください。そのときの
+make lint・typecheck・doc-lint・db-check BASE=main・build・3つの envs の terraform fmt と validate・make test はどれも通った
+（make test-api は、PostgreSQL 17 のクライアントを PATH に置いて動かす。03 1章）。1〜3 はユーザーが 2026-11-18 に決めた。4〜5 は
+点検で、docs と既存の決まりから決めた。
+
+参照:
+- docs/02-01_system-design-doc.md ADR-023・ADR-028・2章（make ターゲット・CI のシークレットと変数）・5.4「セッション」・7.2「個人情報」・11章
+- docs/04_deployment-procedure.md 6章
+- docs/05_operation-runbook.md 4章「Cloud Monitoring（リクエストの件数）」・5章「データが消えた・壊れたとき」・6章
+- docs/03_dev-setup.md 5.4（人が行う初期設定を足すとき）
+- docs/design-spec.md 4.5（PublicPattern）・5章の「認証」・6.16（1 と 29・30）
+- docs/01_prd.md OW-03
+- apps/web/src/content/privacy.md
+- infra/terraform/modules/monitoring・envs/staging・envs/production
+
+直すもの:
+1. 5xx の指標（ユーザーの決定: ログベースの指標のまま）: Step 42b で、Cloud Run のリクエストのログを両方の環境で保存しなくなった。
+   staging にはログベースの指標が無いので、Cloud Run がインスタンスに渡さずに返した 5xx を、デプロイ後の確認（04 6章「Cloud Logging に
+   エラーが増えていない」の行）で見られない。staging にも production と同じ2つのログベースの指標（`moonx-api-staging-requests` と、
+   ラベル `status` を持つ `moonx-api-staging-5xx`）を作る。アラートは production だけのまま。runbook 4章「Cloud Monitoring（リクエストの
+   件数）」は、両方の環境でこの指標を読む形にする（staging の `request_count` の段落を消す）。ADR-023 の捨てた案には、`request_count` に
+   替える案は 2026-11-06 にユーザーが選んだもので、Step 42b のループが替えず、2026-11-18 にユーザーがログベースの指標のままにすると
+   決めたことを書く。Step 42b の「実装で替えなかったもの」の行に 2026-11-18 の決定を足す。Step 43 の確かめに、staging の2つの指標に
+   件数が出ることを足す
+2. 期限の切れたセッション（ユーザーの決定: 消す）: 今は、期限（最後に使ってから30日。SDD 5.4「セッション」）が切れたまま使われなかった
+   `session` の行が、IP と User-Agent ごとアカウントの削除まで残る（SDD 7.2、29 の本文の How long we keep it）。期限の切れた行を1日に
+   1回まとめて消す。どこで動かすか（API の中・定期実行のワークフロー・ほか）はこのステップで決め、SDD（5.4「セッション」・7.2、仕組みを
+   足すなら 2章と ADR）と runbook に書く。決めるときの制約:
+   - Google Cloud のトークンを持つジョブで、リポジトリの依存のコードを動かさない（2026-11-04 のユーザーの決定。04 2章）
+   - DB のアカウントには、要る権限だけを渡す（ADR-028 の読み取り専用のロールと同じ考え方）
+   - Cloud Run は既定でリクエストの間だけ CPU を割り当てる。リクエストの無い時間に動くタイマーは当てにできない
+   - 利用者のいない日が続いても、期限の切れた行が残り続けない
+   人が行う初期設定（ロール・シークレットなど）が要るなら、03 5.4 と Step 43・44 の確かめに足す。29 の本文（Your sign-ins と How long we
+   keep it）と SDD 7.2 を、消す決まりに合わせて直す（29 の Last updated の日付も）。テスト: 実際の PostgreSQL で、期限の切れた行だけが
+   消え、期限内の行は残る
+3. 29・30 をログインしている人が開いたとき（ユーザーの決定）: 今は上のバーに [Log in] が出て、押すとログインしたままログインの画面が
+   出る。ログインしている人には、[Log in] の代わりに「Back to moonx」（[Log in] と同じ Button の secondary）を出し、押すと、ログイン
+   済みで 1 を開いたときと同じ先（最後に開いたワークスペースの 5）へ移る。ログインしているかの確かめは 1 と同じものを使い、確かめが
+   失敗したら [Log in] を出す。確かめが終わる前の出し方は決めて記録する。design-spec 6.16 の 29・30（「上のバーは 1 と同じ」）と i18n の
+   カタログを直す。E2E: ログインしている人としていない人で、29 と 30 の上のバーのボタンとその行き先
+4. 戻す前のブランチ: runbook 5章の 3（Neon の復元の前の状態が残ったブランチ）と 6.2「本番に戻すとき」の 5（古い production の
+   ブランチ）は、今は確かめた後すぐに消す。消すと、戻した時点より後に書かれた行を後から取り出せなくなる。戻した日から30日まで残し、
+   それから消す（バックアップと同じ30日。ADR-028・SDD 7.2「個人情報」。29 の本文の「Deleted information leaves our backups within
+   30 days.」に合う）。そのあいだに行を取り出すときは、5章の 2 の手順（比べる前に削除を当て直す）で行う。30日で消すことを runbook の
+   定期の作業（6.1 の一覧）に入れ、SDD 7.2 にも戻す前のブランチを30日以内に消すことを書く。5章の 2 の比べるためのブランチは、使い終わったら
+   消すまま
+5. PRD OW-03 の「9 の操作では最後の Owner はいなくならない」を「アプリの操作では」にする（4 の Leave と U7 も最後の Owner を残す。
+   例外の括弧は残す）
+
+1〜4 で書き換えた後、29 の本文・SDD 7.2・runbook・04 6章のあいだに食い違いが無いことを確かめる。
+
+make lint・make test・make test-e2e・make typecheck・make doc-lint、3つの envs の terraform fmt と validate が通る状態をゴールとする。
+
+完了の前に、参照した docs の決まりを節ごとに実装とテストに突き合わせ、合わない所は実装を直す（docs を実装に合わせて弱めない）。
+仕様を弱める変更は、無人ループでも自分で決めずに止める（blocked と理由）。弱めずに直せる docs の欠けや食い違いは CLAUDE.md と /draft:implement の決まりに従う。
+完了報告とコミットの本文に、自分で決めたこと（決めたこと・理由・ほかの選択肢と採らなかった理由・読んだのに書かれていなかった docs の箇所）をすべて書く。
+```
+
+---
+
 ## Step 43: staging に公開する
 
 Status:
@@ -3648,7 +3713,7 @@ staging で確かめた版を production に公開してください。ユーザ
 - docs/02-01_system-design-doc.md 9章「規約のページの本文」・docs/04_deployment-procedure.md 4.1（29・30 の本文）
 
 やること:
-1. 29・30 の本文が入っていて、その事実が合っていること（Step 42・42b・42c）を確かめる（無いまま、合わないまま production に出さない。04 4.1）
+1. 29・30 の本文が入っていて、その事実が合っていること（Step 42・42b・42c・42d）を確かめる（無いまま、合わないまま production に出さない。04 4.1）
 2. 5.4 の production の分を、ユーザーと一緒に進める
 3. production への昇格（make promote ENV=production）、運営者の作成、テンプレートの取り込みと公開、04 6章の確認。昇格では、本物の実行で
    次を確かめる（ADR-016・ADR-027。03 5.4 K）: GitHub の環境 production の承認を求められるのが1回だけであること。承認を待っている

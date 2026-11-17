@@ -185,7 +185,7 @@ afterAll(async () => {
   } finally {
     await sql.close();
   }
-});
+}, 60_000);
 
 const previewOf = (
   targetType: string,

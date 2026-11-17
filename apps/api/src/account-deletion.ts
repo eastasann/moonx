@@ -18,7 +18,7 @@ import { i18n } from "@moonx/i18n";
 import { and, asc, eq, inArray, like, or, sql } from "drizzle-orm";
 import type { ClientKind } from "./entry";
 import { ApiError } from "./errors";
-import { lockActiveCaller } from "./lock";
+import { advisoryLock, lockActiveCaller, userLockKey } from "./lock";
 import { lockMembers, memberCounts, releaseMember } from "./membership";
 import { isValidInvitation, sentTo } from "./registration";
 
@@ -61,6 +61,25 @@ async function lockContent(
 export const DELETED_USER_NAME: string = i18n.t("app:userBadge.deleted");
 
 /**
+ * What U7 writes to an invitation sent to the deleted address (design-spec 6.16): the
+ * address goes, and one not accepted yet, valid or expired, is revoked. One statement,
+ * so the check `invitations_pending_email` never sees a pending one without its address.
+ */
+export const addressRemoved = (at: Date) => ({
+  email: null,
+  status: sql`case when ${invitations.status} = 'pending' then 'revoked' else ${invitations.status} end`,
+  updatedAt: at,
+});
+
+/**
+ * Who deletes the account: its user through U7, or the person running
+ * `make account-redelete` after a restore of the database brought it back
+ * (design-spec 6.16). The second takes an account that is not active too, and does not
+ * stop at a workspace whose only Owner it is: that workspace stays without an Owner.
+ */
+export type DeletionBy = "user" | "redeletion";
+
+/**
  * Deletes `userId`'s account as design-spec 6.16「アカウントの削除」and SDD 5.4 U7 say, in
  * the caller's transaction:
  *
@@ -76,21 +95,28 @@ export const DELETED_USER_NAME: string = i18n.t("app:userBadge.deleted");
  *
  * The photo file is the caller's to remove once this commits.
  *
- * @returns The photo URL the account had.
- * @throws {ApiError} LAST_OWNER, with `workspaces`, when the user is the only Owner of a
- * workspace that has other members
+ * @returns The photo URL the account had, and the workspaces with other members it was
+ * the only Owner of (only for a redeletion; the user's own deletion stops there).
+ * @throws {ApiError} LAST_OWNER, with `workspaces`, when the user deletes their account
+ * as the only Owner of a workspace that has other members; UNAUTHENTICATED when the
+ * user's account is no longer active
  */
 export async function deleteAccount(
   tx: DatabaseTransaction,
   userId: string,
   client: ClientKind,
   at: Date,
-): Promise<{ avatarUrl: string | null }> {
+  by: DeletionBy = "user",
+): Promise<{
+  avatarUrl: string | null;
+  leftWithoutOwner: { id: string; name: string }[];
+}> {
   // The user's own writes wait for this one, or finished before it (a second U7 is
   // refused here): no membership, invitation or photo of theirs appears meanwhile.
-  await lockActiveCaller(tx, userId, "exclusive");
-  // Without the row's lock, which comes after the members' (below): only U7 changes an
-  // address, and another U7 of this user waits for the lock above.
+  if (by === "user") await lockActiveCaller(tx, userId, "exclusive");
+  else await advisoryLock(tx, userLockKey(userId), "exclusive");
+  // Without the row's lock, which comes after the members' (below): only a deletion
+  // changes an address, and another one of this user waits for the lock above.
   const [account] = await tx
     .select({ email: users.email })
     .from(users)
@@ -134,15 +160,9 @@ export async function deleteAccount(
     .update(invitations)
     .set({ status: "revoked", updatedAt: at })
     .where(and(locked, sentByUser));
-  // One statement, so the check `invitations_pending_email` never sees a pending one
-  // without its address.
   await tx
     .update(invitations)
-    .set({
-      email: null,
-      status: sql`case when ${invitations.status} = 'pending' then 'revoked' else ${invitations.status} end`,
-      updatedAt: at,
-    })
+    .set(addressRemoved(at))
     .where(and(locked, sentToUser));
   const memberOf = await tx
     .select({ id: memberships.workspaceId })
@@ -185,7 +205,7 @@ export async function deleteAccount(
       workspace.isPersonal && workspace.createdById === userId;
     departures.push({ ...workspace, alone: counts.members === 1, ownPersonal });
   }
-  if (lastOwnerOf.length > 0) {
+  if (by === "user" && lastOwnerOf.length > 0) {
     throw new ApiError(
       "LAST_OWNER",
       "The account is the only Owner of a workspace with other members",
@@ -274,5 +294,8 @@ export async function deleteAccount(
       updatedAt: at,
     })
     .where(eq(users.id, userId));
-  return { avatarUrl: before?.avatarUrl ?? null };
+  return {
+    avatarUrl: before?.avatarUrl ?? null,
+    leftWithoutOwner: lastOwnerOf,
+  };
 }

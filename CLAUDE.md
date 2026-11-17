@@ -58,6 +58,7 @@
 - `make tokens`: `docs/06_design-tokens.json` から `packages/ui-tokens` を作る
 - `make openapi`: `apps/api/openapi.json` を作り直す
 - `make admin-create EMAIL=...`: 最初の運営者の招待を出す
+- `make account-redelete IDS_FILE=...`: DB を過去の時点に戻した後に、その時点より後に削除したアカウントを消し直す（人が動かす。`docs/05_operation-runbook.md` 5章）
 - `make infra-plan ENV=...` / `make infra-apply ENV=...`: Terraform（人が動かす）
 - `make promote ENV=... [SHA=...]`: 昇格とロールバックの PR を作る（人が動かす）
 - `make doc-lint`: ドキュメントと実体の食い違いを検査する（コミット前の検査は pre-commit のフックが動かす）

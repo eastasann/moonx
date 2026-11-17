@@ -580,10 +580,56 @@ curl -fsS -G -H "Authorization: Bearer $(gcloud auth print-access-token)" \
 ### データが消えた・壊れたとき
 
 1. 壊し続けているなら、先に止める（API を前のリビジョンに戻す。04 5.2）
-2. Neon で、壊れる前の時点から新しいブランチを作り、中身を比べる。必要な行だけを production に戻す。比べ終えたら、そのブランチを消す（アカウントの削除で消した個人情報が、ブランチに残り続けないように。バックアップは30日で消える。SDD 7.2「個人情報」）
-3. 全体を戻すときは、Neon の復元（Restore）で production のブランチを過去の時点に戻す。その時点より後に書かれたデータは消える。無料プランは戻せる期間が短い。戻す前の状態が別のブランチとして残っていれば（Neon のコンソールの Branches）、戻した結果を確かめた後でそのブランチも消す（2 と同じ理由）
-4. 戻せる期間を過ぎていたら、`pg_dump` のバックアップから戻す（6.2）
+2. Neon で、壊れる前の時点から新しいブランチを作る。中身を比べる前に、そのブランチで、ブランチの時点より後の削除を当て直す（下の「戻した後にアカウントの削除を当て直す」の「行だけを戻すとき」）。比べて、必要な行だけを production に戻す（同じ節の「行だけを戻すとき」の 3・4）。それが終わったら、そのブランチを消す（アカウントの削除で消した個人情報が、ブランチに残り続けないように。バックアップは30日で消える。SDD 7.2「個人情報」）
+3. 全体を戻すときは、Neon の復元（Restore）で production のブランチを過去の時点に戻す。その時点より後に書かれたデータは消える。無料プランは戻せる期間が短い。戻したら、すぐに下の「戻した後にアカウントの削除を当て直す」を行う。戻す前の状態が別のブランチとして残っていれば（Neon のコンソールの Branches）、当て直す id をそのブランチから読み、そのブランチは、戻した結果を確かめ、当て直した後で消す（2 と同じ理由）。残っていなければ、id はアクセスログから読む
+4. 戻せる期間を過ぎていたら、`pg_dump` のバックアップから戻す（6.2。当て直しも 6.2 の手順に入っている）
 5. 個人情報が漏れた可能性があれば、BCDX と相談して利用者に知らせる
+
+### 戻した後にアカウントの削除を当て直す
+
+DB を過去の時点に戻すと、その時点より後に削除したアカウント（SDD 5.4 U7）が、メール・表示名・写真の URL・自己分析・セッション・パスワードごと戻り、当て直すまではログインもできる。その時点より後に作って削除したアカウントは、行は戻らないが、本人あての招待のメールが戻る。29 の本文と design-spec 6.16 は、削除でこれらが消え、元に戻せないとする。戻したら、すぐに次を行う。扱いの正は design-spec 6.16、ターゲットの正は SDD 2章「make ターゲット」の `account-redelete`。
+
+1. 当て直す id を、次の2つから集め、1つのファイル（下では `redelete-ids.txt`）に1行に1つずつ書く。2つの結果は重なってよい（ターゲットが1回にする）
+
+   - 戻す前の状態の DB で、Neon の SQL Editor から下の SQL を流す。削除したアカウントの id と、U7 がメールを消した招待の id が出る（招待のメールを消すのは U7 だけ）。戻す前の状態の DB は、5章の 3 では戻す前の状態を残したブランチ、6.2 では切り替える前の production のブランチ。戻した時点より前の削除の分も出るが、ターゲットはそれを変えない
+
+     ```sql
+     select id from users where status = 'deleted'
+     union all
+     select id from invitations where email is null;
+     ```
+
+   - 戻した時点より後に U7 が 204 を返したアクセスログの `userId`（Cloud Logging。項目は SDD 8.3、保持は SDD 11章）。戻す前の状態の DB が読めないとき（壊れている・ブランチが残っていない）にも、アカウントの id が分かる。招待の id は分からない。6.2 では、戻した時点を、そのバックアップを取った `db-backup.yml` の実行が始まった時刻にする（ファイルの名前の時刻は取り終えた時刻）
+
+     ```bash
+     gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.service_name="moonx-api-production"
+       AND jsonPayload.message="request" AND jsonPayload.route="POST /api/v1/me/delete" AND jsonPayload.status=204
+       AND timestamp>="<戻した時点（UTC。2026-11-05T18:17:03Z の形）>"' \
+       --freshness=31d --format='value(jsonPayload.userId)' >> redelete-ids.txt
+     ```
+
+   戻す前の状態の DB が読めないと、戻した時点より後に作って削除したアカウントあての招待は見つからない。戻した時点がログの保持より前なら、その間の削除も分からない。そのときは BCDX と相談して利用者に知らせる（5章の 5 と同じ）
+
+2. 戻した DB でターゲットを動かす。手元は production に出している版（`deploy/production/version` の SHA）をチェックアウトして `make install` した状態にする（U7 の処理と DB のスキーマが production と合う）。接続文字列は `admin-create`（03 5.4 K）と同じく環境変数で渡し、引数に出さない
+
+   ```bash
+   DATABASE_URL="$(gcloud secrets versions access latest --secret=moonx-production-database-url)" \
+   make account-redelete IDS_FILE=redelete-ids.txt
+   ```
+
+   production に繋いでいないブランチ（6.2 の切り替える前のブランチ、下の「行だけを戻すとき」のブランチ）に動かすときは、そのブランチのプール接続（Neon のコンソールの Connect）を貼り付けて渡す: `read -rs DATABASE_URL; export DATABASE_URL`、`make account-redelete IDS_FILE=redelete-ids.txt`、`unset DATABASE_URL`
+
+3. 出力を確かめる。最初の行の `Database:` が、当て直す DB のホストと名前であること（違えば `DATABASE_URL` の上書きが効いておらず、手元の `.env` の DB に繋いでいる）。id ごとに1行で、`account deleted again`（消し直した）・`account already deleted, nothing changed`（戻した DB でも削除済みだった）・`address removed from the invitation again`（招待のメールを消し直した）・`invitation already without an address, nothing changed`・`invitation kept its address, accepted by account <id> that is not deleted`（戻した招待のリンクから、当て直す前に登録し直した人の招待）・`no such account or invitation, nothing changed`（戻した時点より後に作られたアカウント・招待）のどれか。`left without an Owner:` の後の id のワークスペースは、Owner のいないまま残る（design-spec 6.16。28 の Workspaces では Owner の無いワークスペースとして出る）。途中の id で止まったら（`Stopped at`）、原因を直して同じファイルでもう一度動かす（済んだ id は何も変わらない）
+4. 写真のファイルを、3.18 の 2〜4 で消す（どのアカウントも指していないファイルを消す手順。消し直したアカウントの写真が残っていても、戻した時点より後に上げて、戻した DB が指さなくなった写真も、ここで消える）
+5. id のファイルを消す（`rm redelete-ids.txt`）。6.2 では、切り替えの後の当て直し（6.2 の 5）が済んでから消す
+
+**行だけを戻すとき**（5章の 2）: ブランチの時点より後に削除したアカウントは、ブランチではまだ削除されていない。そのままブランチの行を戻すと、そのアカウントの行（招待のメールを含む）が削除の前の状態で戻るので、比べる前にブランチで当て直す。
+
+1. production で上の 1 の SQL を流して id を取る（この場合の「戻す前の状態の DB」は production）
+2. 上の 2・3 を、ブランチのプール接続に対して行う。ブランチのそのアカウントと招待が U7 の後と同じ状態になる（写真の 4 は要らない。ブランチは写真のファイルを持たない）
+3. ブランチと production を比べ、必要な行だけを production に戻す。production で `status` が `deleted` の `users` の行と、`email` が null の `invitations` の行は、ブランチの行で上書きしない（削除の後の状態のため）
+4. 戻した後に、1 より後の削除を探す: production で 1 の SQL をもう一度流し、1 の時刻より後に U7 が 204 を返したアクセスログの `userId`（上の 1 の `gcloud logging read`）も足す。1 に無かった id（比べている間に削除されたアカウントと、メールを消した招待）があれば、その id でブランチに 2 をもう一度行い、3 で戻した行をブランチともう一度比べて、違う行はブランチの行に合わせ、ブランチで消えた行は production からも消す
+5. id のファイルを消す
 
 ### 外部のサービスの障害
 
@@ -681,7 +727,8 @@ rm ./restore.dump
 
 **本番に戻すとき（最後の手段）:** バックアップより後に書かれたデータは消える。
 
-1. 戻すバックアップを選ぶ（ふつうは一番新しいもの。上の「戻す練習」の `gcloud storage ls` の最後の行）。Neon で新しいブランチを作って `pg_restore` し、中身を確かめる
+1. 戻すバックアップを選ぶ（ふつうは一番新しいもの。上の「戻す練習」の `gcloud storage ls` の最後の行）。Neon で新しいブランチを作って `pg_restore` し、中身を確かめる。切り替える前に、そのブランチで、バックアップを取った時点より後の削除を当て直す（5章「戻した後にアカウントの削除を当て直す」の 1〜3。id は今の production のブランチから読む）
 2. そのブランチのプール接続を `moonx-production-database-url` に入れ（3.14 の手順 1）、直接の接続（所有者のロール）を GitHub の環境 `production` の `DATABASE_URL_DIRECT` に入れる（`gh secret set DATABASE_URL_DIRECT --env production`）
 3. そのブランチに読み取り専用のロールが無ければ 03 5.4 E の SQL で作る。`pg_restore --no-privileges` では権限が戻らないので、すでにあるものへの権限を付ける SQL（03 5.4 E）も実行する。そのロールの直接の接続を GitHub の環境 `production-backup` の `DATABASE_URL_DIRECT` に入れる（`gh secret set DATABASE_URL_DIRECT --env production-backup`）。入れないと、次のバックアップは古いブランチを取る
 4. 新しいリビジョンを作る（3.14 の手順 2）。`gh workflow run db-backup.yml` で、新しいブランチからバックアップが取れることを確かめる
+5. 1 と 4 のあいだに古いブランチで削除されたアカウントの分を当て直す。古い production のブランチ（4 の後は使われていない）で 5章「戻した後にアカウントの削除を当て直す」の 1 の SQL をもう一度流して id のファイルを作り直し、新しい production に対して同じ節の 2・3 を行う（1 で済んだ id は何も変わらない）。続けて同じ節の 4・5（写真のファイルと id のファイル）を行う。新しいブランチで動くことを確かめたら、古い production のブランチを消す（5章の 2 と同じ理由。その後の削除は新しいブランチにだけ当たり、古いブランチには消したアカウントの個人情報が残り続けるため）

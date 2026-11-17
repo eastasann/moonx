@@ -56,7 +56,7 @@ shell-quote = '$(subst ','\'',$(1))'
 .PHONY: install setup env-file dev dev-api dev-web build build-web build-api-image \
 	test test-domain test-api test-web test-e2e coverage first-paint lint format \
 	typecheck db-up db-down db-generate db-check db-migrate db-seed db-reset \
-	db-studio tokens openapi kpi doc-lint admin-create infra-plan infra-apply \
+	db-studio tokens openapi kpi doc-lint admin-create account-redelete infra-plan infra-apply \
 	push-api-image deploy-api deploy-record deploy-migrate promote promote-check db-backup
 
 install:
@@ -288,6 +288,10 @@ doc-lint:
 admin-create:
 	$(call require,EMAIL)
 	bun apps/api/scripts/admin-create.ts $(EMAIL)
+
+account-redelete:
+	$(call require,IDS_FILE)
+	bun apps/api/scripts/account-redelete.ts $(call shell-quote,$(IDS_FILE))
 
 # The project ID itself lives in each env's Terraform variables (03_dev-setup.md 5.4);
 # only the backend bucket comes from here, since a backend cannot read variables.

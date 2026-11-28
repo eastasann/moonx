@@ -1,10 +1,20 @@
 variable "project_id" {
-  description = "Google Cloud project ID ({GCP_PROJECT_ID}), part of the Cloud Run request log's name."
+  description = "Google Cloud project ID ({GCP_PROJECT_ID}), which the uptime check reports under."
   type        = string
 }
 
 variable "service_name" {
   description = "Cloud Run service the alerts watch (moonx-api-production)."
+  type        = string
+}
+
+variable "requests_metric" {
+  description = "Log-based metric of the service's requests, the error rate's denominator, made by modules/environment."
+  type        = string
+}
+
+variable "server_errors_metric" {
+  description = "Log-based metric of the service's 5xx, made by modules/environment."
   type        = string
 }
 

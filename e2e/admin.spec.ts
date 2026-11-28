@@ -1,10 +1,10 @@
-import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { WEB_ORIGIN } from "./env";
 import {
   DEMO_PASSWORD,
   demo,
   expect,
+  expectNoAxeViolations,
   linkMailedTo,
   newAccount,
   nextAddress,
@@ -22,19 +22,6 @@ const phone = {
   hasTouch: true,
   isMobile: true,
 };
-
-async function expectNoAxeViolations(page: Page) {
-  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  // A pending Button's spinner leaves React Aria's announcement in the live region for
-  // 7 seconds; the page is checked once it has gone.
-  await expect(
-    page.locator("[data-live-announcer] [aria-labelledby]"),
-  ).toHaveCount(0, { timeout: 10_000 });
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-    .analyze();
-  expect(violations).toEqual([]);
-}
 
 /** Whether `email` can sign in now, through Better Auth as the login form does. */
 async function signInStatus(page: Page, email: string, password: string) {
@@ -76,7 +63,7 @@ test.describe("on a desktop", () => {
     await expect(
       page.getByRole("heading", { level: 2, name: "Self Analysis" }),
     ).toBeVisible();
-    await expectNoAxeViolations(page);
+    await expectNoAxeViolations(page, { atEnd: true });
 
     await page.getByRole("tab", { name: "Invitations" }).click();
     await expect(page).toHaveURL(`${WEB_ORIGIN}/admin/users?tab=invitations`);
@@ -87,7 +74,7 @@ test.describe("on a desktop", () => {
         .getByRole("grid", { name: "Invitations" })
         .getByRole("row", { name: /new\.member@bcdx\.example/ }),
     ).toBeVisible();
-    await expectNoAxeViolations(page);
+    await expectNoAxeViolations(page, { atEnd: true });
 
     const invited = uniqueEmail("admin-invited");
     await page.getByRole("button", { name: "Invite someone" }).click();
@@ -219,7 +206,7 @@ test.describe("on a phone", () => {
     await expect(
       page.getByRole("button", { name: "Import from file" }),
     ).toBeVisible();
-    await expectNoAxeViolations(page);
+    await expectNoAxeViolations(page, { atEnd: true });
     // The detail opened over the list: Back returns to the list (design-spec 6.17).
     await page.goBack();
     await expect(page.getByRole("row", { name: /Validation/ })).toBeVisible();
@@ -252,7 +239,7 @@ test.describe("on a phone", () => {
       page.getByRole("heading", { level: 2, name: "Check thresholds" }),
     ).toBeVisible();
     await expect(tree).toHaveCount(0);
-    await expectNoAxeViolations(page);
+    await expectNoAxeViolations(page, { atEnd: true });
     await page.getByRole("button", { name: "Validation" }).first().click();
     await expect(
       tree.getByRole("row", { name: "Check thresholds" }),

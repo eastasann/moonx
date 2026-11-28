@@ -32,6 +32,12 @@ graph TD
     S1 --> S30
     S2 --> S29
     S2 --> S30
+    S29 -->|"Log in"| S2
+    S30 -->|"Log in"| S2
+    S29 -->|"Back to moonx（ログイン済み。最後に開いたワークスペース）"| S5
+    S30 -->|"Back to moonx（ログイン済み。最後に開いたワークスペース）"| S5
+    S29 <-->|"フッター"| S30
+    S30 -->|"本文のリンク"| S29
     M9{{"M9 ログインし直し"}}
     M9 -->|"Google / Sign in on the login page / 停止されている"| S2
 

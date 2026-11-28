@@ -1143,12 +1143,15 @@ test.describe("15 and 16 on a phone", () => {
   });
 });
 
-/** A row of one of 17's or 18's tables, by its name. */
+/**
+ * A row of one of 17's or 18's tables, by its name: the name it is read by, which stays
+ * while the row shows its inputs (focus back in the row, as after its F/A/U picker
+ * closes, turns its name into the value of a field, which no text match finds).
+ */
 const tableRow = (page: Page, table: string, name: string) =>
   page
     .getByRole("grid", { name: table, exact: true })
-    .getByRole("row")
-    .filter({ hasText: name });
+    .getByRole("row", { name, exact: true });
 
 test.describe("17 Costs and 18 Unit Economics on a desktop", () => {
   test.use(desktop);

@@ -108,11 +108,21 @@ describe("4 Account (design-spec 6.16)", () => {
       "Password",
       "Preferences",
       "Workspaces",
+      "Privacy and support",
       "Log out",
       "Delete account",
     ]) {
       expect(screen.getByRole("heading", { level: 2, name })).toBeTruthy();
     }
+    const about = screen.getByRole("region", { name: "Privacy and support" });
+    expect(
+      within(about)
+        .getAllByRole("link")
+        .map((link) => [link.textContent, link.getAttribute("href")]),
+    ).toEqual([
+      ["Privacy Policy", "/privacy"],
+      ["Support", "/support"],
+    ]);
     const email = screen.getByRole("textbox", {
       name: /^Email/,
     }) as HTMLInputElement;

@@ -153,6 +153,12 @@ export {
   type ProgressCircleProps,
 } from "./components/ProgressCircle";
 export {
+  Prose,
+  type ProseBlock,
+  type ProseInline,
+  type ProseProps,
+} from "./components/Prose";
+export {
   QuestionCard,
   type QuestionCardProps,
 } from "./components/QuestionCard";

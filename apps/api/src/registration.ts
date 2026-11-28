@@ -12,7 +12,7 @@ import {
   fitWithSuffix,
   WORKSPACE_NAME_MAX,
 } from "@moonx/schemas";
-import { and, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import { personalWorkspaceOf } from "./membership";
 
 const PERSONAL_WORKSPACE_SUFFIX = "'s workspace";
@@ -59,6 +59,43 @@ export const isValidInvitation = (at: Date) =>
   and(eq(invitations.status, "pending"), gt(invitations.expiresAt, at));
 
 /**
+ * Locks the valid invitations to `email` in the order of their ids, and returns those
+ * ids. A sign-up takes them so before it changes any (the link's in U5, those without a
+ * workspace it accepts), and changes only those: U7 locks the invitations of its user's
+ * address in the same order, so the two cannot wait on each other.
+ */
+export async function lockValidInvitationsTo(
+  tx: DatabaseTransaction,
+  email: string,
+  at: Date,
+): Promise<string[]> {
+  const rows = await tx
+    .select({ id: invitations.id })
+    .from(invitations)
+    .where(and(sentTo(email), isValidInvitation(at)))
+    .orderBy(asc(invitations.id))
+    .for("update");
+  return rows.map((row) => row.id);
+}
+
+/**
+ * The address of an invitation that the caller knows still has one: every pending
+ * invitation, valid or expired, does (the check `invitations_pending_email`), since U7
+ * removes it only from the invitations it leaves accepted or revoked (SDD 5.4 U7).
+ *
+ * @throws {Error} for an invitation without an address
+ */
+export function addressOf(invitation: {
+  id: string;
+  email: string | null;
+}): string {
+  if (invitation.email === null) {
+    throw new Error(`Invitation ${invitation.id} has no address`);
+  }
+  return invitation.email;
+}
+
+/**
  * Whether `token` names a valid invitation sent to `email`, matched ignoring case.
  * Sign-up through Google needs one: the invitation the screen was opened from, sent to
  * the Google account's address (SDD 5.4「新規登録の制限」, design-spec 6.16).
@@ -101,12 +138,15 @@ export interface NewUser {
  * for one whose sign-up stopped halfway. Takes a transaction so that U5, which creates
  * the user itself, runs this in the same one.
  *
+ * @param lockedInvitationIds The address's valid invitations the caller has locked with
+ * {@link lockValidInvitationsTo} (U5); without them, they are locked here.
  * @returns false, having done nothing, when the account is no longer active
  */
 export async function setUpNewUser(
   tx: DatabaseTransaction,
   user: NewUser,
   at: Date,
+  lockedInvitationIds?: string[],
 ): Promise<boolean> {
   // The lock makes a second run for the same user wait, then see the first one's work,
   // and a run behind an account deletion (U7) see the account gone.
@@ -137,6 +177,8 @@ export async function setUpNewUser(
     createdAt: at,
     updatedAt: at,
   });
+  const toAccept =
+    lockedInvitationIds ?? (await lockValidInvitationsTo(tx, user.email, at));
   const accepted = await tx
     .update(invitations)
     .set({
@@ -147,6 +189,7 @@ export async function setUpNewUser(
     })
     .where(
       and(
+        inArray(invitations.id, toAccept),
         sentTo(user.email),
         isValidInvitation(at),
         isNull(invitations.workspaceId),

@@ -18,7 +18,8 @@ import { YAML } from "bun";
 // dependencies, and no Bun, since the one deploy account deploys production too. Such a
 // job runs gcloud, Docker, curl, Git, awk and PostgreSQL's client, directly or through the
 // Makefile's targets that use nothing else; the SHA's dependencies run only in the
-// container of make deploy-migrate, which gets nothing that mints a token.
+// container of make deploy-migrate, which gets nothing that mints a token. ADR-032 holds
+// db-cleanup.yml's job to the same: its connection can delete rows in both environments.
 
 const ROOT = join(import.meta.dir, "..");
 const WORKFLOWS = join(ROOT, ".github", "workflows");
@@ -36,6 +37,10 @@ const TOKEN_TARGETS: Record<string, string[]> = {
   ],
   "db-backup": ["ENV=production", "GCP_PROJECT_ID=check"],
   "deploy-migrate": ["SOURCE=/checkout", `SHA=${"0".repeat(40)}`],
+};
+/** The make targets db-cleanup.yml's job may run (ADR-032), with the values to dry-run them. */
+const CLEANUP_TARGETS: Record<string, string[]> = {
+  "db-cleanup": ["ENV=production"],
 };
 /**
  * Where make deploy-migrate's command hands over to its container: the image and the
@@ -65,8 +70,13 @@ const RUNS_PACKAGES = new RegExp(
   `\\b(${PACKAGE_RUNNERS.join("|")})\\b|(^|[\\s"'=(])(\\.{1,2}/|(scripts|apps|packages|e2e|docker|infra|\\.github)/)`,
   "m",
 );
-/** The variables that change which makefile or shell make runs. */
-const MAKE_CONTROLS = /^(MAKEFLAGS|MAKEFILES|MFLAGS|SHELL|\.SHELLFLAGS)=/;
+/**
+ * The variables that change which makefile or shell make runs, and BASH_ENV, a file that
+ * every non-interactive bash runs first (make exports command-line variables to the
+ * recipes, which run in bash).
+ */
+const MAKE_CONTROLS =
+  /^(MAKEFLAGS|GNUMAKEFLAGS|MAKEFILES|MFLAGS|SHELL|\.SHELLFLAGS|BASH_ENV)=/;
 
 interface Step {
   id?: string;
@@ -87,6 +97,9 @@ interface Defaults {
 
 interface Job {
   env?: Record<string, string>;
+  container?: unknown;
+  services?: unknown;
+  uses?: string;
   needs?: string | string[];
   if?: string;
   environment?: unknown;
@@ -126,6 +139,42 @@ const tokenJobs = workflows.flatMap(({ file, workflow }) =>
     .map(([key, job]) => ({ name: `${file}:${key}`, job, workflow })),
 );
 
+/** A job held to running no Bun, with the actions and make targets it may use. */
+interface GuardedJob {
+  name: string;
+  job: Job;
+  workflow: Workflow;
+  actions: string[];
+  targets: string[];
+}
+
+/** db-cleanup.yml's one job: it must exist, or the check below would hold nothing. */
+function cleanupJob(): GuardedJob {
+  const entry = workflows.find(({ file }) => file === "db-cleanup.yml");
+  const job = entry?.workflow.jobs?.cleanup;
+  if (entry === undefined || job === undefined) {
+    throw new Error("db-cleanup.yml has no job named cleanup");
+  }
+  return {
+    name: "db-cleanup.yml:cleanup",
+    job,
+    workflow: entry.workflow,
+    actions: ["actions/checkout@"],
+    targets: Object.keys(CLEANUP_TARGETS),
+  };
+}
+
+const guardedJobs: GuardedJob[] = [
+  ...tokenJobs.map(({ name, job, workflow }) => ({
+    name,
+    job,
+    workflow,
+    actions: TOKEN_ACTIONS,
+    targets: Object.keys(TOKEN_TARGETS),
+  })),
+  cleanupJob(),
+];
+
 /**
  * Each `make` of a script with the words before and after it in its command: continued
  * lines joined, commands split at the shell's separators and opened subshells and
@@ -156,70 +205,115 @@ test("the jobs that can mint a Google Cloud token are the ones 04 2章 names", (
   ]);
 });
 
-test.each(
-  tokenJobs.map(({ name, job, workflow }) => [name, job, workflow] as const),
-)("%s runs no Bun and none of the dependencies' code", (_, job, workflow) => {
-  // Every run: script goes through bash, not a shell of the job's choosing.
-  for (const shell of [
-    workflow.defaults?.run?.shell,
-    job.defaults?.run?.shell,
-    ...(job.steps ?? []).map((step) => step.shell),
-  ]) {
-    expect([undefined, "bash"]).toContain(shell);
-  }
-  // make finds its Makefile in the folder a step runs in: only a checkout of this
-  // repository, at the commit the workflow runs for, may be that folder, and it must come
-  // before the step.
-  expect(workflow.defaults?.run?.["working-directory"]).toBeUndefined();
-  expect(job.defaults?.run?.["working-directory"]).toBeUndefined();
-  const steps = job.steps ?? [];
-  steps.forEach((step, index) => {
-    const folder = step["working-directory"];
-    if (folder === undefined) return;
-    expect(
-      steps
-        .slice(0, index)
-        .some(
-          (earlier) =>
-            earlier.uses?.startsWith("actions/checkout@") &&
-            earlier.with?.path === folder &&
-            earlier.with?.ref === undefined &&
-            earlier.with?.repository === undefined,
-        ),
-    ).toBe(true);
-  });
-  for (const step of steps) {
-    if (step.uses !== undefined) {
-      expect(
-        TOKEN_ACTIONS.some((action) => step.uses?.startsWith(action)),
-      ).toBe(true);
-      // Named, though the list above already leaves them out: no Bun and no cache of the
-      // dependencies (or of a Bun that their code could have replaced) on the runner.
-      expect(step.uses).not.toMatch(
-        /^(oven-sh\/setup-bun|actions\/cache|actions\/setup-node)@/,
-      );
-    }
-    const script = step.run ?? "";
-    expect(script).not.toMatch(RUNS_PACKAGES);
-    for (const { before, after: words } of makeCalls(script)) {
-      // make alone: no assignment in front of it, which its environment would carry.
-      expect(before).toEqual([]);
-      // A target, or VAR=value: no options (-C, --file) that would move make elsewhere,
-      // and no variable that picks another makefile or shell.
-      for (const word of words) expect(word).not.toMatch(MAKE_CONTROLS);
-      const targets = words.filter(
-        (word) => !/^[A-Za-z_][A-Za-z0-9_]*=/.test(word),
-      );
-      expect(targets.length).toBeGreaterThan(0);
-      for (const target of targets) {
-        expect(Object.keys(TOKEN_TARGETS)).toContain(target);
+test.each(guardedJobs.map((guarded) => [guarded.name, guarded] as const))(
+  "%s runs no Bun and none of the dependencies' code",
+  (_, guarded) => {
+    const { job, workflow, actions, targets: allowed } = guarded;
+    const steps = job.steps ?? [];
+    // Its steps run on the runner, all of them listed here: no image of the job's
+    // choosing, no service beside it, no call of another workflow.
+    expect(job.container).toBeUndefined();
+    expect(job.services).toBeUndefined();
+    expect(job.uses).toBeUndefined();
+    // Nothing in the environment picks another makefile or shell, or a file for bash to
+    // run first, and no run: script writes variables for the steps after it.
+    for (const env of [
+      workflow.env,
+      job.env,
+      ...steps.map((step) => step.env),
+    ]) {
+      for (const name of Object.keys(env ?? {})) {
+        expect(`${name}=`).not.toMatch(MAKE_CONTROLS);
       }
-      expect(targets).not.toContain("install");
     }
-  }
+    for (const step of steps)
+      expect(step.run ?? "").not.toContain("GITHUB_ENV");
+    // Every run: script goes through bash, not a shell of the job's choosing.
+    for (const shell of [
+      workflow.defaults?.run?.shell,
+      job.defaults?.run?.shell,
+      ...(job.steps ?? []).map((step) => step.shell),
+    ]) {
+      expect([undefined, "bash"]).toContain(shell);
+    }
+    // make finds its Makefile in the folder a step runs in: only a checkout of this
+    // repository, at the commit the workflow runs for, may be that folder, and it must come
+    // before the step.
+    expect(workflow.defaults?.run?.["working-directory"]).toBeUndefined();
+    expect(job.defaults?.run?.["working-directory"]).toBeUndefined();
+    steps.forEach((step, index) => {
+      const folder = step["working-directory"];
+      if (folder === undefined) return;
+      expect(
+        steps
+          .slice(0, index)
+          .some(
+            (earlier) =>
+              earlier.uses?.startsWith("actions/checkout@") &&
+              earlier.with?.path === folder &&
+              earlier.with?.ref === undefined &&
+              earlier.with?.repository === undefined,
+          ),
+      ).toBe(true);
+    });
+    for (const step of steps) {
+      if (step.uses !== undefined) {
+        expect(actions.some((action) => step.uses?.startsWith(action))).toBe(
+          true,
+        );
+        // Named, though the list above already leaves them out: no Bun and no cache of the
+        // dependencies (or of a Bun that their code could have replaced) on the runner.
+        expect(step.uses).not.toMatch(
+          /^(oven-sh\/setup-bun|actions\/cache|actions\/setup-node)@/,
+        );
+      }
+      const script = step.run ?? "";
+      expect(script).not.toMatch(RUNS_PACKAGES);
+      for (const { before, after: words } of makeCalls(script)) {
+        // make alone: no assignment in front of it, which its environment would carry.
+        expect(before).toEqual([]);
+        // A target, or VAR=value: no options (-C, --file) that would move make elsewhere,
+        // and no variable that picks another makefile or shell, or a file for bash to run.
+        for (const word of words) expect(word).not.toMatch(MAKE_CONTROLS);
+        const targets = words.filter(
+          (word) => !/^[A-Za-z_][A-Za-z0-9_]*=/.test(word),
+        );
+        expect(targets.length).toBeGreaterThan(0);
+        for (const target of targets) expect(allowed).toContain(target);
+        expect(targets).not.toContain("install");
+      }
+    }
+  },
+);
+
+test("only db-cleanup.yml's one job reaches a db-cleanup environment, its secret only make db-cleanup", () => {
+  const reaching = workflows.flatMap(({ file, workflow }) =>
+    Object.entries(workflow.jobs ?? {})
+      .filter(([, job]) =>
+        JSON.stringify(job.environment ?? "").includes("db-cleanup"),
+      )
+      .map(([key]) => `${file}:${key}`),
+  );
+  expect(reaching).toEqual(["db-cleanup.yml:cleanup"]);
+  const { job, workflow } = cleanupJob();
+  expect(Object.keys(workflow.jobs ?? {})).toEqual(["cleanup"]);
+  const steps = job.steps ?? [];
+  const targetsOf = (step: Step) =>
+    makeCalls(step.run ?? "").map(({ after }) =>
+      after.filter((word) => !/^[A-Za-z_][A-Za-z0-9_]*=/.test(word)),
+    );
+  // The deletes run: one step makes db-cleanup and nothing else.
+  const making = steps.filter((step) => targetsOf(step).length > 0);
+  expect(making.map(targetsOf)).toEqual([[["db-cleanup"]]]);
+  // The connection reaches that step alone, not the apt step before it.
+  const namesSecret = (value: unknown) =>
+    /\bsecrets\b/.test(JSON.stringify(value ?? {}));
+  expect(namesSecret(workflow.env)).toBe(false);
+  expect(namesSecret(job.env)).toBe(false);
+  expect(steps.filter(namesSecret)).toEqual(making);
 });
 
-test.each(Object.entries(TOKEN_TARGETS))(
+test.each(Object.entries({ ...TOKEN_TARGETS, ...CLEANUP_TARGETS }))(
   "make %s runs no Bun and none of the dependencies' code",
   (target, values) => {
     // A dry run prints every command, those of the targets it makes in turn included,

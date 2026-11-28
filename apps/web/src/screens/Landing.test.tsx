@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { ana, apiError, renderApp, stubApi } from "../test/api";
 
@@ -28,6 +28,14 @@ describe("1 Landing (design-spec 6.16・5章「認証」)", () => {
       }).textContent,
     ).toContain("₱145,000+");
     expect(document.title).toBe("Home · moonx");
+    expect(
+      within(document.querySelector("footer") as HTMLElement)
+        .getAllByRole("link")
+        .map((link) => [link.textContent, link.getAttribute("href")]),
+    ).toEqual([
+      ["Privacy Policy", "/privacy"],
+      ["Support", "/support"],
+    ]);
     await waitFor(() => expect(fetch).toHaveBeenCalled());
     expect(router.state.location.pathname).toBe("/");
   });
@@ -40,6 +48,28 @@ describe("1 Landing (design-spec 6.16・5章「認証」)", () => {
     await waitFor(() =>
       expect(router.state.location.pathname).toBe(`/w/${ana.lastWorkspaceId}`),
     );
+  });
+
+  test("when asking fails after an earlier answer that someone is signed in, 1 still opens", async () => {
+    let isUp = true;
+    stubApi(({ path }) => {
+      if (path !== "/api/v1/me") return undefined;
+      return isUp ? Response.json(ana) : apiError(500, "INTERNAL");
+    });
+    // 29 asks first and keeps the answer; 1 then asks again, and that fails.
+    const router = renderApp("/privacy");
+    await screen.findByRole("button", { name: "Back to moonx" });
+    isUp = false;
+    await router.navigate({ to: "/" });
+    await heading();
+    await waitFor(() => {
+      const state = router.options.context.queryClient.getQueryState([
+        "me",
+        "if-signed-in",
+      ]);
+      expect(state?.status).toBe("error");
+    });
+    expect(router.state.location.pathname).toBe("/");
   });
 
   test("when asking who is signed in fails, 1 still opens", async () => {

@@ -17,7 +17,7 @@
 | staging | `deploy/staging/version` を変える昇格の PR をマージする（4.2）。`deploy.yml` が GitHub の環境 `staging` で動く |
 | production | `deploy/production/version` を変える昇格の PR をマージし、GitHub の環境 `production` で承認する（4.2） |
 
-- GitHub の環境 `production-backup` はデプロイには使わない（`db-backup.yml` と `kpi.yml` だけ。2章）
+- GitHub の環境 `production-backup` はデプロイには使わない（`db-backup.yml` と `kpi.yml` だけ。2章）。`staging-db-cleanup`・`production-db-cleanup` も同じく、`db-cleanup.yml` だけが使う
 
 ---
 
@@ -49,6 +49,8 @@
         （戻す = 戻し先の SHA を書いた昇格の PR をマージ。5.1）
 
 [毎日]
+    ├── db-cleanup.yml（GitHub の環境 staging-db-cleanup・production-db-cleanup）:
+    │       make db-cleanup ENV=staging、make db-cleanup ENV=production
     └── db-backup.yml（GitHub の環境 production-backup）: make db-backup ENV=production
 
 [毎月]
@@ -59,10 +61,11 @@
 
 | ワークフロー | きっかけ | やること |
 |---|---|---|
-| `ci.yml` | すべての PR | 初めに `make promote-check BASE=<PR を検査するマージのコミットの1つ目の親>` で `deploy/` の変更を検査する（依存を入れずに、`make install` の前に動く。`deploy/` を変えていない PR では何もしない）。`deploy/` の履歴を読むので、チェックアウトは全履歴（`fetch-depth: 0`）。`deploy/` だけを変える PR（昇格の PR）はここで終える（コードは変わらず、出す版はそれぞれの PR と `build.yml` でテスト済み。戻すときに待たないため）。ほかの PR は続けて `make install` → `make db-check BASE=<promote-check と同じ>` → `make lint` → `make typecheck` → `make test` → `make build` → `make test-e2e`。`DATABASE_URL_TEST` はサービスコンテナの PostgreSQL 17。`.env` は `make setup` と同じく `.env.example` から作る（`make env-file`。`DATABASE_URL_TEST` もこの値でサービスコンテナを指す）。`make test-e2e` の前に、Chromium が要るライブラリを入れる（`playwright install-deps chromium`。ブラウザは `make test-e2e` が取ってくる）。`make test-e2e` が失敗したら、Playwright が `test-results/` に失敗したテストごとに残すもの（トレースと `error-context.md`）を成果物（artifact。`e2e-test-results`、7日で消える）に上げる。テストは `.env.example` の手元の値で動き（`BETTER_AUTH_SECRET` は `make env-file` がその実行のために作る）、`ci.yml` はステップにリポジトリのシークレット・変数・GitHub のトークンを渡さず、チェックアウトは取ってくるのに使う既定のトークンを残さない（`persist-credentials: false`。`scripts/workflows.test.ts` が確かめる）。そのため、上げるファイルに秘密の値は入らない。同じ PR に新しい push があれば、古い実行は取り消す。ランナーに PostgreSQL 17 のクライアント（`pg_dump`）を入れる（バックアップのテストが使う。古い版の `pg_dump` は 17 のサーバーに使えない）。`make tokens` で差分が出たら失敗（ADR-018）。`make openapi` で `apps/api/openapi.json` に差分が出たら失敗（API を変えた PR は、作り直した `openapi.json` を含める） |
-| `build.yml` | `main` への push（`deploy/**` だけの変更は除く） | 3つのジョブを順に動かす。テストのジョブ: `make test`。`ci.yml` と同じく、`DATABASE_URL_TEST` のサービスコンテナの PostgreSQL 17 と、ランナーの PostgreSQL 17 のクライアントと、`.env` を用意する（バックアップと KPI の集計のテスト）。E2E は PR の `ci.yml` で通っているので動かさない。イメージのジョブ: `make install` → `make build-api-image SHA=<SHA>`。Web もビルドして同じイメージに入れ（ADR-004）、ソースマップを Sentry の `moonx-web` と `moonx-api` に上げ（`release` = SHA。`SENTRY_AUTH_TOKEN`）、イメージをファイルにしてワークフローの成果物（artifact。1日で消える）に置く。push のジョブ: 成果物のイメージを `make push-api-image SHA=<SHA>` で Artifact Registry に上げる（イメージの名前は SDD 2章「環境と命名」）。その SHA のタグがもうあれば（前の試行が上げた）、上書きせずに失敗する。そのときは、もうあるイメージを使う（SHA のイメージは1回だけ上げる。ADR-016）。Workload Identity Federation で Google Cloud に入るのは push のジョブだけで、テストとイメージのジョブは `id-token: write` を持たない（テスト・ビルド・sentry-cli は依存のコードを動かす。下の「Google Cloud のトークンを作れるジョブ」）。push のジョブは `make install` も Bun も動かさない。ソースマップはイメージのジョブで上がるので、ソースマップの無いイメージは上がらない。GitHub の環境を使わないので、リポジトリの変数とシークレットだけを読む（3章） |
+| `ci.yml` | すべての PR | 初めに `make promote-check BASE=<PR を検査するマージのコミットの1つ目の親>` で `deploy/` の変更を検査する（依存を入れずに、`make install` の前に動く。`deploy/` を変えていない PR では何もしない）。`deploy/` の履歴を読むので、チェックアウトは全履歴（`fetch-depth: 0`）。`deploy/` だけを変える PR（昇格の PR）はここで終える（コードは変わらず、出す版はそれぞれの PR と `build.yml` でテスト済み。戻すときに待たないため）。ほかの PR は続けて `make install` → `make db-check BASE=<promote-check と同じ>` → `make lint` → `make typecheck` → `make test` → `make build` → `make test-e2e`。`DATABASE_URL_TEST` はサービスコンテナの PostgreSQL 17。`.env` は `make setup` と同じく `.env.example` から作る（`make env-file`。`DATABASE_URL_TEST` もこの値でサービスコンテナを指す）。`make test-e2e` の前に、Chromium が要るライブラリを入れる（`playwright install-deps chromium`。ブラウザは `make test-e2e` が取ってくる）。`make test-e2e` が失敗したら、Playwright が `test-results/` に失敗したテストごとに残すもの（トレースと `error-context.md`）を成果物（artifact。`e2e-test-results`、7日で消える）に上げる。テストは `.env.example` の手元の値で動き（`BETTER_AUTH_SECRET` は `make env-file` がその実行のために作る）、`ci.yml` はステップにリポジトリのシークレット・変数・GitHub のトークンを渡さず、チェックアウトは取ってくるのに使う既定のトークンを残さない（`persist-credentials: false`。`scripts/workflows.test.ts` が確かめる）。そのため、上げるファイルに秘密の値は入らない。同じ PR に新しい push があれば、古い実行は取り消す。ランナーに PostgreSQL 17 のクライアント（psql・`pg_dump`）を入れる（バックアップ・KPI の集計・期限の切れた行の削除のテストが使う。古い版の `pg_dump` は 17 のサーバーに使えない）。`make tokens` で差分が出たら失敗（ADR-018）。`make openapi` で `apps/api/openapi.json` に差分が出たら失敗（API を変えた PR は、作り直した `openapi.json` を含める） |
+| `build.yml` | `main` への push（`deploy/**` だけの変更は除く） | 3つのジョブを順に動かす。テストのジョブ: `make test`。`ci.yml` と同じく、`DATABASE_URL_TEST` のサービスコンテナの PostgreSQL 17 と、ランナーの PostgreSQL 17 のクライアントと、`.env` を用意する（バックアップ・KPI の集計・期限の切れた行の削除のテスト）。E2E は PR の `ci.yml` で通っているので動かさない。イメージのジョブ: `make install` → `make build-api-image SHA=<SHA>`。Web もビルドして同じイメージに入れ（ADR-004）、ソースマップを Sentry の `moonx-web` と `moonx-api` に上げ（`release` = SHA。`SENTRY_AUTH_TOKEN`）、イメージをファイルにしてワークフローの成果物（artifact。1日で消える）に置く。push のジョブ: 成果物のイメージを `make push-api-image SHA=<SHA>` で Artifact Registry に上げる（イメージの名前は SDD 2章「環境と命名」）。その SHA のタグがもうあれば（前の試行が上げた）、上書きせずに失敗する。そのときは、もうあるイメージを使う（SHA のイメージは1回だけ上げる。ADR-016）。Workload Identity Federation で Google Cloud に入るのは push のジョブだけで、テストとイメージのジョブは `id-token: write` を持たない（テスト・ビルド・sentry-cli は依存のコードを動かす。下の「Google Cloud のトークンを作れるジョブ」）。push のジョブは `make install` も Bun も動かさない。ソースマップはイメージのジョブで上がるので、ソースマップの無いイメージは上がらない。GitHub の環境を使わないので、リポジトリの変数とシークレットだけを読む（3章） |
 | `deploy.yml` | `main` への push で `deploy/staging/version` か `deploy/production/version` が変わったとき | 下の「deploy.yml の順番」。3つのジョブに分ける。検査のジョブとイメージのジョブは GitHub の環境を使わずに、デプロイのジョブより先に動く（承認する人が検査済みの変更だけを承認するように）。検査のジョブ（`id-token: write` なし）は、変わったファイルから環境を決めて `make promote-check BASE=<push の前のコミット>` を動かす（`promote-check` は履歴を読むので、チェックアウトは全履歴（`fetch-depth: 0`））。イメージのジョブ（Google Cloud に入る。gcloud だけを動かし、チェックアウトもしない）は、その SHA のイメージが Artifact Registry にあるかを gcloud で確かめる。デプロイのジョブ（Google Cloud に入る）は GitHub の環境 `staging` / `production` で動き、`production` は承認されるまで待つ（下の「production の承認」）。環境ごとに同時に1つのデプロイのジョブだけを動かし（`concurrency` の group `deploy-$TARGET`）、待っているものは取り消さずに順に動かす（`queue: max`。既定では待っているものが取り消される）。デプロイのジョブは初めに、`main` の今の `deploy/$TARGET/version` がまだ `$SHA` かを確かめ、違えば（後の昇格が先に入った・古い実行を再実行した）記録も書かずに何もせずに終える。続けて、デプロイの記録の「マイグレーション中」を書き、その SHA のマイグレーションを別のコンテナで当て（下の「マイグレーションのコンテナ」）、API を出し、確認が通ったら最後にデプロイの記録の「出した」を書く（下の「デプロイの記録」）。検査で止まった・承認されなかった・デプロイに失敗したときは、`deploy/{env}/version` が出ていない SHA を指したままになるので、正しい SHA で新しい昇格の PR を出して直す（`make promote` は本文にそのことを書く） |
 | `db-backup.yml` | 毎日（schedule）と、手で（`workflow_dispatch`。`gh workflow run db-backup.yml`） | GitHub の環境 `production-backup`（承認なし）で `make db-backup ENV=production`。`DATABASE_URL_DIRECT` は production の読み取り専用のロールの接続文字列（03 5.4 E・H）。`pg_dump` は PostgreSQL 17 のクライアントを使う（サーバーより古い版は使えない）。確かめ方と戻し方は 05 6.2 |
+| `db-cleanup.yml` | 毎日（schedule）と、手で（`workflow_dispatch`。`gh workflow run db-cleanup.yml`） | staging と production のそれぞれで、期限の切れたセッションの行と、最後のリクエストから1日を過ぎた回数制限の行を、2つのビューから消す（SDD 7.2「個人情報」・ADR-032）。環境ごとに1つのジョブで、GitHub の環境 `staging-db-cleanup` / `production-db-cleanup`（承認なし）の `DATABASE_URL_DIRECT`（その環境のブランチのロール `moonx_cleanup` の接続文字列。03 5.4 K）を使い、`make db-cleanup ENV=<環境>` を動かす。片方が失敗しても、もう片方は動く。Google Cloud に入らない（`id-token: write` を持たない）。psql は PostgreSQL 17 のクライアントを使う。ランナーの上では Bun も依存のコードも動かさない（action はチェックアウトだけ、make のターゲットは `db-cleanup` だけで、接続文字列はそのステップにだけ渡す。`scripts/workflows.test.ts` が確かめる）。確かめ方は 05 6.1 |
 | `kpi.yml` | 毎月1日（schedule）と、手で（`workflow_dispatch`。`gh workflow run kpi.yml`） | GitHub の環境 `production-backup`（承認なし）で、`db-backup.yml` と同じ読み取り専用の接続（`DATABASE_URL_DIRECT`）を使い、`make kpi ENV=production` で KPI の SQL（SDD 11章）を production に流す。デプロイ後の確認専用のワークスペースの ID は、同じ環境の変数 `CHECK_WORKSPACE_ID` から渡す（03 5.4 K）。件数だけを実行の要約（`$GITHUB_STEP_SUMMARY`）に出し、回答の中身は出さない。結果の見方は 05 6.1 |
 | （Terraform） | — | CI では動かさない。人が `make infra-plan` / `make infra-apply`（`ENV` は `shared` / `staging` / `production`）で動かす（03 5.2） |
 
@@ -142,12 +145,12 @@ make deploy-record ENV=$TARGET SHA=$SHA WRITE=$GITHUB_SHA KIND=deployed
 
 ### CI が使う値の置き場所
 
-名前・置き場所（リポジトリか、GitHub の環境 `staging` / `production` / `production-backup` のどれか）・用途の正は [SDD 2章「CI のシークレットと変数」](02-01_system-design-doc.md#環境変数) の表。入れ方は 03 5.4 H。ここにはデプロイに関わる注意だけを書く。
+名前・置き場所（リポジトリか、GitHub の環境 `staging` / `production` / `production-backup` / `staging-db-cleanup` / `production-db-cleanup` のどれか）・用途の正は [SDD 2章「CI のシークレットと変数」](02-01_system-design-doc.md#環境変数) の表。入れ方は 03 5.4 H。ここにはデプロイに関わる注意だけを書く。
 
 - `build.yml` は GitHub の環境を使わないので、表で「リポジトリ」のものだけを読める。リポジトリに置くものを環境に移さない
-- 環境は3つとも `main` からだけ使え、Google Cloud への入口（WIF）も `main` で動くワークフローに限る（ADR-016・ADR-027。03 5.4 G・H）。作業ブランチや PR で動くワークフローは、環境のシークレットを読めず、Google Cloud にも入れない
+- 環境はどれも `main` からだけ使え、Google Cloud への入口（WIF）も `main` で動くワークフローに限る（ADR-016・ADR-027。03 5.4 G・H）。作業ブランチや PR で動くワークフローは、環境のシークレットを読めず、Google Cloud にも入れない
 - 環境 `production` はデプロイに承認を要する。承認する人は 03 5.4 H で入れる
-- 環境 `production-backup` は `db-backup.yml` と `kpi.yml` だけが使う。デプロイのワークフローから参照しない
+- 環境 `production-backup` は `db-backup.yml` と `kpi.yml` だけが使う。環境 `staging-db-cleanup`・`production-db-cleanup` は `db-cleanup.yml` だけが使う。どれもデプロイのワークフローから参照しない
 - `GCP_WORKLOAD_IDENTITY_PROVIDER` / `GCP_DEPLOY_SERVICE_ACCOUNT` の値は、Terraform の `envs/shared` が作ったもの（03 5.4 G）
 - `dwnfrc.app` の DNS（Vercel）のトークンは作らない。GitHub にも Terraform にも置かない（ADR-015。レコードは 03 5.4 で手で入れる）
 
@@ -160,6 +163,7 @@ make deploy-record ENV=$TARGET SHA=$SHA WRITE=$GITHUB_SHA KIND=deployed
 - [ ] 出す SHA で `ci.yml` と `build.yml` が成功している（`make promote` は、`build.yml` がテストの後に上げるイメージがあることで確かめる。ADR-016）
 - [ ] その SHA の API のイメージが Artifact Registry にある（`make promote` も確かめる）
 - [ ] マイグレーションがある場合: `make db-generate` で作った SQL を読んだ。下の「expand / contract」に沿っている
+- [ ] ビュー `expired_sessions`・`stale_rate_limits` を作り直す（消して作る・名前を変える）マイグレーションがある場合（`sessions`・`rate_limits` のテーブルか、ビューが読む列を作り直すときも、先にビューを消すので作り直しになる）: その昇格の後で、その環境のブランチにロール `moonx_cleanup` の権限を付け直し（03 5.4 K の、権限を付ける2行（`GRANT USAGE`・`GRANT DELETE`））、`gh workflow run db-cleanup.yml` でその環境のジョブが成功することを確かめる（権限はビューに付くので、作り直すと消える。ADR-032）
 - [ ] 昇格の PR の本文のマイグレーション（この昇格で新しく当たるものと、当たったか分からず、当たっていなければこの昇格で当たるもの）が、下の「expand / contract」に沿い、今その環境で動いている版の API がそのまま動くものだけ
 - [ ] API の変更が、開いたままの古い画面（Service Worker が持っている前の版の画面を含む。ADR-031）を壊さない（項目の追加だけ。壊すなら `/api/v2`。ADR-006）
 - [ ] 新しい環境変数・シークレットがある場合: SDD 2章の表に足し、Terraform・Secret Manager・GitHub（SDD の表の置き場所。リポジトリか環境か）に、staging と production の両方で入れた
@@ -168,7 +172,7 @@ make deploy-record ENV=$TARGET SHA=$SHA WRITE=$GITHUB_SHA KIND=deployed
 - [ ] `apps/api/Dockerfile` の最初の `FROM`・`make install`・`make db-migrate` を変える場合: 戻せる版でも `make deploy-migrate` のコンテナで動くままにした（最初の `FROM` は digest で固定した Bun の slim のイメージ、`make db-migrate` が読む接続は `DATABASE_URL_DIRECT`、どちらも apt の make のほかに道具を足さずに動く。SDD 2章「make ターゲット」の `deploy-migrate`）
 - [ ] `infra/terraform/` の変更がある場合: 先に `make infra-apply ENV=$TARGET`（`shared` の変更なら `ENV=shared`）を済ませた
 - [ ] Better Auth の更新を含む場合: staging でログイン（メール・Google）・招待・パスワード再設定を確かめた
-- [ ] 29 プライバシーポリシーと 30 サポートの本文が入っている（BCDX が用意する。design-spec 9.2。本文が無いまま production に出さない）
+- [ ] 29 プライバシーポリシーと 30 サポートの本文が入っていて、その版の決まりとコードに合っている（SDD 9章「規約のページの本文」。本文が無いまま production に出さない）
 - [ ] staging でデプロイ後の確認（6章）が済んだ
 - [ ] 昇格の PR の本文（`make promote` が作る）を読み、production への昇格では staging での確認の結果（6章）を足した
 - [ ] production の昇格は、承認する人が `deploy.yml` を承認できる時間に出す（デプロイのジョブの前で1回。2章「production の承認」）
@@ -295,7 +299,7 @@ Web は API と同じイメージに入っているので、5.2 で API と一�
 ### 5.4 DB
 
 - 戻さない。直すマイグレーションを足して前へ進める（expand / contract）
-- データが壊れた・消えたときは、Neon の復元か、バケット `{GCP_PROJECT_ID}-moonx-backups` の `pg_dump` のバックアップから戻す（05 5章・6.2）。戻した時点より後に書かれたデータは消えるので、まず影響の範囲を確かめる
+- データが壊れた・消えたときは、Neon の復元か、バケット `{GCP_PROJECT_ID}-moonx-backups` の `pg_dump` のバックアップから戻す（05 5章・6.2）。戻した時点より後に書かれたデータは消えるので、まず影響の範囲を確かめる。戻した時点より後に削除したアカウントは戻ってくるので、戻した後に削除を当て直す（05 5章「戻した後にアカウントの削除を当て直す」）
 
 ### 5.5 インフラ（Terraform）
 
@@ -348,7 +352,7 @@ gcloud logging read \
 - [ ] `/api/health` と `/api/health/db` が 200 を返す
 - [ ] Cloud Run のイメージの SHA が `deploy/{env}/version` と同じで、最新のリビジョンに 100% 流れている
 - [ ] `deploy.yml` のデプロイのジョブが成功し、この書き込みの「出した」記録（`-deployed`）がある（2章「デプロイの記録」）
-- [ ] Cloud Logging にエラーが増えていない。Sentry（`moonx-web` / `moonx-api`）に新しい issue が出ていない
+- [ ] Cloud Logging にエラーが増えていない。Cloud Run のリクエストのログは保存しない（SDD 11章）ので、Cloud Run 自身が返した 5xx は、05 4章「Cloud Monitoring（リクエストの件数）」の 5xx の件数が増えていないことで見る。Sentry（`moonx-web` / `moonx-api`）に新しい issue が出ていない
 - [ ] ドメインマッピングの証明書が有効で、`https://{DOMAIN}`（staging は `https://stg.{DOMAIN}`）で Web と API の両方が開く
 - [ ] Web のトップ（ランディング）が出る。画面の HTML がマニフェストを指し、マニフェストと Service Worker のファイル（パスは ADR-031）が 200 で返る
 - [ ] セキュリティヘッダー（CSP・HSTS など。SDD 7.2）が画面の応答に付いている

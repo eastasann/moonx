@@ -56,8 +56,9 @@ shell-quote = '$(subst ','\'',$(1))'
 .PHONY: install setup env-file dev dev-api dev-web build build-web build-api-image \
 	test test-domain test-api test-web test-e2e coverage first-paint lint format \
 	typecheck db-up db-down db-generate db-check db-migrate db-seed db-reset \
-	db-studio tokens openapi kpi doc-lint admin-create infra-plan infra-apply \
-	push-api-image deploy-api deploy-record deploy-migrate promote promote-check db-backup
+	db-studio tokens openapi kpi db-cleanup doc-lint admin-create account-redelete \
+	infra-plan infra-apply push-api-image deploy-api deploy-record deploy-migrate promote \
+	promote-check db-backup
 
 install:
 	bun install --frozen-lockfile
@@ -282,12 +283,27 @@ kpi:
 	psql "$$url" --no-psqlrc --quiet --set=ON_ERROR_STOP=1 \
 		--set=check_workspace_id="$$CHECK_WORKSPACE_ID" --file=packages/db/queries/kpi.sql
 
+# SDD 7.2「個人情報」: once a day (db-cleanup.yml, ADR-032), the sessions that expired
+# unused go with their IP and user agent, and so do the rate_limits rows past
+# RATE_LIMIT_STALE_AFTER_MS, whose keys hold IPs. The role it runs as may delete through
+# the two views alone and read nothing. psql echoes each delete before its row count.
+db-cleanup:
+	$(call require-env,staging production)
+	set -o errexit; $(DIRECT_URL_WITHOUT_PASSWORD); \
+	psql "$$url" --no-psqlrc --echo-queries --set=ON_ERROR_STOP=1 \
+		--command='delete from expired_sessions' \
+		--command='delete from stale_rate_limits'
+
 doc-lint:
 	scripts/doc-lint.sh --docs
 
 admin-create:
 	$(call require,EMAIL)
 	bun apps/api/scripts/admin-create.ts $(EMAIL)
+
+account-redelete:
+	$(call require,IDS_FILE)
+	bun apps/api/scripts/account-redelete.ts $(call shell-quote,$(IDS_FILE))
 
 # The project ID itself lives in each env's Terraform variables (03_dev-setup.md 5.4);
 # only the backend bucket comes from here, since a backend cannot read variables.

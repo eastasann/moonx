@@ -45,6 +45,7 @@ test("the gallery renders every section", () => {
     "MetricTile and MetricGroup",
     "RowList",
     "DescriptionList",
+    "Prose",
     "QuestionCard",
     "DiffText",
     "MentionTextArea",

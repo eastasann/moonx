@@ -15,6 +15,7 @@ import { vanillaExtractPlugin } from "@vanilla-extract/vite-plugin";
 import viteReact from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 import { VitePWA, type VitePWAOptions } from "vite-plugin-pwa";
+import { markdownPages } from "./markdown";
 
 // The manifest and icons `make tokens` generates (ADR-031). The manifest is served at
 // /manifest.webmanifest, every other file there under /icons/.
@@ -266,7 +267,7 @@ function pwa(trimShell: (outDir: string) => Promise<void>): Plugin[] {
           createReadStream(join(GENERATED, file)).pipe(response);
         });
       },
-      // After TanStack Start's post-build (the prerender of / and _shell.html), whose
+      // After TanStack Start's post-build (the prerender of the pages and _shell.html), whose
       // plugin comes before this one. The service worker lists the files as they end.
       enforce: "post",
       buildApp: {
@@ -364,10 +365,16 @@ export default defineConfig({
       // rendered once. Only the root route renders into the shell, whatever the path, and
       // routeSplitting() takes the links to /login's own chunks back out.
       spa: { enabled: true, maskPath: "/login" },
-      pages: [{ path: "/", prerender: { enabled: true, crawlLinks: false } }],
+      // 1, 29 and 30, the pages that open without signing in, each built into its own
+      // HTML (ADR-004): /privacy/index.html and /support/index.html besides index.html.
+      pages: ["/", "/privacy", "/support"].map((path) => ({
+        path,
+        prerender: { enabled: true, crawlLinks: false },
+      })),
       // Tests sit next to the routes they cover without becoming routes themselves.
       router: { routeFileIgnorePattern: "\\.test\\.tsx?$" },
     }),
+    markdownPages(),
     viteReact(),
     vanillaExtractPlugin(),
     zodWithoutEval(),

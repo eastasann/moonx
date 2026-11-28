@@ -182,7 +182,7 @@
     "/api/v1/invitations/by-token/{token}": {
       "get": {
         "summary": "U4 Show an invitation",
-        "description": "Public. A revoked, expired or unknown link answers 410 INVITATION_INVALID; an accepted one answers with status accepted.",
+        "description": "Public. A revoked, expired or unknown link answers 410 INVITATION_INVALID; an accepted one answers with status accepted, unless its address was removed with the account it was sent to (410 too).",
         "parameters": [
           {
             "name": "token",
@@ -1685,7 +1685,7 @@
                             "format": "uuid",
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                           },
-                          "email": { "type": "string" },
+                          "email": { "type": ["string", "null"] },
                           "role": {
                             "type": ["string", "null"],
                             "enum": ["owner", "member", "viewer"]
@@ -1863,7 +1863,7 @@
                           "format": "uuid",
                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
-                        "email": { "type": "string" },
+                        "email": { "type": ["string", "null"] },
                         "role": {
                           "type": ["string", "null"],
                           "enum": ["owner", "member", "viewer"]
@@ -2033,7 +2033,7 @@
                           "format": "uuid",
                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
-                        "email": { "type": "string" },
+                        "email": { "type": ["string", "null"] },
                         "role": {
                           "type": ["string", "null"],
                           "enum": ["owner", "member", "viewer"]
@@ -39073,7 +39073,7 @@
                             "format": "uuid",
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                           },
-                          "email": { "type": "string" },
+                          "email": { "type": ["string", "null"] },
                           "role": {
                             "type": ["string", "null"],
                             "enum": ["owner", "member", "viewer"]
@@ -39241,7 +39241,7 @@
                           "format": "uuid",
                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
-                        "email": { "type": "string" },
+                        "email": { "type": ["string", "null"] },
                         "role": {
                           "type": ["string", "null"],
                           "enum": ["owner", "member", "viewer"]

@@ -71,6 +71,8 @@ describe("testDatabaseName", () => {
   });
 });
 
+// Creating and dropping a database can outlast Bun's 5 s test limit on a busy host, so
+// the tests and the hook that do it allow 60 s.
 describe("recreateTestDatabase", () => {
   const base = process.env.DATABASE_URL_TEST;
   if (base === undefined || base === "") {
@@ -92,7 +94,7 @@ describe("recreateTestDatabase", () => {
     } finally {
       await sql.close();
     }
-  });
+  }, 60_000);
 
   test("creates the database when it does not exist, then empties it on the next run", async () => {
     await recreateTestDatabase(scratchUrl);
@@ -108,7 +110,7 @@ describe("recreateTestDatabase", () => {
       await after`SELECT count(*)::int AS count FROM pg_tables WHERE tablename = 'leftover'`;
     await after.close();
     expect(rows[0].count).toBe(0);
-  });
+  }, 60_000);
 });
 
 describe("recreate-test-database command", () => {
@@ -176,7 +178,7 @@ describe("recreate-test-database command", () => {
         await sql.close();
       }
     }
-  });
+  }, 60_000);
 
   test("fails when DATABASE_URL_TEST is not set", () => {
     const result = run(undefined);

@@ -15,12 +15,12 @@ import {
   workspaces,
 } from "@moonx/db";
 import { i18n } from "@moonx/i18n";
-import { and, asc, eq, inArray, like } from "drizzle-orm";
+import { and, asc, eq, inArray, like, or, sql } from "drizzle-orm";
 import type { ClientKind } from "./entry";
 import { ApiError } from "./errors";
-import { lockActiveCaller } from "./lock";
+import { advisoryLock, lockActiveCaller, userLockKey } from "./lock";
 import { lockMembers, memberCounts, releaseMember } from "./membership";
-import { isValidInvitation } from "./registration";
+import { isValidInvitation, sentTo } from "./registration";
 
 /**
  * Locks `workspaceId`'s ideas, then their plans, in the order every write inside the
@@ -61,6 +61,25 @@ async function lockContent(
 export const DELETED_USER_NAME: string = i18n.t("app:userBadge.deleted");
 
 /**
+ * What U7 writes to an invitation sent to the deleted address (design-spec 6.16): the
+ * address goes, and one not accepted yet, valid or expired, is revoked. One statement,
+ * so the check `invitations_pending_email` never sees a pending one without its address.
+ */
+export const addressRemoved = (at: Date) => ({
+  email: null,
+  status: sql`case when ${invitations.status} = 'pending' then 'revoked' else ${invitations.status} end`,
+  updatedAt: at,
+});
+
+/**
+ * Who deletes the account: its user through U7, or the person running
+ * `make account-redelete` after a restore of the database brought it back
+ * (design-spec 6.16). The second takes an account that is not active too, and does not
+ * stop at a workspace whose only Owner it is: that workspace stays without an Owner.
+ */
+export type DeletionBy = "user" | "redeletion";
+
+/**
  * Deletes `userId`'s account as design-spec 6.16「アカウントの削除」and SDD 5.4 U7 say, in
  * the caller's transaction:
  *
@@ -71,29 +90,80 @@ export const DELETED_USER_NAME: string = i18n.t("app:userBadge.deleted");
  *   workspace loses the member as W3 DELETE removes one, with "Deleted user" as the
  *   assignee's name; a team workspace left without members stays as a record.
  * - The user's notifications go, and the invitations they sent that are still valid are
- *   revoked.
+ *   revoked. The invitations sent to their address stay in the invitation lists without
+ *   it, and those not accepted yet, valid or expired, are revoked.
  *
  * The photo file is the caller's to remove once this commits.
  *
- * @returns The photo URL the account had.
- * @throws {ApiError} LAST_OWNER, with `workspaces`, when the user is the only Owner of a
- * workspace that has other members
+ * @returns The photo URL the account had, and the workspaces with other members it was
+ * the only Owner of (only for a redeletion; the user's own deletion stops there).
+ * @throws {ApiError} LAST_OWNER, with `workspaces`, when the user deletes their account
+ * as the only Owner of a workspace that has other members; UNAUTHENTICATED when the
+ * user's account is no longer active
  */
 export async function deleteAccount(
   tx: DatabaseTransaction,
   userId: string,
   client: ClientKind,
   at: Date,
-): Promise<{ avatarUrl: string | null }> {
+  by: DeletionBy = "user",
+): Promise<{
+  avatarUrl: string | null;
+  leftWithoutOwner: { id: string; name: string }[];
+}> {
   // The user's own writes wait for this one, or finished before it (a second U7 is
   // refused here): no membership, invitation or photo of theirs appears meanwhile.
-  await lockActiveCaller(tx, userId, "exclusive");
+  if (by === "user") await lockActiveCaller(tx, userId, "exclusive");
+  else await advisoryLock(tx, userLockKey(userId), "exclusive");
+  // Without the row's lock, which comes after the members' (below): only a deletion
+  // changes an address, and another one of this user waits for the lock above.
+  const [account] = await tx
+    .select({ email: users.email })
+    .from(users)
+    .where(eq(users.id, userId));
+  if (account === undefined) throw new Error(`No user ${userId}`);
+  const sentByUser = and(
+    eq(invitations.invitedById, userId),
+    isValidInvitation(at),
+  );
+  const sentToUser = sentTo(account.email);
+  // The invitations to the user's personal workspaces too: deleting one with nobody
+  // else in it (below) deletes them with it.
+  const toOwnPersonal = inArray(
+    invitations.workspaceId,
+    tx
+      .select({ id: workspaces.id })
+      .from(workspaces)
+      .where(
+        and(
+          eq(workspaces.isPersonal, true),
+          eq(workspaces.createdById, userId),
+        ),
+      ),
+  );
   // Before the members' locks, in the order U6 takes an invitation and then its
-  // workspace's members, so the two cannot deadlock.
+  // workspace's members, so the two cannot deadlock. Locked in the order of their ids
+  // first, so neither can two deletions whose users invited each other.
+  const lockedRows = await tx
+    .select({ id: invitations.id })
+    .from(invitations)
+    .where(or(sentByUser, sentToUser, toOwnPersonal))
+    .orderBy(asc(invitations.id))
+    .for("update");
+  // Only the rows locked above: one sent meanwhile is one sent after the deletion, which
+  // keeps its address, and taking it here would break the order.
+  const locked = inArray(
+    invitations.id,
+    lockedRows.map((row) => row.id),
+  );
   await tx
     .update(invitations)
     .set({ status: "revoked", updatedAt: at })
-    .where(and(eq(invitations.invitedById, userId), isValidInvitation(at)));
+    .where(and(locked, sentByUser));
+  await tx
+    .update(invitations)
+    .set(addressRemoved(at))
+    .where(and(locked, sentToUser));
   const memberOf = await tx
     .select({ id: memberships.workspaceId })
     .from(memberships)
@@ -135,7 +205,7 @@ export async function deleteAccount(
       workspace.isPersonal && workspace.createdById === userId;
     departures.push({ ...workspace, alone: counts.members === 1, ownPersonal });
   }
-  if (lastOwnerOf.length > 0) {
+  if (by === "user" && lastOwnerOf.length > 0) {
     throw new ApiError(
       "LAST_OWNER",
       "The account is the only Owner of a workspace with other members",
@@ -224,5 +294,8 @@ export async function deleteAccount(
       updatedAt: at,
     })
     .where(eq(users.id, userId));
-  return { avatarUrl: before?.avatarUrl ?? null };
+  return {
+    avatarUrl: before?.avatarUrl ?? null,
+    leftWithoutOwner: lastOwnerOf,
+  };
 }

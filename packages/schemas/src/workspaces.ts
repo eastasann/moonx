@@ -87,7 +87,8 @@ export type InvitationStatus = z.infer<typeof invitationStatusSchema>;
 /** An invitation as W4, W5, AD7 and AD9 show it. Never carries the link or token (SDD 5.5). */
 export const invitationSchema = z.object({
   id: uuidSchema,
-  email: z.string(),
+  /** Null once the account it was sent to was deleted (design-spec 6.16). */
+  email: z.string().nullable(),
   /** Null for an invitation that names no workspace. */
   role: roleSchema.nullable(),
   workspace: z.object({ id: uuidSchema, name: z.string() }).nullable(),

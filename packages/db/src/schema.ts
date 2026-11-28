@@ -14,6 +14,7 @@ import {
   numeric,
   pgEnum,
   pgTable,
+  pgView,
   text,
   timestamp,
   uniqueIndex,
@@ -314,6 +315,33 @@ export const rateLimits = pgTable("rate_limits", {
   lastRequest: bigint({ mode: "number" }).notNull(),
 });
 
+// The daily clean-up (ADR-032) deletes through these two views only. Its role may delete
+// the rows they show and read nothing, so its connection cannot end a live session or
+// reset a count. security_barrier runs their conditions before any a caller adds.
+
+/**
+ * A `rate_limits` row whose last request is at least this old is stale: every window is
+ * shorter (the API refuses one this long or longer, ADR-032), so the row counts as a
+ * missing one.
+ */
+export const RATE_LIMIT_STALE_AFTER_MS = 24 * 60 * 60 * 1000;
+
+export const expiredSessions = pgView("expired_sessions", {
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+})
+  .with({ securityBarrier: true })
+  .as(
+    sql`select ${sessions.expiresAt} from ${sessions} where ${sessions.expiresAt} < now()`,
+  );
+
+export const staleRateLimits = pgView("stale_rate_limits", {
+  lastRequest: bigint("last_request", { mode: "number" }).notNull(),
+})
+  .with({ securityBarrier: true })
+  .as(
+    sql`select ${rateLimits.lastRequest} from ${rateLimits} where ${rateLimits.lastRequest} <= (extract(epoch from now()) * 1000)::bigint - ${sql.raw(String(RATE_LIMIT_STALE_AFTER_MS))}`,
+  );
+
 // ---------- Workspaces ----------
 export const workspaces = pgTable("workspaces", {
   id: pk(),
@@ -350,7 +378,7 @@ export const invitations = pgTable(
     workspaceId: uuid().references(() => workspaces.id, {
       onDelete: "cascade",
     }), // null = an invitation without a workspace
-    email: text().notNull(),
+    email: text(), // null = removed when the account it was sent to was deleted (SDD 5.4 U7)
     role: workspaceRole(),
     grantsAdmin: boolean().notNull().default(false), // true = whoever accepts becomes an operator. Only `make admin-create` sets it, and only without a workspace
     tokenHash: text().notNull().unique("invitations_token_hash_unique"), // SHA-256. The token itself is never stored
@@ -371,6 +399,10 @@ export const invitations = pgTable(
     check(
       "invitations_admin_without_workspace",
       sql`not ${t.grantsAdmin} or ${t.workspaceId} is null`,
+    ),
+    check(
+      "invitations_pending_email",
+      sql`${t.status} <> 'pending' or ${t.email} is not null`,
     ),
   ],
 );

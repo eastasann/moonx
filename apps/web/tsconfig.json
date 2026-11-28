@@ -9,6 +9,8 @@
     "src",
     "vite.config.ts",
     "vitest.config.ts",
+    "markdown.ts",
+    "markdown.test.ts",
     "../api/src/swagger-ui-dist.d.ts"
   ],
   "exclude": ["src/sw.ts"]

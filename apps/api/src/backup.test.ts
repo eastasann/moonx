@@ -131,7 +131,7 @@ afterAll(async () => {
     await owner.close();
   }
   rmSync(dir, { recursive: true, force: true });
-});
+}, 60_000);
 
 /**
  * make db-backup ENV=production, outside the repository so no .env is read. Spawned

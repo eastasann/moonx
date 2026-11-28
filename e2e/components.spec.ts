@@ -1,6 +1,5 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { pageWidth } from "./fixtures";
+import { expectNoAxeViolations, pageWidth } from "./fixtures";
 
 // /dev/components (docs/03_dev-setup.md 3.3): every component of packages/ui-web, drawn in both
 // themes, both scales and the three widths of design-spec 4.3, with the axe check that
@@ -298,6 +297,11 @@ const components: [string, string, (section: Locator) => Locator][] = [
       s.getByText("Office workers in Bacolod who buy pasalubong for family."),
   ],
   [
+    "Prose",
+    "Prose",
+    (s) => s.getByRole("heading", { level: 2, name: "What we keep" }),
+  ],
+  [
     "QuestionCard",
     "QuestionCard",
     (s) => s.getByRole("region", { name: "WHO" }),
@@ -499,15 +503,7 @@ for (const width of Object.keys(widths) as WidthName[]) {
         expect(fonts.length).toBeGreaterThan(0);
         expect(fonts.filter((url) => !url.endsWith(".woff2"))).toEqual([]);
 
-        const { violations } = await new AxeBuilder({ page })
-          .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-          .analyze();
-        expect(
-          violations.map((violation) => ({
-            id: violation.id,
-            targets: violation.nodes.map((node) => node.target.join(" ")),
-          })),
-        ).toEqual([]);
+        await expectNoAxeViolations(page);
 
         // Switching the theme and the scale resized every field on the way: nothing failed.
         expect(errors).toEqual([]);
@@ -1261,27 +1257,19 @@ test.describe("open overlays pass axe", () => {
       test(`${width}, ${theme}`, async ({ page }) => {
         await openGallery(page, width);
         await choose(page, "Theme", theme);
-        const check = async (what: string) => {
-          const { violations } = await new AxeBuilder({ page })
-            .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-            .analyze();
-          expect(
-            violations.map((violation) => ({
-              what,
-              id: violation.id,
-              targets: violation.nodes.map((node) => node.target.join(" ")),
-            })),
-          ).toEqual([]);
-        };
+        const check = (what: string) =>
+          test.step(`axe: ${what}`, () => expectNoAxeViolations(page), {
+            box: true,
+          });
 
         await page.getByRole("button", { name: "Open M" }).click();
-        await settled(frameOf(page.getByRole("dialog")));
+        await expect(page.getByRole("dialog")).toBeVisible();
         await check("Dialog");
         await page.keyboard.press("Escape");
         await expect(page.getByRole("dialog")).toBeHidden();
 
         await page.getByRole("button", { name: "Show error" }).click();
-        await settled(frameOf(page.getByRole("alertdialog")));
+        await expect(page.getByRole("alertdialog")).toBeVisible();
         await check("AlertDialog");
         await page
           .getByRole("alertdialog")
@@ -1290,19 +1278,19 @@ test.describe("open overlays pass axe", () => {
         await expect(page.getByRole("alertdialog")).toBeHidden();
 
         await page.getByRole("button", { name: "Idea actions M" }).click();
-        await settled(frameOf(page.getByRole("menu")));
+        await expect(page.getByRole("menu")).toBeVisible();
         await check("Menu");
         await page.keyboard.press("Escape");
         await expect(page.getByRole("menu")).toBeHidden();
 
         await page.getByRole("button", { name: "Hint" }).click();
-        await settled(frameOf(page.getByRole("dialog")));
+        await expect(page.getByRole("dialog")).toBeVisible();
         await check("ContextualHelp");
         await page.keyboard.press("Escape");
         await expect(page.getByRole("dialog")).toBeHidden();
 
         await page.getByRole("button", { name: "Duplicate idea" }).click();
-        await settled(page.getByRole("alertdialog"));
+        await expect(page.getByRole("alertdialog")).toBeVisible();
         await check("Toast");
       });
     }
@@ -1650,23 +1638,15 @@ test.describe("data and moonx's own components in a real browser (design-spec 4.
       }) => {
         await openGallery(page, width);
         await choose(page, "Theme", theme);
-        const check = async (what: string) => {
-          const { violations } = await new AxeBuilder({ page })
-            .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-            .analyze();
-          expect(
-            violations.map((violation) => ({
-              what,
-              id: violation.id,
-              targets: violation.nodes.map((node) => node.target.join(" ")),
-            })),
-          ).toEqual([]);
-        };
+        const check = (what: string) =>
+          test.step(`axe: ${what}`, () => expectNoAxeViolations(page), {
+            box: true,
+          });
         if (width === "desktop") {
           await page
             .getByRole("button", { name: "F/A/U of Rent: Unclassified" })
             .click();
-          await settled(frameOf(page.getByRole("dialog")));
+          await expect(page.getByRole("dialog")).toBeVisible();
           await check("FauPicker");
           await page.keyboard.press("Escape");
           await expect(page.getByRole("dialog")).toBeHidden();
@@ -1678,8 +1658,6 @@ test.describe("data and moonx's own components in a real browser (design-spec 4.
           { name: "Members" },
         );
         await expect(members).toBeVisible();
-        // Checked once still: colours mid-animation are not the ones shown.
-        await settled(members.locator("xpath=.."));
         await check("MentionTextArea");
         await page.keyboard.press("Escape");
         await page.getByRole("button", { name: "Open comments" }).click();
@@ -1687,7 +1665,6 @@ test.describe("data and moonx's own components in a real browser (design-spec 4.
           .getByRole("complementary", { name: "Comments" })
           .or(page.getByRole("dialog", { name: "Comments" }));
         await expect(panel).toBeVisible();
-        await settled(panel.locator("xpath=.."));
         await check("Panel");
       });
     }
@@ -2444,16 +2421,7 @@ test.describe("the patterns follow the width (design-spec 4.1)", () => {
       .click();
     const dialog = page.getByRole("dialog", { name: "Totals" });
     await expect(dialog).toBeVisible();
-    await settled(dialog.locator("xpath=.."));
-    const { violations } = await new AxeBuilder({ page })
-      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-      .analyze();
-    expect(
-      violations.map((violation) => ({
-        id: violation.id,
-        targets: violation.nodes.map((node) => node.target.join(" ")),
-      })),
-    ).toEqual([]);
+    await expectNoAxeViolations(page);
   });
 });
 

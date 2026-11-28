@@ -1,6 +1,5 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { pageWidth } from "./fixtures";
+import { expectNoAxeViolations, pageWidth } from "./fixtures";
 
 // The screens of docs/mockups rebuilt from the components (/dev/components?screen=, Step
 // 22e): the frame and the patterns A to J measured against the mockups' values (06
@@ -315,15 +314,7 @@ test.describe("every mockup screen draws, fits and passes axe", () => {
             () => document.documentElement.scrollWidth - window.innerWidth,
           ),
         ).toBeLessThanOrEqual(0);
-        const { violations } = await new AxeBuilder({ page })
-          .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-          .analyze();
-        expect(
-          violations.map((violation) => ({
-            id: violation.id,
-            targets: violation.nodes.map((node) => node.target.join(" ")),
-          })),
-        ).toEqual([]);
+        await expectNoAxeViolations(page);
         expect(errors).toEqual([]);
       });
     }

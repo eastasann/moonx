@@ -48,6 +48,15 @@ export const test = base.extend<{
     });
     await use(context);
   },
+  // A route's handler still at work as a test ends, on a request the page sent late
+  // (route.fetch on a U1, a fulfill on a resent save), would throw "Test ended" and fail
+  // the worker's next test instead, or end its batch. Unrouted first, its outcome is
+  // dropped: it no longer belongs to any test. Waiting for it could hold the teardown
+  // of a failed test on a fetch without a time limit.
+  page: async ({ page }, use) => {
+    await use(page);
+    if (!page.isClosed()) await page.unrouteAll({ behavior: "ignoreErrors" });
+  },
   signIn: async ({ page, baseURL }, use) => {
     await use(async (email, password = DEMO_PASSWORD) => {
       // The page's request context shares its cookies, so the page is signed in too.
@@ -65,38 +74,254 @@ export const test = base.extend<{
 
 export { expect };
 
+/** Where the page keeps motion's record between its steps. */
+const MOTION = "__moonxMotion";
+
+interface MotionRecord {
+  /** What started to move since the page last settled. */
+  moved: string[];
+  stop: () => void;
+}
+
 /**
- * Checks the page with axe against WCAG 2.2 A and AA (SDD 10章, ADR-022), once what moves
- * on it has settled. It checks the page where it is scrolled: axe counts a target the
- * fold cuts under a fixed bar (a phone's TabBar) as too small, so callers scroll first.
+ * Runs in the page; page.evaluate sends it alone, so what it uses is written inside it.
+ * - "watch" starts recording what starts to move: an animation or a transition that ends,
+ *   and an element added to the body, where React Aria portals every overlay. A loop (06
+ *   semantic.motion.loop: ProgressCircle, ProgressBar's indeterminate bar, Skeleton)
+ *   never ends and changes no colour axe reads, so it is left out.
+ * - "still" returns what still moves, empty once nothing does, and then empties the record
+ *   in the same task, so that it holds only what starts afterwards. With `atEnd`, a window
+ *   short of the page's end is scrolled there and counts as moving, until a check finds it
+ *   still at the end: a page still growing after a scroll left 9's invite field half
+ *   under the phone's TabBar in a full run (settings.spec.ts).
+ * - "stop" stops recording and returns what started to move, and what still moves.
+ * A page loaded since "watch" has no record: "still" starts one and counts the new page as
+ * moving, and "stop" counts it as moved.
+ *
+ * What still moves:
+ * - A React Aria element that React Aria holds fully transparent, without data-entering,
+ *   until it can enter: opacity 0 in the element's own style. A Popover and a Tooltip are
+ *   held until they are placed, and on a touch screen a Popover or a modal whose focused
+ *   field brings up the keyboard, until the keyboard is up or 600 ms have passed (React
+ *   Aria's runAfterKeyboard), so for 600 ms in a headless browser. axe passes a
+ *   transparent element's words unchecked.
+ * - An overlay appearing or disappearing (data-entering, data-exiting): its words are
+ *   part-transparent, which axe reads as low contrast.
+ * - An animation or a transition that ends, while it runs: a toast rising in, colours
+ *   still changing after a press.
  */
-export async function expectNoAxeViolations(page: Page) {
+function motion({
+  key,
+  step,
+  atEnd,
+}: {
+  key: string;
+  step: "watch" | "still" | "stop";
+  atEnd: boolean;
+}): string[] {
+  const store = window as unknown as Record<string, MotionRecord | undefined>;
+  const name = (element: EventTarget | null) =>
+    element instanceof Element
+      ? element.tagName.toLowerCase() +
+        (element.classList[0] ? `.${element.classList[0]}` : "")
+      : "?";
+  const watch = () => {
+    store[key]?.stop();
+    const record: MotionRecord = { moved: [], stop: () => {} };
+    const onTransition = (event: TransitionEvent) => {
+      record.moved.push(
+        `transition of ${event.propertyName} on ${name(event.target)}`,
+      );
+    };
+    const onAnimation = (event: AnimationEvent) => {
+      // Read from the style, as the animation may be gone by the time the event comes.
+      if (event.target instanceof Element) {
+        const style = getComputedStyle(
+          event.target,
+          event.pseudoElement || null,
+        );
+        const index = style.animationName
+          .split(", ")
+          .indexOf(event.animationName);
+        const counts = style.animationIterationCount.split(", ");
+        if (index >= 0 && counts[index % counts.length] === "infinite") return;
+      }
+      record.moved.push(
+        `animation ${event.animationName} on ${name(event.target)}`,
+      );
+    };
+    const added = new MutationObserver((mutations) => {
+      for (const mutation of mutations) {
+        for (const node of mutation.addedNodes) {
+          if (node instanceof Element) {
+            record.moved.push(`${name(node)} added to the body`);
+          }
+        }
+      }
+    });
+    document.addEventListener("transitionrun", onTransition, true);
+    document.addEventListener("animationstart", onAnimation, true);
+    added.observe(document.body, { childList: true });
+    record.stop = () => {
+      document.removeEventListener("transitionrun", onTransition, true);
+      document.removeEventListener("animationstart", onAnimation, true);
+      added.disconnect();
+    };
+    store[key] = record;
+  };
+  const stillMoving = () => {
+    const moving: string[] = [];
+    for (const element of document.querySelectorAll<HTMLElement>(
+      "[data-rac][style*='opacity']",
+    )) {
+      if (element.style.opacity === "0") {
+        moving.push(`${name(element)} not shown yet`);
+      }
+    }
+    for (const element of document.querySelectorAll(
+      "[data-entering], [data-exiting]",
+    )) {
+      moving.push(
+        `${name(element)} ${element.hasAttribute("data-entering") ? "appearing" : "disappearing"}`,
+      );
+    }
+    for (const animation of document.getAnimations()) {
+      if (
+        animation.playState === "running" &&
+        animation.effect?.getComputedTiming().endTime !== Infinity
+      ) {
+        const what =
+          animation instanceof CSSTransition
+            ? `transition of ${animation.transitionProperty}`
+            : animation instanceof CSSAnimation
+              ? `animation ${animation.animationName}`
+              : "animation";
+        const target =
+          animation.effect instanceof KeyframeEffect
+            ? animation.effect.target
+            : null;
+        moving.push(`${what} on ${name(target)}`);
+      }
+    }
+    const root = document.documentElement;
+    if (
+      atEnd &&
+      Math.ceil(window.scrollY + root.clientHeight) < root.scrollHeight - 1
+    ) {
+      window.scrollTo(0, root.scrollHeight);
+      moving.push("the window short of the page's end");
+    }
+    return moving;
+  };
+
+  // A page just loaded may have no body yet to watch.
+  if (step !== "stop" && document.body === null) return ["a page loading"];
+  const record = store[key];
+  if (step === "watch") {
+    watch();
+    return [];
+  }
+  if (record === undefined) {
+    if (step === "still") watch();
+    return ["a new page since the watch began"];
+  }
+  if (step === "still") {
+    const moving = stillMoving();
+    if (moving.length === 0) record.moved = [];
+    return moving;
+  }
+  record.stop();
+  delete store[key];
+  return [
+    ...record.moved,
+    ...stillMoving().map((what) => `${what}, after axe`),
+  ];
+}
+
+/** Runs a step of motion; a page torn down by a navigation meanwhile counts as moving. */
+async function motionStep(
+  page: Page,
+  step: "watch" | "still" | "stop",
+  atEnd: boolean,
+) {
+  try {
+    return await page.evaluate(motion, { key: MOTION, step, atEnd });
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      error.message.includes("Execution context was destroyed")
+    ) {
+      return ["a page loading"];
+    }
+    throw error;
+  }
+}
+
+export interface AxeCheckOptions {
+  /**
+   * Checks the page at its end, where the fold cuts no row under a fixed bar: axe counts
+   * a target the fold cuts under a phone's TabBar as too small. A page whose sections
+   * load in turn (settings.spec.ts) is given 10 seconds to stop growing. Without it, the
+   * page is checked where it is scrolled, so callers scroll first.
+   */
+  atEnd?: boolean;
+}
+
+/**
+ * Checks the page with axe against WCAG 2.2 A and AA (SDD 10章, ADR-022) once nothing
+ * moves on it (motion), and checks it again when something started to move after it
+ * settled and before axe was done: a transition, an animation, an overlay added. Three
+ * checks in a row with something moving fail. A violation shows its elements with axe's
+ * account of each, for colour contrast the colours axe measured and their ratio.
+ */
+export async function expectNoAxeViolations(
+  page: Page,
+  { atEnd = false }: AxeCheckOptions = {},
+) {
   // A Button pending as its screen went left React Aria's announcement of its spinner in
   // the live region, which React Aria clears after 7 seconds.
   await expect(
     page.locator("[data-live-announcer] [aria-labelledby]"),
   ).toHaveCount(0, { timeout: 10_000 });
-  // A dialog or popover fading in or out has its words part-transparent, which axe reads
-  // as low contrast, as are colours still changing after a press.
-  await expect(page.locator("[data-entering], [data-exiting]")).toHaveCount(0);
-  await page.waitForFunction(() =>
-    document
-      .getAnimations()
-      .every(
-        (animation) =>
-          !(animation instanceof CSSTransition) ||
-          animation.playState !== "running",
-      ),
-  );
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-    .analyze();
-  expect(
-    violations.map((violation) => ({
-      id: violation.id,
-      targets: violation.nodes.map((node) => node.target.join(" ")),
-    })),
-  ).toEqual([]);
+  for (let attempt = 1; ; attempt += 1) {
+    await motionStep(page, "watch", atEnd);
+    let results: Awaited<ReturnType<AxeBuilder["analyze"]>>;
+    try {
+      await expect
+        .poll(() => motionStep(page, "still", atEnd), {
+          message: "nothing moves on the page before axe checks it",
+          intervals: [50],
+          ...(atEnd ? { timeout: 10_000 * SLOWNESS } : {}),
+        })
+        .toEqual([]);
+      results = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+        .analyze();
+    } catch (error) {
+      // The check's own failure says more than one stopping the record after it.
+      await motionStep(page, "stop", atEnd).catch(() => []);
+      throw error;
+    }
+    const moved = await motionStep(page, "stop", atEnd);
+    if (moved.length === 0) {
+      expect(
+        results.violations.map((violation) => ({
+          id: violation.id,
+          nodes: violation.nodes.map((node) => ({
+            target: node.target.join(" "),
+            summary: node.failureSummary,
+          })),
+        })),
+      ).toEqual([]);
+      return;
+    }
+    if (attempt === 3) {
+      expect(
+        moved,
+        "nothing starts to move on the page while axe checks it",
+      ).toEqual([]);
+    }
+  }
 }
 
 /**

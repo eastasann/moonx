@@ -261,6 +261,50 @@ describe("FocusPattern (B)", () => {
       follows(fields, screen.getByRole("button", { name: "Record decision" })),
     ).toBe(true);
   });
+
+  test("2's foot: moonx and the links under the actions", () => {
+    render(
+      <FocusPattern
+        header={<h1>Log in</h1>}
+        actions={<button type="button">Log in</button>}
+        footerLinks={<a href="/privacy">Privacy Policy</a>}
+      >
+        <p>Fields</p>
+      </FocusPattern>,
+    );
+    const foot = screen.getByRole("contentinfo");
+    expect(foot.textContent).toBe("moonxPrivacy Policy");
+    expect(follows(screen.getByRole("button", { name: "Log in" }), foot)).toBe(
+      true,
+    );
+  });
+
+  test("2's foot on a phone: under the form, the actions held at the bottom after it", () => {
+    setPhoneWidth();
+    render(
+      <FocusPattern
+        header={<h1>Log in</h1>}
+        actions={<button type="button">Log in</button>}
+        footerLinks={<a href="/privacy">Privacy Policy</a>}
+      >
+        <p>Fields</p>
+      </FocusPattern>,
+    );
+    const foot = screen.getByRole("contentinfo");
+    expect(follows(screen.getByText("Fields"), foot)).toBe(true);
+    expect(follows(foot, screen.getByRole("button", { name: "Log in" }))).toBe(
+      true,
+    );
+  });
+
+  test("no foot without its links (19)", () => {
+    render(
+      <FocusPattern header={<h1>Decide</h1>}>
+        <p>Fields</p>
+      </FocusPattern>,
+    );
+    expect(screen.queryByRole("contentinfo")).toBeNull();
+  });
 });
 
 describe("a phone's bar of main actions (design-spec 4.3)", () => {

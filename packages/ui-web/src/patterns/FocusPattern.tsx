@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { Density } from "../internal/Density";
 import { BottomBar } from "../internal/frame";
+import { useIsNarrow } from "../internal/useIsNarrow";
+import { PageFoot } from "./PublicPattern";
 import * as styles from "./patterns.css";
 
 export interface FocusPatternProps {
@@ -17,6 +19,11 @@ export interface FocusPatternProps {
    * s19-decision.html .formbar).
    */
   actions?: ReactNode;
+  /**
+   * 2's foot: "moonx" and the quiet links to 29 and 30 ("Privacy Policy", "Support"),
+   * under the actions; on a phone under the form, the actions held below it.
+   */
+  footerLinks?: ReactNode;
 }
 
 /**
@@ -24,7 +31,16 @@ export interface FocusPatternProps {
  * 19). One column of the form's width at every width; on a phone the actions are fixed
  * to the bottom.
  */
-export function FocusPattern({ header, children, actions }: FocusPatternProps) {
+export function FocusPattern({
+  header,
+  children,
+  actions,
+  footerLinks,
+}: FocusPatternProps) {
+  const isNarrow = useIsNarrow();
+  const foot = footerLinks != null && (
+    <PageFoot column="form" links={footerLinks} />
+  );
   return (
     <Density density="spacious">
       <div className={styles.root}>
@@ -32,11 +48,13 @@ export function FocusPattern({ header, children, actions }: FocusPatternProps) {
           <div className={styles.focusHeader}>{header}</div>
           <div className={styles.focusContent}>{children}</div>
         </div>
+        {isNarrow && foot}
         {actions != null && (
           <BottomBar isPhoneOnly isShared column="form">
             {actions}
           </BottomBar>
         )}
+        {!isNarrow && foot}
       </div>
     </Density>
   );

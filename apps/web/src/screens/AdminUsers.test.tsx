@@ -69,7 +69,7 @@ const bcdx: AdminWorkspace = {
   lastActiveAt: "2026-10-20T02:00:00.000Z",
 };
 
-const pending: Invitation = {
+const pending: Invitation & { email: string } = {
   id: "4b2e8f1a-3333-4333-8333-333333333333",
   email: "new.member@bcdx.example",
   role: "member",
@@ -568,6 +568,55 @@ describe("28 Admin: Users & Workspaces (design-spec 6.17)", () => {
       await screen.findByRole("heading", { name: "No invitations yet" }),
     ).toBeTruthy();
     expect(calls.some((call) => call.path.includes("status=all"))).toBe(true);
+  });
+
+  test("All: an invitation sent to an account since deleted names Deleted user, in its row and its detail, with nothing to send (6.16)", async () => {
+    const actor = userEvent.setup();
+    const accepted: Invitation = {
+      ...pending,
+      id: "4b2e8f1a-7777-4777-8777-777777777777",
+      email: null,
+      status: "accepted",
+      acceptedAt: "2026-10-21T02:00:00.000Z",
+    };
+    const cancelled: Invitation = {
+      ...pending,
+      id: "4b2e8f1a-8888-4888-8888-888888888888",
+      email: null,
+      role: null,
+      workspace: null,
+      status: "revoked",
+    };
+    usersApi({
+      answer: (call) =>
+        call.path.startsWith("/api/v1/admin/invitations?") &&
+        call.path.includes("status=all")
+          ? page([accepted, cancelled])
+          : undefined,
+    });
+    renderApp("/admin/users?tab=invitations");
+    await screen.findByRole("grid", { name: "Invitations" });
+    await actor.click(screen.getByRole("button", { name: /Show/ }));
+    await actor.click(await screen.findByRole("option", { name: "All" }));
+    // The first row shows beside the list.
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "Deleted user" }),
+    ).toBeTruthy();
+    expect(screen.getByText("Member · accepted Oct 21")).toBeTruthy();
+    await rowNamed("Invitations", /Deleted user\s*BCDX · Member/);
+    await actor.click(
+      await rowNamed("Invitations", /Deleted user\s*No workspace/),
+    );
+    expect(
+      await screen.findByText("No workspace · sent Oct 20 · cancelled"),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Deleted user" }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Resend" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Cancel invitation" }),
+    ).toBeNull();
   });
 
   test("Invite someone to a workspace: its role goes with it; a pending one offers Resend", async () => {

@@ -136,7 +136,7 @@ afterAll(async () => {
   } finally {
     await sql.close();
   }
-});
+}, 60_000);
 
 /**
  * make kpi from the repository's root, quiet as kpi.yml runs it, on the fixture's

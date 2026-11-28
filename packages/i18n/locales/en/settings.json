@@ -41,6 +41,10 @@
       "leave": "Leave",
       "leaveOf": "Leave {{workspace}}"
     },
+    "about": {
+      "title": "Privacy and support",
+      "lead": "How moonx handles your information, and where to get help."
+    },
     "logOut": {
       "title": "Log out",
       "lead": "Log out of moonx on this device."

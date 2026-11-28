@@ -15,7 +15,7 @@ Claude Code のチャットに1つずつコピペして使う（`/draft:implemen
 2. PWA（Step 36）
 3. 仕上げ（Step 37〜39）: 受入スイート・カバレッジ・docs との突き合わせ。公開の前に行う
 4. インフラと CI/CD（Step 40〜41）
-5. 公開（Step 42〜44）: 29・30 の本文（BCDX が用意する）と、人の操作（アカウント・課金・DNS・承認）が要る。無人ループはここで止まる。
+5. 公開（Step 42〜44）: 29・30 のページ（本文は apps/web/src/content/ にある）と、人の操作（アカウント・課金・DNS・承認）が要る。無人ループは Step 43 の前で止まる。
    29 プライバシーポリシーと 30 サポートは本文が無いと作れないので、画面の段階ではなくここ（Step 42）で作る
 
 **チャット分割の目安:** 1ステップ = 1チャット。どのステップも、読む docs が1チャットに余裕を持って収まる大きさにしてある（プロトタイプでは、大きすぎるステップで仕様が劣化した）。
@@ -3411,29 +3411,282 @@ GitHub のランナー（ubuntu-latest。4 vCPU・16 GB）で通るようにし�
 
 ---
 
+## Step 41g: CI の E2E の axe のコントラストの不安定な失敗
+
+Status: done 2026-11-06
+
+```
+PR #12 の最後の ci.yml（実行 42043974539、847ec68、2026-11-05）で、E2E の1件が落ちた: validation.spec.ts:1469「17, 18 and 19 on
+a phone › 17: a row in a sheet; the totals from the summary bar」の expectNoAxeViolations（e2e/fixtures.ts）が color-contrast を出した。
+同じコードの前の実行（42036028923、dfdb1bd）では通っている。遅いランナーでときどき落ちる検査を、原因を突き止めて直してください。
+
+分かっていること（実行のアーティファクト e2e-test-results のトレース。gh run download 42043974539 -n e2e-test-results で取れる）:
+- 対象: .moon_labelColor_unclassified、p、SegmentedControl の3つの item（role=radio）、.FauPicker_evidence > span:nth-child(1)。どれも
+  シート「Edit cost row」の F/A/U の選択の中
+- 時刻: 行を押す → 約0.45秒後に Amount を fill → 約0.25秒後に F/A/U の group が見える → expectNoAxeViolations の待ち（live region・
+  [data-entering]/[data-exiting]・走っている CSSTransition）が通る → axe の runPartial（約0.7秒）。自動保存（1秒の待ち）より前
+- 待ちは、走っている CSSTransition をその瞬間に1回だけ見る。CSSAnimation と、待ちの後に始まる変化は見ない。SegmentedControl の
+  選択の印は inset-inline-start・width・height・background-color を transition する（choice.css.ts）
+- expectNoAxeViolations は、違反の対象の要素だけを出し、axe が測った色とコントラスト比を出さない
+
+やること:
+1. ランナーと同じ条件（Step 41f の 4 CPU のコンテナ）で、この検査を繰り返して再現し、axe が測った前景・背景の色とコントラスト比を
+   出して、何が色を変えていたかを突き止める。expectNoAxeViolations は、落ちたときに色とコントラスト比も出すようにする
+2. 原因を直す。axe の検査の範囲と規則は減らさない。待つなら、何が終わるのを待つかをはっきりさせ、ほかの axe の検査にも同じ
+   原因が無いかを確かめる（同じ待ちを使うすべての呼び出し）
+3. 1 の条件で、その spec と components.spec.ts の axe の検査を繰り返して、落ちないことを確かめる
+
+まだ作らないもの: Step 42〜44 の対象。GitHub への push はしない（ユーザーのセッションが行う）。
+
+1〜3 が閉じ、make test・make test-e2e・make typecheck・make lint・make doc-lint が通る状態をゴールとする（make test-api には
+PostgreSQL 17 のクライアントが要る。03 1章）。独立のレビューは観点ごとに分けて同時に起動する（/draft:implement）。
+
+完了の前に、参照した docs の決まりを節ごとに実装とテストに突き合わせ、合わない所は実装を直す（docs を実装に合わせて弱めない）。
+仕様を弱める変更は、無人ループでも自分で決めずに止める（blocked と理由）。弱めずに直せる docs の欠けや食い違いは CLAUDE.md と /draft:implement の決まりに従う。
+完了報告とコミットの本文に、自分で決めたこと（決めたこと・理由・ほかの選択肢と採らなかった理由・読んだのに書かれていなかった docs の箇所）をすべて書く。
+```
+
+---
+
 ## Step 42: 29 プライバシーポリシー・30 サポート
 
-Status:
+Status: done 2026-11-06
 
 ```
 29 プライバシーポリシーと 30 サポートのページを作り、ほかの画面からのリンクをつないでください。
-本文は BCDX が用意する英語の文章（design-spec 9.2）。本文が apps/web/src/content/ に無ければ、仮の文は書かずにこのステップを
-blocked にし、理由（BCDX の本文待ち）を書く。本文がそろってから進める。
+本文は apps/web/src/content/privacy.md と support.md にある（SDD 9章「規約のページの本文」。2026-11-05 のユーザーの決定で、運営者を dwnfrc と書き、
+問い合わせのメールアドレスは載せない）。本文の文は変えない。本文の事実がこの版の決まりやコードと違うと分かったら、コードが決まりと
+違うならコードを直し、決まりが変わっていたら本文を直して、直した所を完了報告とコミットの本文に挙げる。
 
 参照:
-- docs/design-spec.md 3.1（29・30）・9.2
+- docs/design-spec.md 3.1（29・30）・6.16（アカウントの削除）・6.17
 - docs/screen_flow.mermaid
-- docs/02-01_system-design-doc.md 4章・9章（規約のページの本文）・ADR-004（/privacy・/support をビルドのときに HTML にする）
+- docs/02-01_system-design-doc.md 4章・5.4（U7）・5.5・7.2（個人情報）・9章（規約のページの本文）・ADR-004（/privacy・/support をビルドのときに HTML にする）
 - docs/03_dev-setup.md 1章（29・30 に使うデザインのスキル）
 
 やること:
 1. apps/web/src/content/ の Markdown から、ビルドのときに 29・30 の HTML を作る
 2. 1・2 のフッターと 4 からのリンクをつなぐ
 3. テスト: E2E（1・2・4 から 29・30 が開く。29・30 の axe の検査。SDD 10章の「主要な画面」）、make build-web で HTML ができること
+4. アカウントの削除の欠けを直す: design-spec 6.16 はアカウントを消すとメールアドレスを消すとし、29 の本文も「Your email address is
+   also removed from invitations sent to you.」と書くが、apps/api/src/account-deletion.ts は、その人が送った招待を取り消すだけで、
+   その人あてに送られた招待（invitations の行）のメールアドレスを残す。その人あての招待からもメールアドレスを消すか、行を消す
+   （運営者の 28 と W4 の招待の一覧での見え方を design-spec 6.16・6.17 と SDD 5.5 に合わせて決め、書く）。U7 のテストを足す
+5. 29・30 の本文の事実を、この版の docs とコードに1つずつ突き合わせる（預かる情報・見える人・委託先と地域・残す期間・削除で
+   消えるもの・Cookie と端末に残すもの・画面の文言）。合わない所の扱いは上のとおり
 
 まだ staging には出さない（Step 43）。
 
-make build-web で 29・30 の HTML ができ、make test-e2e・make test-web・make typecheck・make lint が通る状態をゴールとする。
+make build-web で 29・30 の HTML ができ、4 と 5 が閉じ、make test・make test-e2e・make typecheck・make lint・make doc-lint が通る状態を
+ゴールとする（make test-api には PostgreSQL 17 のクライアントが要る。03 1章）。
+
+完了の前に、参照した docs の決まりを節ごとに実装とテストに突き合わせ、合わない所は実装を直す（docs を実装に合わせて弱めない）。
+仕様を弱める変更は、無人ループでも自分で決めずに止める（blocked と理由）。弱めずに直せる docs の欠けや食い違いは CLAUDE.md と /draft:implement の決まりに従う。
+完了報告とコミットの本文に、自分で決めたこと（決めたこと・理由・ほかの選択肢と採らなかった理由・読んだのに書かれていなかった docs の箇所）をすべて書く。
+```
+
+---
+
+## Step 42b: Cloud Run のリクエストのログに残る URL
+
+Status: done 2026-11-18
+決まったこと: 案 A（ユーザーが 2026-11-06 に決めた）。リクエストのログを _Default のバケットに入れず、5xx のアラートは Cloud Run の組み込みの指標に替える
+実装で替えなかったもの: 5xx のアラートは SDD 11章のログベースの指標のまま（ユーザーが定義したログベースの指標は除外したログも数え、組み込みの request_count はインスタンスに届かずに Cloud Run が返した 5xx を数えないため。弱めない方を Step 42b のループが選んだ。ADR-023 の捨てた案）。2026-11-18 にユーザーがログベースの指標のままにすると決めた（Step 42d が同じ2つの指標を staging にも作った）
+
+```
+Step 42 の 29 の本文の突き合わせで分かった食い違いを、選ばれた案で直してください。
+
+食い違い: Cloud Run は、リクエストごとのログ（`run.googleapis.com/requests`。runbook 1章「ログ構成」の「Cloud Run のリクエストのログ」）に、
+URL をクエリ文字列ごと、User-Agent・Referer・IP と一緒に残す。URL には利用者が書いた語とトークンが入る:
+- 検索と絞り込み: 6 の `q`（I1）、14 の検索（V6 の `q`）、22 の `assigneeName`（P9）、28 の Users の `q`（AD7。表示名かメールで探すので、運営者が
+  探したメールが残る）。ページを開き直したときの画面の URL（SDD 4章の検索パラメータ）も同じ
+- トークン: 招待の `/invite/{token}` と U4〜U6 の `/api/v1/invitations/by-token/{token}`、パスワードの再設定の `/reset-password?token=`
+  （と、A7 の Referer）
+一方、SDD 7.2「個人情報」は「ログと Sentry には本文・回答・メールを出さない（userId だけ）」とし、29 の本文（Technical records）は
+「These logs do not contain what you write or your email address.」と書く。アプリが書くログ（ADR-023。`route` はルートの型でクエリを
+持たない）は合っている。リクエストのログは、5xx のアラートの指標（infra/terraform/modules/monitoring の `google_logging_metric`）と、
+runbook 1章の「アプリのログが出ない失敗（起動の失敗・タイムアウト・メモリ不足）もここに出る」が使っている。
+
+案（ユーザーが選ぶ。推奨は A）:
+- A: リクエストのログを `_Default` のバケットに入れない（ログのルーターの除外フィルター。Terraform）。5xx のアラートは、Cloud Run の
+  組み込みの指標 `run.googleapis.com/request_count`（`metric.label.response_code_class`）の 5xx の割合に替える（閾値と時間の幅は
+  SDD 11章のまま）。失うもの: アプリのログが出ない失敗の URL を1件ずつ追う手段（件数は組み込みの指標に出て、起動の失敗とメモリ不足は
+  Cloud Run の system のログに出る）。runbook 1章・4章、SDD 11章を直す。トークンもログに残らなくなる
+- B: 書いた語とトークンを URL に載せない（検索と絞り込みを本体で送る形にし、画面の URL にも持たない。招待と再設定のトークンも URL から
+  外す）。リクエストのログとアラートは今のまま。SDD 4章・5章、画面、メールのリンクの作りが変わる
+- C: リクエストのログに URL（書いた語とトークンを含む）が残ることを認め、SDD 7.2 と 29 の本文にそう書く（SDD 7.2 の約束を弱める）
+
+決めた案のとおりに実装し、ソースの docs（SDD 7.2・11章、runbook 1章・4章、B なら SDD 4章・5章と design-spec、C なら 29 の本文）を直す。
+A と B は、29 の本文の「These logs do not contain what you write or your email address.」が事実になる。Step 43 の staging で、
+選んだ案のとおりにログに残ること・残らないことを確かめる項目を Step 43 に足す（Step 43 がもう終わっていれば、staging でこの
+Step の中で確かめる）。
+
+この Step を閉じる前に production に出さない（29 の本文の事実が合わないまま出すことになる。Step 44 の 1）。
+
+make lint・make test・make test-e2e・make typecheck・make doc-lint が通る状態をゴールとする（make test-api には PostgreSQL 17 の
+クライアントが要る。03 1章）。
+
+完了の前に、参照した docs の決まりを節ごとに実装とテストに突き合わせ、合わない所は実装を直す（docs を実装に合わせて弱めない）。
+仕様を弱める変更は、無人ループでも自分で決めずに止める（blocked と理由）。弱めずに直せる docs の欠けや食い違いは CLAUDE.md と /draft:implement の決まりに従う。
+完了報告とコミットの本文に、自分で決めたこと（決めたこと・理由・ほかの選択肢と採らなかった理由・読んだのに書かれていなかった docs の箇所）をすべて書く。
+```
+
+---
+
+## Step 42c: 復元のあとにアカウントの削除を当て直す
+
+Status: done 2026-11-18
+決まったこと: 削除は当て直し、ほかにメンバーのいるワークスペースの最後の Owner に戻っていた人のワークスペースは、Owner のいないワークスペースとして残す（28 の停止した最後の Owner と同じ。design-spec 6.17。ユーザーが 2026-11-06 に決めた）
+
+```
+production の DB を過去の時点に戻すと（runbook 5章「データが消えた・壊れたとき」の 2（過去のブランチから行を戻す）・3（Neon の復元）・
+4（6.2 の pg_dump から戻す））、
+戻した時点より後に削除したアカウントが、メール・表示名・写真の URL・自己分析ごと戻る。29 の本文はアカウントの削除でそれらが消えるとし、
+design-spec 6.16 は元に戻せないとする。runbook には、戻した後に削除を当て直す手順も、そのための道具も無い。Step 42 の 29 の本文の
+突き合わせで分かった。戻した後に、その時点より後の削除を当て直せるようにしてください。
+
+参照:
+- docs/design-spec.md 6.16「アカウントの削除」
+- docs/02-01_system-design-doc.md 5.4 U7・7.1「実装」（lock の順番）・7.2「個人情報」・8.3（アクセスログの項目）・2章「make ターゲット」
+- docs/05_operation-runbook.md 4章（Cloud Logging）・5章・6.2
+- docs/04_deployment-procedure.md（本番の DB に触れる操作の手順。実装のセッションは本番に触れない。CLAUDE.md）
+- apps/api/src/account-deletion.ts（`deleteAccount`）
+
+やること:
+1. 当て直す対象の見つけ方を決めて runbook に書く（例: 戻す前の DB の `users.status = 'deleted'` の id、戻した時点より後に U7 が 204 を
+   返したアクセスログの `userId`。Cloud Logging の保持は30日で、バックアップも30日で消える）。戻す前の DB から読むなら、runbook 5章の 3 が
+   戻す前の状態のブランチを消すより前に読む手順にする
+2. 運営者が、見つけた id のアカウントを U7 と同じ処理（`deleteAccount`。本人のセッションは要らない）で消し直す make のターゲットを作る。
+   すでに消えている id は何もしない。写真のファイルはもう無いので、消せないことを失敗にしない。
+   戻した状態で、ほかにメンバーのいるワークスペースの最後の Owner に戻っている人（削除の前に Owner を譲った記録も、戻した時点より後なら
+   消えている）の扱いは、ユーザーが決める（案: Owner のいないワークスペースとして残す（28 の停止した最後の Owner と同じ。design-spec 6.17）、
+   残ったメンバーのだれかを Owner にする、その人の削除を当て直さずに運営者が本人に知らせる）。決めた扱いを design-spec 6.16 と runbook に書く
+3. runbook 5章の 2・3・4 と 6.2「本番に戻すとき」に、戻した後に 1・2 を行う手順を足す（2 は、戻した行に削除したアカウントの行が入っていないかを確かめる）
+4. テスト: 実際の PostgreSQL で、消し直したアカウントが U7 の後と同じになること、消えている id で何も変わらないこと、2 の止まる人の扱い
+
+make test・make typecheck・make lint・make doc-lint が通る状態をゴールとする（make test-api には PostgreSQL 17 のクライアントが要る。03 1章）。
+
+完了の前に、参照した docs の決まりを節ごとに実装とテストに突き合わせ、合わない所は実装を直す（docs を実装に合わせて弱めない）。
+仕様を弱める変更は、無人ループでも自分で決めずに止める（blocked と理由）。弱めずに直せる docs の欠けや食い違いは CLAUDE.md と /draft:implement の決まりに従う。
+完了報告とコミットの本文に、自分で決めたこと（決めたこと・理由・ほかの選択肢と採らなかった理由・読んだのに書かれていなかった docs の箇所）をすべて書く。
+```
+
+---
+
+## Step 42d: 公開の段階の点検の直し
+
+Status: done 2026-11-18
+
+```
+Step 42〜42c の docs の差分の監査（新しいサブエージェント1体）で見つかったものを、1つのステップで閉じてください。そのときの
+make lint・typecheck・doc-lint・db-check BASE=main・build・3つの envs の terraform fmt と validate・make test はどれも通った
+（make test-api は、PostgreSQL 17 のクライアントを PATH に置いて動かす。03 1章）。1〜3 はユーザーが 2026-11-18 に決めた。4〜5 は
+点検で、docs と既存の決まりから決めた。
+
+参照:
+- docs/02-01_system-design-doc.md ADR-023・ADR-028・2章（make ターゲット・CI のシークレットと変数）・5.4「セッション」・7.2「個人情報」・11章
+- docs/04_deployment-procedure.md 6章
+- docs/05_operation-runbook.md 4章「Cloud Monitoring（リクエストの件数）」・5章「データが消えた・壊れたとき」・6章
+- docs/03_dev-setup.md 5.4（人が行う初期設定を足すとき）
+- docs/design-spec.md 4.5（PublicPattern）・5章の「認証」・6.16（1 と 29・30）
+- docs/01_prd.md OW-03
+- apps/web/src/content/privacy.md
+- infra/terraform/modules/monitoring・envs/staging・envs/production
+
+直すもの:
+1. 5xx の指標（ユーザーの決定: ログベースの指標のまま）: Step 42b で、Cloud Run のリクエストのログを両方の環境で保存しなくなった。
+   staging にはログベースの指標が無いので、Cloud Run がインスタンスに渡さずに返した 5xx を、デプロイ後の確認（04 6章「Cloud Logging に
+   エラーが増えていない」の行）で見られない。staging にも production と同じ2つのログベースの指標（`moonx-api-staging-requests` と、
+   ラベル `status` を持つ `moonx-api-staging-5xx`）を作る。アラートは production だけのまま。runbook 4章「Cloud Monitoring（リクエストの
+   件数）」は、両方の環境でこの指標を読む形にする（staging の `request_count` の段落を消す）。ADR-023 の捨てた案には、`request_count` に
+   替える案は 2026-11-06 にユーザーが選んだもので、Step 42b のループが替えず、2026-11-18 にユーザーがログベースの指標のままにすると
+   決めたことを書く。Step 42b の「実装で替えなかったもの」の行に 2026-11-18 の決定を足す。Step 43 の確かめに、staging の2つの指標に
+   件数が出ることを足す
+2. 期限の切れたセッション（ユーザーの決定: 消す）: 今は、期限（最後に使ってから30日。SDD 5.4「セッション」）が切れたまま使われなかった
+   `session` の行が、IP と User-Agent ごとアカウントの削除まで残る（SDD 7.2、29 の本文の How long we keep it）。期限の切れた行を1日に
+   1回まとめて消す。どこで動かすか（API の中・定期実行のワークフロー・ほか）はこのステップで決め、SDD（5.4「セッション」・7.2、仕組みを
+   足すなら 2章と ADR）と runbook に書く。決めるときの制約:
+   - Google Cloud のトークンを持つジョブで、リポジトリの依存のコードを動かさない（2026-11-04 のユーザーの決定。04 2章）
+   - DB のアカウントには、要る権限だけを渡す（ADR-028 の読み取り専用のロールと同じ考え方）
+   - Cloud Run は既定でリクエストの間だけ CPU を割り当てる。リクエストの無い時間に動くタイマーは当てにできない
+   - 利用者のいない日が続いても、期限の切れた行が残り続けない
+   人が行う初期設定（ロール・シークレットなど）が要るなら、03 5.4 と Step 43・44 の確かめに足す。29 の本文（Your sign-ins と How long we
+   keep it）と SDD 7.2 を、消す決まりに合わせて直す（29 の Last updated の日付も）。テスト: 実際の PostgreSQL で、期限の切れた行だけが
+   消え、期限内の行は残る
+3. 29・30 をログインしている人が開いたとき（ユーザーの決定）: 今は上のバーに [Log in] が出て、押すとログインしたままログインの画面が
+   出る。ログインしている人には、[Log in] の代わりに「Back to moonx」（[Log in] と同じ Button の secondary）を出し、押すと、ログイン
+   済みで 1 を開いたときと同じ先（最後に開いたワークスペースの 5）へ移る。ログインしているかの確かめは 1 と同じものを使い、確かめが
+   失敗したら [Log in] を出す。確かめが終わる前の出し方は決めて記録する。design-spec 6.16 の 29・30（「上のバーは 1 と同じ」）と i18n の
+   カタログを直す。E2E: ログインしている人としていない人で、29 と 30 の上のバーのボタンとその行き先
+4. 戻す前のブランチ: runbook 5章の 3（Neon の復元の前の状態が残ったブランチ）と 6.2「本番に戻すとき」の 5（古い production の
+   ブランチ）は、今は確かめた後すぐに消す。消すと、戻した時点より後に書かれた行を後から取り出せなくなる。戻した日から30日まで残し、
+   それから消す（バックアップと同じ30日。ADR-028・SDD 7.2「個人情報」。29 の本文の「Deleted information leaves our backups within
+   30 days.」に合う）。そのあいだに行を取り出すときは、5章の 2 の手順（比べる前に削除を当て直す）で行う。30日で消すことを runbook の
+   定期の作業（6.1 の一覧）に入れ、SDD 7.2 にも戻す前のブランチを30日以内に消すことを書く。5章の 2 の比べるためのブランチは、使い終わったら
+   消すまま
+5. PRD OW-03 の「9 の操作では最後の Owner はいなくならない」を「アプリの操作では」にする（4 の Leave と U7 も最後の Owner を残す。
+   例外の括弧は残す）
+
+1〜4 で書き換えた後、29 の本文・SDD 7.2・runbook・04 6章のあいだに食い違いが無いことを確かめる。
+
+make lint・make test・make test-e2e・make typecheck・make doc-lint、3つの envs の terraform fmt と validate が通る状態をゴールとする。
+
+完了の前に、参照した docs の決まりを節ごとに実装とテストに突き合わせ、合わない所は実装を直す（docs を実装に合わせて弱めない）。
+仕様を弱める変更は、無人ループでも自分で決めずに止める（blocked と理由）。弱めずに直せる docs の欠けや食い違いは CLAUDE.md と /draft:implement の決まりに従う。
+完了報告とコミットの本文に、自分で決めたこと（決めたこと・理由・ほかの選択肢と採らなかった理由・読んだのに書かれていなかった docs の箇所）をすべて書く。
+```
+
+---
+
+## Step 42e: 42d の点検の直し
+
+Status: done 2026-11-28
+
+```
+Step 42d（c896874）の docs の差分の監査（新しいサブエージェント1体）で見つかったものを、1つのステップで閉じてください。1 の30日は
+ユーザーが 2026-11-28 に決めた（戻す前のブランチは、確かめた後すぐには消さず30日残す）。2〜6 は点検で、docs と既存の決まりから決めた。
+
+参照:
+- docs/02-01_system-design-doc.md ADR-029・ADR-032・5.4「セッション」・7.2「個人情報」・10章（CI の行）
+- docs/05_operation-runbook.md 5章「データが消えた・壊れたとき」と「戻した後にアカウントの削除を当て直す」・6.1・6.2
+- docs/03_dev-setup.md 5.4 K（期限の切れたセッションを消すロール）
+- docs/04_deployment-procedure.md 2章・4.1（expand / contract）
+- apps/web/src/content/privacy.md
+- apps/api/src/rate-limit.ts・apps/api/src/auth.ts（回数制限の窓とセッションの updateAge）・apps/api/src/session-cleanup.test.ts
+- .github/workflows/session-cleanup.yml・scripts/workflows.test.ts・Makefile
+
+直すもの:
+1. 戻す前のブランチにマイグレーションを当てる手順: runbook「行だけを戻すとき」の 2 は「マイグレーションは足すだけなので、ブランチの行を
+   壊さない」と書くが、04 4.1 の contract のマイグレーションは列や表を消す。戻す前のブランチは、戻した時点より後に書かれた行の唯一の写し
+   なので、そのブランチそのものには当てない。Neon でそのブランチから子のブランチを作り、子に当てて行を取り出す（子は使い終わったら消す）。
+   「足すだけ」の文は消す。SDD 7.2 と runbook 5章・6.2 に、30日残すのが 2026-11-28 のユーザーの決定であることを書く
+2. 期限の切れたセッションを消すロールの権限: `GRANT DELETE ON sessions` なので、`production-session-cleanup` の接続が漏れると、
+   期限の切れていない行も消せる（全員がログアウトする。トークン・IP・User-Agent は読めない）。これを ADR-032 のトレードオフに書く。
+   期限の切れた行だけに絞る案（このロールだけに効く行単位のセキュリティのポリシーなど）は、捨てた案に理由と一緒に書く。理由は
+   PostgreSQL の文書で確かめる（例: pg_dump は既定で row_security を off にし、行単位のセキュリティがかかる表を読むロールではエラーで
+   止まるので、6.2 のバックアップが取れなくなるか）。確かめた結果、バックアップ・6.2 の戻し方・API を壊さずに絞れると分かったら、
+   絞る方を実装し、その判断を記録する
+3. 回数制限の行（`rate_limits`。Better Auth の分のキーは IP を含む）: 次のリクエストが来たときにしか消えない（apps/api/src/rate-limit.ts の
+   sweep）。利用者のいない日が続くと残り続け、SDD 7.2「持つもの」にも 29 の本文にも、残す期間が無い。2026-11-18 のユーザーの決定
+   （期限の切れたセッションを消す）と同じ扱いにする: 毎日の定期実行（session-cleanup.yml）で、どの窓（今は長くて1時間）よりも長い
+   決まった時間を過ぎた行を消す。消してもどの判定も変わらない（窓を過ぎた行は無い行と同じに数える。rate-limit.ts の TSDoc）。
+   ロールには `rate_limits` の最後のリクエストの時刻の列の SELECT と DELETE だけを足し、キー（IP）は読めないままにする。窓をその時間より
+   長くしたら定期実行の時間も伸ばす決まりを ADR-029 か ADR-032 に書き、長い窓を足すと落ちるテストを置く。SDD 7.2「持つもの」・ADR-032・
+   03 5.4 K・29 の本文（Your sign-ins の回数の文、How long we keep it、How we protect it の「can see only when each session ends」）を
+   直す。ワークフロー・環境・ロールの名前は、セッション以外も消すことで誤解を招くなら直し、直すかどうかを記録する。テスト: 実際の
+   PostgreSQL で、決まった時間を過ぎた行だけが消え、ロールがキーを読めない
+4. ADR-032 と SDD 2章 `session-cleanup` の「Bun も依存のコードも動かさない」を、scripts/workflows.test.ts で確かめる（トークンを持つ
+   ジョブの検査と同じ形）。SDD 10章の CI の行にこの検査を書く
+5. セッションの期限の書き方: Better Auth の `updateAge` は1日（apps/api/src/auth.ts）なので、期限は最後に使ってからちょうど30日では
+   なく、最後に期限を延ばした日から30日（最後に使ってから29〜30日）。29 の本文の Your sign-ins と How long we keep it、SDD 7.2・
+   ADR-032 の「最後に使ってから30日」を、事実に合う書き方にする
+6. Step 43 の 4 の「staging の練習なので、05 5章の 3 の30日を待たずに消す」: 30日の決まりの例外なので、理由（staging には利用者の
+   データが無く、練習の後に残す理由が無い）を Step 43 に書き、コミットの本文で報告する
+
+ワークフローの `timeout-minutes` は足さない（db-backup.yml・kpi.yml も持たない。そろえる）。
+
+make lint・make test・make test-e2e・make typecheck・make doc-lint、3つの envs の terraform fmt と validate が通る状態をゴールとする
+（make test-api には PostgreSQL 17 のクライアントが要る。03 1章）。
 
 完了の前に、参照した docs の決まりを節ごとに実装とテストに突き合わせ、合わない所は実装を直す（docs を実装に合わせて弱めない）。
 仕様を弱める変更は、無人ループでも自分で決めずに止める（blocked と理由）。弱めずに直せる docs の欠けや食い違いは CLAUDE.md と /draft:implement の決まりに従う。
@@ -3473,7 +3726,26 @@ docs/03_dev-setup.md 5.4 のチェックリストに沿って、staging に Web 
    Web と API の Sentry（7.2 のとおり中身が削られて届くこと。release が SHA で、ソースマップが当たって元のソースの行で読めること）、
    deploy.yml が Cloud Storage に書くデプロイの記録（作成だけの権限で2つとも書けること。03 5.4 K）、
    make push-api-image がタグを尋ねる Artifact Registry の API（build.yml の push のジョブを再実行して、タグがあると上書きせずに
-   失敗すること）
+   失敗すること）、Cloud Run のリクエストのログを保存しないこと（Step 42b。SDD 7.2・11章。6 と 14 の検索に語を、28 の Users の検索に
+   メールを入れて開き、招待のリンクとパスワードの再設定のリンクを開いた後で、gcloud logging read 'LOG_ID("run.googleapis.com/requests")'
+   --freshness=1h が何も返さず、その語・メール・トークンで探しても（gcloud logging read '"<語>"' --freshness=1h）staging のどのログにも
+   当たらないこと。同じリクエストのアプリのアクセスログ（jsonPayload.message="request"。route はルートの型でクエリを持たない）は
+   残っていること）、Cloud Trace の API が止まっていて（03 5.4 B）トレースが残っていないこと、
+   DB を戻した後の削除の当て直し（Step 42c。05 5章「戻した後にアカウントの削除を当て直す」を staging の名前に読み替える）: 時刻を控え、その後に
+   招待から1つアカウントを作り、前からあるアカウントと合わせて U7 で消し、Neon の復元で staging のブランチを控えた時刻に戻して、戻す前の状態のブランチが残ること、
+   05 の SQL とアクセスログで id が集まること、make account-redelete が staging のプール接続で通り、前からあるアカウントが消し直され、
+   後から作ったアカウントあての招待のメールが消えること、当て直した後に戻す前のブランチを消せること（05 5章の 3 の30日の
+   決まりの例外として、30日を待たずに消す。staging には利用者のデータが無く、練習の後に残す理由が無い）、
+   staging の2つのログベースの指標（Step 42d。SDD 11章）: 05 4章「Cloud Monitoring（リクエストの件数）」のコマンドを staging の名前で
+   動かし、moonx-api-staging-requests に件数が出ること（5xx が無ければ moonx-api-staging-5xx は何も出さない）、
+   期限の切れた行の削除（Step 42d・42e。ADR-032）: 03 5.4 K のロール moonx_cleanup と GitHub の環境
+   staging-db-cleanup を作り、そのロールでトークンと回数制限のキーが読めないこと、db-cleanup.yml を手で動かして staging のジョブが
+   成功し、ログに2つの削除の文とそれぞれの DELETE <件数> が出て、その後の staging のブランチで、ジョブの削除のステップが
+   始まった時刻（UTC。<時刻>）より前に切れた行が残っていないこと（所有者のロールで
+   select count(*) from sessions where expires_at < '<時刻>' と
+   select count(*) from rate_limits where last_request <= extract(epoch from timestamptz '<時刻>') * 1000 - 86400000 がどちらも 0。
+   ジョブの後に切れた行は数えない）
+   （production のジョブは、Step 44 で production の分を作るまで接続が無くて失敗する）
 5. 7.3 の性能の目安のうち本物の環境で測るもの（Cloud Run の0台からの起動・スマホの回線での表示）、PWA の実機での確認（03 3.5）。
    スマホの回線での表示は、ログインした画面（5 ダッシュボードなど）を初めて開いたときも測る。`load` の後に始まる Service Worker の
    事前のキャッシュ（日本語の書体を除くビルドのすべて）が、データを読む画面の表示と回線を取り合っていないかを見る（手元の
@@ -3506,10 +3778,10 @@ staging で確かめた版を production に公開してください。ユーザ
 - docs/03_dev-setup.md 5.4（A〜K の production の分）
 - docs/04_deployment-procedure.md 4章（チェックリスト・昇格の PR）・6章
 - docs/05_operation-runbook.md 6.2（バックアップ）
-- docs/design-spec.md 9.2（29・30 の本文）
+- docs/02-01_system-design-doc.md 9章「規約のページの本文」・docs/04_deployment-procedure.md 4.1（29・30 の本文）
 
 やること:
-1. 29・30 の本文が入っていること（Step 42）を確かめる（無いまま production に出さない。04 4.1）
+1. 29・30 の本文が入っていて、その事実が合っていること（Step 42・42b・42c・42d・42e）を確かめる（無いまま、合わないまま production に出さない。04 4.1）
 2. 5.4 の production の分を、ユーザーと一緒に進める
 3. production への昇格（make promote ENV=production）、運営者の作成、テンプレートの取り込みと公開、04 6章の確認。昇格では、本物の実行で
    次を確かめる（ADR-016・ADR-027。03 5.4 K）: GitHub の環境 production の承認を求められるのが1回だけであること。承認を待っている
@@ -3519,15 +3791,20 @@ staging で確かめた版を production に公開してください。ユーザ
    ことを確かめる（記録を実際に読む最初の機会: Step 43 の staging の最初の昇格は記録を読まない。staging の記録が読めないときと、
    その SHA を staging に書いたいちばん新しいコミットに出した記録が無いとき（the staging deployment of ... is not known to have
    succeeded）は止まる。03 5.4 K）
-5. db-backup.yml を手で1回動かし、バックアップができることを確かめる（05 6.2）
+5. db-backup.yml を手で1回動かし、バックアップができることを確かめる（05 6.2）。03 5.4 K の production の期限の切れた行を
+   消すロールと GitHub の環境 production-db-cleanup のシークレットを入れた後で、db-cleanup.yml を手で1回動かし、
+   両方の環境のジョブが成功することを確かめる（ADR-032）
 6. CHECK_WORKSPACE_ID を GitHub の環境 production-backup に入れた後で、kpi.yml を手で1回動かし、成功して実行の要約に件数の表が
    出ることを確かめる（03 5.4 K。db-backup.yml と同じ形）
-7. 手順どおりに進まなかった所は、03・04・05 の該当の手順を直す（合意の上で）
+7. Cloud Run のリクエストのログを保存しない production でも、エラー率のアラートのログベースの指標に件数が出ることを確かめる（Step 42b。
+   ユーザーが定義したログベースの指標は除外したログも数える。SDD 11章）: 05 4章「Cloud Monitoring（リクエストの件数）」のコマンドを、
+   filter を moonx-api-production-requests にして動かし、3 の確認の後で件数が出ること
+8. 手順どおりに進まなかった所は、03・04・05 の該当の手順を直す（合意の上で）
 
 これで初期リリースのプロンプト集は終わる。このあとの変更は /draft:feature で行う。
 
-production で 04 6章のチェックリストがすべて通り、3 の承認と記録の確かめと 4 の記録の読み取りが期待どおりで、db-backup.yml と
-kpi.yml の1回目が成功した状態をゴールとする。
+production で 04 6章のチェックリストがすべて通り、3 の承認と記録の確かめと 4 の記録の読み取りが期待どおりで、db-backup.yml・
+db-cleanup.yml・kpi.yml の1回目が成功し、7 の指標に件数が出た状態をゴールとする。
 
 完了の前に、参照した docs の決まりを節ごとに実装とテストに突き合わせ、合わない所は実装を直す（docs を実装に合わせて弱めない）。
 仕様を弱める変更は、無人ループでも自分で決めずに止める（blocked と理由）。弱めずに直せる docs の欠けや食い違いは CLAUDE.md と /draft:implement の決まりに従う。

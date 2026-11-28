@@ -1,0 +1,2 @@
+CREATE VIEW "public"."expired_sessions" WITH (security_barrier = true) AS (select "sessions"."expires_at" from "sessions" where "sessions"."expires_at" < now());--> statement-breakpoint
+CREATE VIEW "public"."stale_rate_limits" WITH (security_barrier = true) AS (select "rate_limits"."last_request" from "rate_limits" where "rate_limits"."last_request" <= (extract(epoch from now()) * 1000)::bigint - 86400000);

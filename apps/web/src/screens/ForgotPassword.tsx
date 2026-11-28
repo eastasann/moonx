@@ -11,6 +11,7 @@ import {
 import { useNavigate } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { PageLinks } from "../components/PageLinks";
 import { SendFailure } from "../components/SendFailure";
 import { StandaloneFrame } from "../components/StandaloneFrame";
 import { requestPasswordReset } from "../lib/auth";
@@ -50,6 +51,7 @@ export function ForgotPasswordScreen() {
   return (
     <StandaloneFrame>
       <FocusPattern
+        footerLinks={<PageLinks />}
         header={
           <Stack gap="space-75">
             <Text variant="caption" tone="secondary">

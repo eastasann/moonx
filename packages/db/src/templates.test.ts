@@ -53,7 +53,9 @@ scratch.pathname = `/${testDatabaseName(base)}_templates_test`;
 const url = scratch.toString();
 const { db, close } = connectDatabase(url);
 
-beforeAll(() => prepareTestDatabase(url));
+// Creating, migrating and dropping a database can outlast Bun's 5 s hook limit on a busy
+// host.
+beforeAll(() => prepareTestDatabase(url), 60_000);
 
 afterAll(async () => {
   await close();
@@ -67,7 +69,7 @@ afterAll(async () => {
   } finally {
     await sql.close();
   }
-});
+}, 60_000);
 
 // The API passes the PDF's fonts (ADR-012), which this package does not load. Here no text
 // wraps, so a plan template's deck fits unless its sources are too many lines even so;

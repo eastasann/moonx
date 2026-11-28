@@ -1,10 +1,10 @@
-import AxeBuilder from "@axe-core/playwright";
 import type { Me } from "@moonx/schemas";
 import type { Page } from "@playwright/test";
 import { WEB_ORIGIN } from "./env";
 import {
   demo,
   expect,
+  expectNoAxeViolations,
   expectRingAroundText,
   inviteToBcdx,
   linkMailedTo,
@@ -27,19 +27,6 @@ const phone = {
 
 const INVALID_INVITATION =
   "This invitation is invalid or expired. Ask the person who invited you for a new one.";
-
-async function expectNoAxeViolations(page: Page) {
-  // A Button pending as its screen went (Sign up, Join) left React Aria's announcement of
-  // its spinner, by the spinner's id, in the live region; React Aria clears it after
-  // 7 seconds. The page is checked once it has.
-  await expect(
-    page.locator("[data-live-announcer] [aria-labelledby]"),
-  ).toHaveCount(0, { timeout: 10_000 });
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-    .analyze();
-  expect(violations).toEqual([]);
-}
 
 /** The signed-in user of the page (U1). */
 async function meOf(page: Page) {
@@ -80,6 +67,82 @@ test.describe("on a desktop", () => {
     await expectNoAxeViolations(page);
   });
 
+  test("29 and 30 open from the foot of 1 and 2 and from 4, and from each other; their Log in goes to 2; both pass axe", async ({
+    page,
+    signIn,
+  }) => {
+    const title = (name: string) =>
+      page.getByRole("heading", { level: 1, name });
+    const foot = (name: string) =>
+      page.locator("footer").getByRole("link", { name });
+    const logIn = () => page.getByRole("button", { name: "Log in" });
+    // Opens 29 or 30 and waits for its own answer that no one is signed in: its Log in
+    // also shows before the answer (design-spec 6.16). Waiting from before the click
+    // leaves out a question of the page before, which may still be on its way.
+    const openSignedOut = async (open: () => Promise<void>) => {
+      const asked = page.waitForRequest(
+        (request) => new URL(request.url()).pathname === "/api/v1/me",
+      );
+      await open();
+      expect((await (await asked).response())?.status()).toBe(401);
+    };
+
+    await page.goto("/");
+    await foot("Support").click();
+    await expect(page).toHaveURL(`${WEB_ORIGIN}/support`);
+    await expect(title("Support")).toBeVisible();
+    await expect(page).toHaveTitle("Support · moonx");
+    await expect(
+      page.getByRole("heading", { level: 3, name: "How do I get an account?" }),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
+    // 30's text links to 29.
+    await page
+      .locator("p")
+      .getByRole("link", { name: "Privacy Policy" })
+      .first()
+      .click();
+    await expect(page).toHaveURL(`${WEB_ORIGIN}/privacy`);
+    await expect(title("Privacy Policy")).toBeVisible();
+    await expect(page).toHaveTitle("Privacy Policy · moonx");
+    await expect(
+      page.getByRole("heading", { level: 2, name: "Deleting your account" }),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
+    await foot("Support").click();
+    await expect(title("Support")).toBeVisible();
+    await openSignedOut(() => foot("Privacy Policy").click());
+    await expect(title("Privacy Policy")).toBeVisible();
+    // J's Log in, as on 1.
+    await logIn().click();
+    await expect(page).toHaveURL(`${WEB_ORIGIN}/login`);
+
+    await openSignedOut(() => foot("Support").click());
+    await expect(title("Support")).toBeVisible();
+    await logIn().click();
+    await expect(page).toHaveURL(`${WEB_ORIGIN}/login`);
+    await foot("Privacy Policy").click();
+    await expect(title("Privacy Policy")).toBeVisible();
+    await page.goto("/");
+    await foot("Privacy Policy").click();
+    await expect(title("Privacy Policy")).toBeVisible();
+    await page.goto("/forgot-password");
+    await foot("Support").click();
+    await expect(title("Support")).toBeVisible();
+
+    await signIn(demo.owner);
+    await page.goto("/account");
+    const about = page.getByRole("region", { name: "Privacy and support" });
+    await about.getByRole("link", { name: "Support" }).click();
+    await expect(page).toHaveURL(`${WEB_ORIGIN}/support`);
+    await expect(title("Support")).toBeVisible();
+    await page.goBack();
+    await about.getByRole("link", { name: "Privacy Policy" }).click();
+    // Signed in, 29 stays: unlike 1, it does not move on to the dashboard.
+    await expect(title("Privacy Policy")).toBeVisible();
+    await expect(page).toHaveURL(`${WEB_ORIGIN}/privacy`);
+  });
+
   test("1 signed in goes on to the workspace opened last", async ({
     page,
     signIn,
@@ -87,6 +150,25 @@ test.describe("on a desktop", () => {
     const me = await signIn(demo.viewer);
     await page.goto("/");
     await expect(page).toHaveURL(`${WEB_ORIGIN}/w/${me.lastWorkspaceId}`);
+  });
+
+  test("29 and 30 signed in: Back to moonx in place of Log in, to where 1 goes", async ({
+    page,
+    signIn,
+  }) => {
+    const me = await signIn(demo.viewer);
+    for (const [path, name] of [
+      ["/privacy", "Privacy Policy"],
+      ["/support", "Support"],
+    ] as const) {
+      await page.goto(path);
+      await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+      const back = page.getByRole("button", { name: "Back to moonx" });
+      await expect(back).toBeVisible();
+      await expect(page.getByRole("button", { name: "Log in" })).toHaveCount(0);
+      await back.click();
+      await expect(page).toHaveURL(`${WEB_ORIGIN}/w/${me.lastWorkspaceId}`);
+    }
   });
 
   test("the invitation's link: sign up, 3 to BCDX's 5, then Log out to 1 and Log in to the workspace opened last", async ({
@@ -358,6 +440,24 @@ test.describe("on a phone", () => {
     expect((box?.y ?? 0) + (box?.height ?? 0)).toBeGreaterThan(844 - 40);
     expect(box?.width ?? 0).toBeGreaterThan(390 - 2 * 32);
     await expectNoAxeViolations(page);
+  });
+
+  test("29 and 30 read on a phone: one column, no sideways scroll, axe passes", async ({
+    page,
+  }) => {
+    for (const [path, name] of [
+      ["/privacy", "Privacy Policy"],
+      ["/support", "Support"],
+    ] as const) {
+      await page.goto(path);
+      await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+      ).toBe(true);
+      await expectNoAxeViolations(page);
+    }
   });
 
   test("More's Log out goes to 1", async ({ page }, testInfo) => {

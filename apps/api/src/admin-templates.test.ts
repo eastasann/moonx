@@ -79,7 +79,7 @@ afterAll(async () => {
   } finally {
     await sql.close();
   }
-});
+}, 60_000);
 
 const call = (
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",

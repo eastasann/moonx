@@ -187,8 +187,9 @@ test.describe("a team's core flow, then its Viewer, on a desktop", () => {
   test("the Member: an idea made, answered with evidence, costed, decided, planned, versioned, given a Go and pitched as a PDF", async ({
     page,
   }) => {
-    // Ten screens and six overlays, each checked by axe once its announcements clear:
-    // about 80 seconds alone, longer beside the other specs.
+    // Ten screens and six overlays, each checked by axe once its announcements have
+    // cleared and nothing on it moves: about 80 seconds alone, longer beside the other
+    // specs.
     test.setTimeout(240_000 * SLOWNESS);
 
     await test.step("2 → 5 → M7 → 5: logging in, then to the team's workspace (C-02, C-04)", async () => {

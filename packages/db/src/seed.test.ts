@@ -145,9 +145,11 @@ const runSeedScript = async (env: Record<string, string | undefined>) => {
   return { code, stderr };
 };
 
+// Creating, migrating and dropping a database can outlast Bun's 5 s hook limit on a busy
+// host.
 beforeAll(async () => {
   await prepareTestDatabase(url);
-});
+}, 60_000);
 
 afterAll(async () => {
   await close();
@@ -161,7 +163,7 @@ afterAll(async () => {
   } finally {
     await sql.close();
   }
-});
+}, 60_000);
 
 describe("make db-seed", () => {
   test("refuses to run unless APP_ENV is local, before touching the database", async () => {

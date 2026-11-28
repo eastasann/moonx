@@ -1,10 +1,10 @@
-import AxeBuilder from "@axe-core/playwright";
 import type { Me, Workspace } from "@moonx/schemas";
 import type { Browser, Page } from "@playwright/test";
 import { SLOWNESS, WEB_ORIGIN } from "./env";
 import {
   demo,
   expect,
+  expectNoAxeViolations,
   linkMailedTo,
   newAccount,
   nextAddress,
@@ -23,34 +23,12 @@ const phone = {
   isMobile: true,
 };
 
-async function expectNoAxeViolations(page: Page) {
-  // A pending Button's spinner leaves React Aria's announcement in the live region for
-  // 7 seconds; the page is checked once it has gone, and once every section has loaded
-  // (a Skeleton is inert).
-  await expect(
-    page.locator("[data-live-announcer] [aria-labelledby]"),
-  ).toHaveCount(0, { timeout: 10_000 });
+/** Checks the page with axe at its end once every section has loaded (a Skeleton is inert). */
+async function expectNoAxeViolationsAtEnd(page: Page) {
   await expect(page.getByRole("main").locator("[inert]")).toHaveCount(0, {
     timeout: 10_000 * SLOWNESS,
   });
-  // At the page's end: a row cut by the fold half under a phone's sticky TabBar is
-  // reported by axe's target-size rule wherever the fold falls. A page still growing
-  // after the scroll left 9's invite field half under it in a full run, so the window
-  // must still be at the end a retry after the last scroll.
-  await expect(async () => {
-    const atEnd = await page.evaluate(() => {
-      const root = document.documentElement;
-      const atEnd =
-        Math.ceil(window.scrollY + root.clientHeight) >= root.scrollHeight - 1;
-      if (!atEnd) window.scrollTo(0, root.scrollHeight);
-      return atEnd;
-    });
-    expect(atEnd).toBe(true);
-  }).toPass({ timeout: 10_000 * SLOWNESS });
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-    .analyze();
-  expect(violations).toEqual([]);
+  await expectNoAxeViolations(page, { atEnd: true });
 }
 
 /** The signed-in user of the page (U1). */
@@ -122,7 +100,7 @@ test.describe("on a desktop", () => {
       members.getByRole("button", { name: /Role of Test Person/ }),
     ).toBeDisabled();
     await expect(page.getByText("No pending invitations")).toBeVisible();
-    await expectNoAxeViolations(page);
+    await expectNoAxeViolationsAtEnd(page);
 
     // The name saves as it is typed (6.0.2).
     const renamed = `${teamName} renamed`;
@@ -254,7 +232,7 @@ test.describe("on a desktop", () => {
     await expect(page.getByRole("textbox", { name: /^Email/ })).toHaveValue(
       account.email,
     );
-    await expectNoAxeViolations(page);
+    await expectNoAxeViolationsAtEnd(page);
 
     // The name saves as it is typed; the display mode when chosen, and holds the page.
     await page
@@ -299,7 +277,7 @@ test.describe("on a desktop", () => {
     await expect(
       dialog.getByText("The email doesn't match your account"),
     ).toBeVisible();
-    await expectNoAxeViolations(page);
+    await expectNoAxeViolationsAtEnd(page);
     await dialog
       .getByRole("textbox", { name: /^Your email/ })
       .fill(account.email);
@@ -344,12 +322,10 @@ test.describe("on a phone", () => {
       page.getByRole("heading", { level: 1, name: "Workspace Settings" }),
     ).toBeVisible();
     await expect(page.getByRole("list", { name: "Members" })).toBeVisible();
-    // The tray closes with an animation over the tab bar: the page is checked once it
-    // has gone (axe found the tabs covered while it faded).
     await expect(
       page.getByRole("menuitem", { name: "Workspace Settings" }),
     ).toHaveCount(0);
-    await expectNoAxeViolations(page);
+    await expectNoAxeViolationsAtEnd(page);
 
     // The header's ← More opens the menu again (design-spec 6.0.1), on 9 and on 4.
     const back = page.getByRole("banner").getByRole("button", { name: "More" });
@@ -364,11 +340,9 @@ test.describe("on a phone", () => {
       page.getByRole("menuitem", { name: "Workspace Settings" }),
     ).toBeVisible();
     await page.keyboard.press("Escape");
-    // The tray closes with an animation: the page is checked once it has gone, not while
-    // its fading text is still drawn over the page.
     await expect(
       page.getByRole("menuitem", { name: "Workspace Settings" }),
     ).toHaveCount(0);
-    await expectNoAxeViolations(page);
+    await expectNoAxeViolationsAtEnd(page);
   });
 });

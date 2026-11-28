@@ -1,0 +1,2 @@
+ALTER TABLE "invitations" ALTER COLUMN "email" DROP NOT NULL;--> statement-breakpoint
+ALTER TABLE "invitations" ADD CONSTRAINT "invitations_pending_email" CHECK ("invitations"."status" <> 'pending' or "invitations"."email" is not null);

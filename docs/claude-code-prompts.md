@@ -3638,6 +3638,63 @@ make lint・make test・make test-e2e・make typecheck・make doc-lint、3つの
 
 ---
 
+## Step 42e: 42d の点検の直し
+
+Status:
+
+```
+Step 42d（c896874）の docs の差分の監査（新しいサブエージェント1体）で見つかったものを、1つのステップで閉じてください。1 の30日は
+ユーザーが 2026-11-28 に決めた（戻す前のブランチは、確かめた後すぐには消さず30日残す）。2〜6 は点検で、docs と既存の決まりから決めた。
+
+参照:
+- docs/02-01_system-design-doc.md ADR-029・ADR-032・5.4「セッション」・7.2「個人情報」・10章（CI の行）
+- docs/05_operation-runbook.md 5章「データが消えた・壊れたとき」と「戻した後にアカウントの削除を当て直す」・6.1・6.2
+- docs/03_dev-setup.md 5.4 K（期限の切れたセッションを消すロール）
+- docs/04_deployment-procedure.md 2章・4.1（expand / contract）
+- apps/web/src/content/privacy.md
+- apps/api/src/rate-limit.ts・apps/api/src/auth.ts（回数制限の窓とセッションの updateAge）・apps/api/src/session-cleanup.test.ts
+- .github/workflows/session-cleanup.yml・scripts/workflows.test.ts・Makefile
+
+直すもの:
+1. 戻す前のブランチにマイグレーションを当てる手順: runbook「行だけを戻すとき」の 2 は「マイグレーションは足すだけなので、ブランチの行を
+   壊さない」と書くが、04 4.1 の contract のマイグレーションは列や表を消す。戻す前のブランチは、戻した時点より後に書かれた行の唯一の写し
+   なので、そのブランチそのものには当てない。Neon でそのブランチから子のブランチを作り、子に当てて行を取り出す（子は使い終わったら消す）。
+   「足すだけ」の文は消す。SDD 7.2 と runbook 5章・6.2 に、30日残すのが 2026-11-28 のユーザーの決定であることを書く
+2. 期限の切れたセッションを消すロールの権限: `GRANT DELETE ON sessions` なので、`production-session-cleanup` の接続が漏れると、
+   期限の切れていない行も消せる（全員がログアウトする。トークン・IP・User-Agent は読めない）。これを ADR-032 のトレードオフに書く。
+   期限の切れた行だけに絞る案（このロールだけに効く行単位のセキュリティのポリシーなど）は、捨てた案に理由と一緒に書く。理由は
+   PostgreSQL の文書で確かめる（例: pg_dump は既定で row_security を off にし、行単位のセキュリティがかかる表を読むロールではエラーで
+   止まるので、6.2 のバックアップが取れなくなるか）。確かめた結果、バックアップ・6.2 の戻し方・API を壊さずに絞れると分かったら、
+   絞る方を実装し、その判断を記録する
+3. 回数制限の行（`rate_limits`。Better Auth の分のキーは IP を含む）: 次のリクエストが来たときにしか消えない（apps/api/src/rate-limit.ts の
+   sweep）。利用者のいない日が続くと残り続け、SDD 7.2「持つもの」にも 29 の本文にも、残す期間が無い。2026-11-18 のユーザーの決定
+   （期限の切れたセッションを消す）と同じ扱いにする: 毎日の定期実行（session-cleanup.yml）で、どの窓（今は長くて1時間）よりも長い
+   決まった時間を過ぎた行を消す。消してもどの判定も変わらない（窓を過ぎた行は無い行と同じに数える。rate-limit.ts の TSDoc）。
+   ロールには `rate_limits` の最後のリクエストの時刻の列の SELECT と DELETE だけを足し、キー（IP）は読めないままにする。窓をその時間より
+   長くしたら定期実行の時間も伸ばす決まりを ADR-029 か ADR-032 に書き、長い窓を足すと落ちるテストを置く。SDD 7.2「持つもの」・ADR-032・
+   03 5.4 K・29 の本文（Your sign-ins の回数の文、How long we keep it、How we protect it の「can see only when each session ends」）を
+   直す。ワークフロー・環境・ロールの名前は、セッション以外も消すことで誤解を招くなら直し、直すかどうかを記録する。テスト: 実際の
+   PostgreSQL で、決まった時間を過ぎた行だけが消え、ロールがキーを読めない
+4. ADR-032 と SDD 2章 `session-cleanup` の「Bun も依存のコードも動かさない」を、scripts/workflows.test.ts で確かめる（トークンを持つ
+   ジョブの検査と同じ形）。SDD 10章の CI の行にこの検査を書く
+5. セッションの期限の書き方: Better Auth の `updateAge` は1日（apps/api/src/auth.ts）なので、期限は最後に使ってからちょうど30日では
+   なく、最後に期限を延ばした日から30日（最後に使ってから29〜30日）。29 の本文の Your sign-ins と How long we keep it、SDD 7.2・
+   ADR-032 の「最後に使ってから30日」を、事実に合う書き方にする
+6. Step 43 の 4 の「staging の練習なので、05 5章の 3 の30日を待たずに消す」: 30日の決まりの例外なので、理由（staging には利用者の
+   データが無く、練習の後に残す理由が無い）を Step 43 に書き、コミットの本文で報告する
+
+ワークフローの `timeout-minutes` は足さない（db-backup.yml・kpi.yml も持たない。そろえる）。
+
+make lint・make test・make test-e2e・make typecheck・make doc-lint、3つの envs の terraform fmt と validate が通る状態をゴールとする
+（make test-api には PostgreSQL 17 のクライアントが要る。03 1章）。
+
+完了の前に、参照した docs の決まりを節ごとに実装とテストに突き合わせ、合わない所は実装を直す（docs を実装に合わせて弱めない）。
+仕様を弱める変更は、無人ループでも自分で決めずに止める（blocked と理由）。弱めずに直せる docs の欠けや食い違いは CLAUDE.md と /draft:implement の決まりに従う。
+完了報告とコミットの本文に、自分で決めたこと（決めたこと・理由・ほかの選択肢と採らなかった理由・読んだのに書かれていなかった docs の箇所）をすべて書く。
+```
+
+---
+
 ## Step 43: staging に公開する
 
 Status:
@@ -3720,7 +3777,7 @@ staging で確かめた版を production に公開してください。ユーザ
 - docs/02-01_system-design-doc.md 9章「規約のページの本文」・docs/04_deployment-procedure.md 4.1（29・30 の本文）
 
 やること:
-1. 29・30 の本文が入っていて、その事実が合っていること（Step 42・42b・42c・42d）を確かめる（無いまま、合わないまま production に出さない。04 4.1）
+1. 29・30 の本文が入っていて、その事実が合っていること（Step 42・42b・42c・42d・42e）を確かめる（無いまま、合わないまま production に出さない。04 4.1）
 2. 5.4 の production の分を、ユーザーと一緒に進める
 3. production への昇格（make promote ENV=production）、運営者の作成、テンプレートの取り込みと公開、04 6章の確認。昇格では、本物の実行で
    次を確かめる（ADR-016・ADR-027。03 5.4 K）: GitHub の環境 production の承認を求められるのが1回だけであること。承認を待っている

@@ -1,6 +1,7 @@
-# The daily removal of expired sessions in both environments (SDD 5.4「セッション」,
-# ADR-032, 04_deployment-procedure.md 2章). How to check it: 05_operation-runbook.md 6.1.
-name: session-cleanup
+# The daily removal of expired sessions and stale rate-limit rows in both environments
+# (SDD 7.2「個人情報」, ADR-032, 04_deployment-procedure.md 2章). How to check it:
+# 05_operation-runbook.md 6.1.
+name: db-cleanup
 
 on:
   schedule:
@@ -25,10 +26,11 @@ jobs:
       fail-fast: false
       matrix:
         target: [staging, production]
-    # The connection of moonx_session_cleanup, which can read expires_at and delete rows of
-    # sessions and nothing else, is this environment's DATABASE_URL_DIRECT. No Google Cloud,
-    # so no id-token.
-    environment: ${{ matrix.target }}-session-cleanup
+    # The connection of moonx_cleanup, which can delete through the views
+    # expired_sessions and stale_rate_limits and do nothing else, is this environment's
+    # DATABASE_URL_DIRECT. No Google Cloud, so no id-token; make and psql alone run here
+    # (scripts/workflows.test.ts).
+    environment: ${{ matrix.target }}-db-cleanup
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -42,7 +44,7 @@ jobs:
           sudo apt-get install --yes --no-install-recommends postgresql-client-17
           echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"
           /usr/lib/postgresql/17/bin/psql --version
-      - run: make session-cleanup ENV="$TARGET"
+      - run: make db-cleanup ENV="$TARGET"
         env:
           TARGET: ${{ matrix.target }}
           DATABASE_URL_DIRECT: ${{ secrets.DATABASE_URL_DIRECT }}

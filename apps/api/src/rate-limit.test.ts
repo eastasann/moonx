@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { rateLimits } from "@moonx/db";
+import { RATE_LIMIT_STALE_AFTER_MS, rateLimits } from "@moonx/db";
 import { eq, like } from "drizzle-orm";
 import {
   createBetterAuthRateLimitStorage,
@@ -140,6 +140,37 @@ describe("createRateLimiter", () => {
     });
   });
 
+  // The daily clean-up deletes rows past RATE_LIMIT_STALE_AFTER_MS (ADR-032): a window
+  // that long or longer could be reset before it passes.
+  test("refuses a limit whose window the daily clean-up could cut short, counting nothing", async () => {
+    const limiter = createRateLimiter(database.db);
+    const name = `long-${crypto.randomUUID()}`;
+
+    for (const windowMs of [
+      RATE_LIMIT_STALE_AFTER_MS,
+      RATE_LIMIT_STALE_AFTER_MS + 1,
+    ]) {
+      await expect(
+        limiter.consume("user", { name, max: 3, windowMs }, "subject"),
+      ).rejects.toThrow(
+        `The limit ${name} has a window of ${windowMs} ms, not shorter than`,
+      );
+    }
+    expect(
+      await database.db
+        .select()
+        .from(rateLimits)
+        .where(like(rateLimits.key, `%${name}%`)),
+    ).toEqual([]);
+    expect(
+      await limiter.consume(
+        "user",
+        { name, max: 3, windowMs: RATE_LIMIT_STALE_AFTER_MS - 1 },
+        "subject",
+      ),
+    ).toEqual({ allowed: true });
+  });
+
   test("lets exactly max of many concurrent requests through", async () => {
     const limiter = createRateLimiter(database.db);
     const ip = uniqueIp();
@@ -176,6 +207,36 @@ describe("createBetterAuthRateLimitStorage", () => {
     );
     // The last allowed request came 5s before, so the window frees up in 55s.
     expect(over).toEqual({ allowed: false, retryAfter: 55 });
+  });
+
+  test("refuses a configured window or a rule's window the daily clean-up could cut short", async () => {
+    expect(() =>
+      createBetterAuthRateLimitStorage(database.db, RATE_LIMIT_STALE_AFTER_MS),
+    ).toThrow(
+      `Better Auth's rate limit has a window of ${RATE_LIMIT_STALE_AFTER_MS} ms, not shorter than`,
+    );
+    const storage = createBetterAuthRateLimitStorage(database.db, 60_000);
+    const key = `${uniqueIp()}|/long`;
+
+    await expect(
+      storage.consume(key, {
+        window: RATE_LIMIT_STALE_AFTER_MS / 1000,
+        max: 3,
+      }),
+    ).rejects.toThrow("A rule of Better Auth has a window of");
+    expect(
+      await database.db
+        .select()
+        .from(rateLimits)
+        .where(eq(rateLimits.key, key)),
+    ).toEqual([]);
+    // A second shorter still counts.
+    expect(
+      await storage.consume(key, {
+        window: RATE_LIMIT_STALE_AFTER_MS / 1000 - 1,
+        max: 3,
+      }),
+    ).toEqual({ allowed: true, retryAfter: null });
   });
 
   test("deletes only Better Auth's rows past the longest window, never app: rows", async () => {

@@ -3640,7 +3640,7 @@ make lint・make test・make test-e2e・make typecheck・make doc-lint、3つの
 
 ## Step 42e: 42d の点検の直し
 
-Status:
+Status: done 2026-11-28
 
 ```
 Step 42d（c896874）の docs の差分の監査（新しいサブエージェント1体）で見つかったものを、1つのステップで閉じてください。1 の30日は
@@ -3734,13 +3734,17 @@ docs/03_dev-setup.md 5.4 のチェックリストに沿って、staging に Web 
    DB を戻した後の削除の当て直し（Step 42c。05 5章「戻した後にアカウントの削除を当て直す」を staging の名前に読み替える）: 時刻を控え、その後に
    招待から1つアカウントを作り、前からあるアカウントと合わせて U7 で消し、Neon の復元で staging のブランチを控えた時刻に戻して、戻す前の状態のブランチが残ること、
    05 の SQL とアクセスログで id が集まること、make account-redelete が staging のプール接続で通り、前からあるアカウントが消し直され、
-   後から作ったアカウントあての招待のメールが消えること、当て直した後に戻す前のブランチを消せること（staging の練習なので、
-   05 5章の 3 の30日を待たずに消す）、
+   後から作ったアカウントあての招待のメールが消えること、当て直した後に戻す前のブランチを消せること（05 5章の 3 の30日の
+   決まりの例外として、30日を待たずに消す。staging には利用者のデータが無く、練習の後に残す理由が無い）、
    staging の2つのログベースの指標（Step 42d。SDD 11章）: 05 4章「Cloud Monitoring（リクエストの件数）」のコマンドを staging の名前で
    動かし、moonx-api-staging-requests に件数が出ること（5xx が無ければ moonx-api-staging-5xx は何も出さない）、
-   期限の切れたセッションの削除（Step 42d。ADR-032）: 03 5.4 K のロール moonx_session_cleanup と GitHub の環境
-   staging-session-cleanup を作り、そのロールでトークンが読めないこと、session-cleanup.yml を手で動かして staging のジョブが成功し、
-   ログに DELETE <件数> が出て、その後の staging のブランチで select count(*) from sessions where expires_at < now() が 0 であること
+   期限の切れた行の削除（Step 42d・42e。ADR-032）: 03 5.4 K のロール moonx_cleanup と GitHub の環境
+   staging-db-cleanup を作り、そのロールでトークンと回数制限のキーが読めないこと、db-cleanup.yml を手で動かして staging のジョブが
+   成功し、ログに2つの削除の文とそれぞれの DELETE <件数> が出て、その後の staging のブランチで、ジョブの削除のステップが
+   始まった時刻（UTC。<時刻>）より前に切れた行が残っていないこと（所有者のロールで
+   select count(*) from sessions where expires_at < '<時刻>' と
+   select count(*) from rate_limits where last_request <= extract(epoch from timestamptz '<時刻>') * 1000 - 86400000 がどちらも 0。
+   ジョブの後に切れた行は数えない）
    （production のジョブは、Step 44 で production の分を作るまで接続が無くて失敗する）
 5. 7.3 の性能の目安のうち本物の環境で測るもの（Cloud Run の0台からの起動・スマホの回線での表示）、PWA の実機での確認（03 3.5）。
    スマホの回線での表示は、ログインした画面（5 ダッシュボードなど）を初めて開いたときも測る。`load` の後に始まる Service Worker の
@@ -3787,8 +3791,8 @@ staging で確かめた版を production に公開してください。ユーザ
    ことを確かめる（記録を実際に読む最初の機会: Step 43 の staging の最初の昇格は記録を読まない。staging の記録が読めないときと、
    その SHA を staging に書いたいちばん新しいコミットに出した記録が無いとき（the staging deployment of ... is not known to have
    succeeded）は止まる。03 5.4 K）
-5. db-backup.yml を手で1回動かし、バックアップができることを確かめる（05 6.2）。03 5.4 K の production の期限の切れたセッションを
-   消すロールと GitHub の環境 production-session-cleanup のシークレットを入れた後で、session-cleanup.yml を手で1回動かし、
+5. db-backup.yml を手で1回動かし、バックアップができることを確かめる（05 6.2）。03 5.4 K の production の期限の切れた行を
+   消すロールと GitHub の環境 production-db-cleanup のシークレットを入れた後で、db-cleanup.yml を手で1回動かし、
    両方の環境のジョブが成功することを確かめる（ADR-032）
 6. CHECK_WORKSPACE_ID を GitHub の環境 production-backup に入れた後で、kpi.yml を手で1回動かし、成功して実行の要約に件数の表が
    出ることを確かめる（03 5.4 K。db-backup.yml と同じ形）
@@ -3800,7 +3804,7 @@ staging で確かめた版を production に公開してください。ユーザ
 これで初期リリースのプロンプト集は終わる。このあとの変更は /draft:feature で行う。
 
 production で 04 6章のチェックリストがすべて通り、3 の承認と記録の確かめと 4 の記録の読み取りが期待どおりで、db-backup.yml・
-session-cleanup.yml・kpi.yml の1回目が成功し、7 の指標に件数が出た状態をゴールとする。
+db-cleanup.yml・kpi.yml の1回目が成功し、7 の指標に件数が出た状態をゴールとする。
 
 完了の前に、参照した docs の決まりを節ごとに実装とテストに突き合わせ、合わない所は実装を直す（docs を実装に合わせて弱めない）。
 仕様を弱める変更は、無人ループでも自分で決めずに止める（blocked と理由）。弱めずに直せる docs の欠けや食い違いは CLAUDE.md と /draft:implement の決まりに従う。

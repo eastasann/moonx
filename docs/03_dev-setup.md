@@ -23,7 +23,7 @@
 | Terraform | 1.x の最新 | `make infra-plan` / `make infra-apply` | インフラを触る人 |
 | GitHub CLI（gh） | 最新 | PR・`make promote`（昇格の PR の作成）・GitHub の環境の設定・ワークフローの確認 | デプロイ・運用をする人（ほかの人は任意） |
 | curl | 最近の版（7.76 以上） | `make db-backup`（`make test-api` のバックアップのテストも動かす） | 全員 |
-| PostgreSQL のクライアント（psql・pg_dump・pg_restore） | 17（サーバーと同じ版。古い版の pg_dump は 17 のサーバーに使えない） | `make test-api` のバックアップ・KPI の集計・期限の切れたセッションの削除のテスト、バックアップの復元の確認（05 6.2） | 全員 |
+| PostgreSQL のクライアント（psql・pg_dump・pg_restore） | 17（サーバーと同じ版。古い版の pg_dump は 17 のサーバーに使えない） | `make test-api` のバックアップ・KPI の集計・期限の切れた行の削除のテスト、バックアップの復元の確認（05 6.2） | 全員 |
 
 ### アカウント（デプロイ時に必要。ローカル開発は GitHub だけでよい）
 
@@ -382,7 +382,7 @@ make infra-apply ENV=staging    # 適用
 
 - [ ] Settings → Rules で `main` を守る（PR 必須・`ci.yml` の成功が必須（チェックの名前は `ci`）・直接 push しない）
 - [ ] Dependabot のアラートを有効にする（ADR-027）
-- [ ] GitHub の環境を5つ作る（名前と役割は [SDD 2章「環境と命名」](02-01_system-design-doc.md#環境と命名) の「GitHub の環境」の行）。どれも `main` からだけ使えるようにする。`production` はデプロイに承認を要する（1人で運用するときは自分を承認者にする）。`production-backup`・`staging-session-cleanup`・`production-session-cleanup` は承認を付けない（毎日の定期実行が承認を待たずに動くように）。環境・環境のシークレット・承認・ブランチの制限は、公開のリポジトリなら無料のプランで使える。非公開にすると、環境とそのシークレットとブランチの制限は Pro か Team 以上、承認は Enterprise のプランが要る（GitHub の「Deployments and environments」）
+- [ ] GitHub の環境を5つ作る（名前と役割は [SDD 2章「環境と命名」](02-01_system-design-doc.md#環境と命名) の「GitHub の環境」の行）。どれも `main` からだけ使えるようにする。`production` はデプロイに承認を要する（1人で運用するときは自分を承認者にする）。`production-backup`・`staging-db-cleanup`・`production-db-cleanup` は承認を付けない（毎日の定期実行が承認を待たずに動くように）。環境・環境のシークレット・承認・ブランチの制限は、公開のリポジトリなら無料のプランで使える。非公開にすると、環境とそのシークレットとブランチの制限は Pro か Team 以上、承認は Enterprise のプランが要る（GitHub の「Deployments and environments」）
 
   ```bash
   BRANCH_POLICY='"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}'
@@ -392,12 +392,12 @@ make infra-apply ENV=staging    # 適用
   gh api -X PUT repos/<org>/moonx/environments/production --input - <<EOF
   {"reviewers":[{"type":"User","id":$(gh api user --jq .id)}],$BRANCH_POLICY}
   EOF
-  for ENV_NAME in production-backup staging-session-cleanup production-session-cleanup; do
+  for ENV_NAME in production-backup staging-db-cleanup production-db-cleanup; do
     gh api -X PUT repos/<org>/moonx/environments/$ENV_NAME --input - <<EOF
   {$BRANCH_POLICY}
   EOF
   done
-  for ENV_NAME in staging production production-backup staging-session-cleanup production-session-cleanup; do
+  for ENV_NAME in staging production production-backup staging-db-cleanup production-db-cleanup; do
     gh api -X POST repos/<org>/moonx/environments/$ENV_NAME/deployment-branch-policies \
       -f name=main -f type=branch
   done
@@ -422,7 +422,7 @@ make infra-apply ENV=staging    # 適用
   gh secret list --env production-backup
   ```
 
-  環境 `staging-session-cleanup`・`production-session-cleanup` のシークレットは、ロールを作れる K（その環境の最初のデプロイの後）で入れる。
+  環境 `staging-db-cleanup`・`production-db-cleanup` のシークレットは、ロールを作れる K（その環境の最初のデプロイの後）で入れる。
 
 #### I. Terraform（`staging` / `production`。初回は2回に分けて apply する）
 
@@ -504,38 +504,37 @@ I の 5 でドメインマッピングができてから行う。最初の昇格
   unset DATABASE_URL_DIRECT
   ```
 
-- [ ] 期限の切れたセッションを消すロールを作り、接続文字列を GitHub の環境 `staging-session-cleanup` に入れる（SDD 5.4「セッション」・ADR-032）。ロールは `sessions` の `expires_at` だけを読めて、行を消せる（トークン・IP・User-Agent は読めない）。`sessions` はマイグレーションで作るので、その環境の最初のデプロイ（マイグレーション）の後に、その環境のブランチの直接の接続（E。所有者のロール）で作る。パスワードの扱いは E と同じ。`sessions` かその `expires_at` の列を作り直すマイグレーションの後（04 4.1）と、DB を戻した後（05 5章の 3・6.2）は、権限を付ける3行（`GRANT USAGE`・`GRANT SELECT (expires_at)`・`GRANT DELETE`）をもう一度流す
+- [ ] 期限の切れた行を消すロールを作り、接続文字列を GitHub の環境 `staging-db-cleanup` に入れる（SDD 7.2「個人情報」・ADR-032）。ロールが持つのは、ビュー `expired_sessions`（`sessions` の期限の切れた行）と `stale_rate_limits`（`rate_limits` の、最後のリクエストから1日を過ぎた行）の `DELETE` だけで、アプリのテーブルとビューを読めず、ビューの外の行を消せない（トークン・IP・User-Agent・回数制限のキーは読めない）。ビューはマイグレーションで作るので、その環境の最初のデプロイ（マイグレーション）の後に、その環境のブランチの直接の接続（E。所有者のロール）で作る。パスワードの扱いは E と同じ。2つのビューを作り直すマイグレーションの後（04 4.1）と、DB を戻した後（05 5章の 3・6.2）は、権限を付ける2行（`GRANT USAGE`・`GRANT DELETE`）をもう一度流す
 
   ```bash
   TARGET=staging   # production の分は下の production の行で
   read -rs PGPASSWORD; export PGPASSWORD   # 所有者のロールのパスワード（貼り付けて Enter。画面には出ない）
   cleanup_password="$(openssl rand -hex 24)"
   psql "postgresql://<所有者のロール>@<直接の接続のホスト>/moonx?sslmode=require" <<SQL
-  CREATE ROLE moonx_session_cleanup WITH LOGIN PASSWORD '${cleanup_password}';
-  GRANT CONNECT ON DATABASE moonx TO moonx_session_cleanup;
-  GRANT USAGE ON SCHEMA public TO moonx_session_cleanup;
-  GRANT SELECT (expires_at) ON sessions TO moonx_session_cleanup;
-  GRANT DELETE ON sessions TO moonx_session_cleanup;
+  CREATE ROLE moonx_cleanup WITH LOGIN PASSWORD '${cleanup_password}';
+  GRANT CONNECT ON DATABASE moonx TO moonx_cleanup;
+  GRANT USAGE ON SCHEMA public TO moonx_cleanup;
+  GRANT DELETE ON expired_sessions, stale_rate_limits TO moonx_cleanup;
   SQL
 
-  # トークンを読めないことを確かめる（permission denied になること）
-  PGPASSWORD="$cleanup_password" psql "postgresql://moonx_session_cleanup@<直接の接続のホスト>/moonx?sslmode=require" \
-    -c 'select token from sessions limit 1'
+  # トークンと回数制限のキーを読めないことを確かめる（どちらも permission denied になること）
+  PGPASSWORD="$cleanup_password" psql "postgresql://moonx_cleanup@<直接の接続のホスト>/moonx?sslmode=require" \
+    -c 'select token from sessions limit 1' -c 'select key from rate_limits limit 1'
 
   # 環境のシークレットに入れる接続文字列（ホストは上の直接の接続と同じ）。入れたら変数を消す
-  echo "postgresql://moonx_session_cleanup:${cleanup_password}@<直接の接続のホスト>/moonx?sslmode=require"
+  echo "postgresql://moonx_cleanup:${cleanup_password}@<直接の接続のホスト>/moonx?sslmode=require"
   unset cleanup_password PGPASSWORD
-  gh secret set DATABASE_URL_DIRECT --env $TARGET-session-cleanup   # 上の接続文字列を貼る
+  gh secret set DATABASE_URL_DIRECT --env $TARGET-db-cleanup   # 上の接続文字列を貼る
 
-  # 手で1回動かし、その環境のジョブが成功して、ログに DELETE <件数> が出ることを確かめる
+  # 手で1回動かし、その環境のジョブが成功して、ログに2つの削除の文とそれぞれの DELETE <件数> が出ることを確かめる
   # （production の K が済むまでは、production のジョブは接続が無くて失敗する）
-  gh workflow run session-cleanup.yml
-  gh run list --workflow=session-cleanup.yml --limit=1
+  gh workflow run db-cleanup.yml
+  gh run list --workflow=db-cleanup.yml --limit=1
   ```
 
 - [ ] staging の `MAIL_ALLOWLIST` に、確かめに使うメールを入れる（運営者のメールと、04 6章の招待のメールの確認に使う別のメール。Terraform の変数。`make infra-apply ENV=staging`）
 - [ ] デプロイ後の確認をする（04 6章）
-- [ ] production でも、昇格（GitHub の環境 `production` の承認が、デプロイのジョブの前で1回要る。04 2章。承認を待っている間は、その書き込みの記録が `gs://{GCP_PROJECT_ID}-moonx-deploys/production/` に無く、承認の後に「マイグレーション中」と「出した」の記録が1つずつできることも確かめる。`make promote ENV=production` が staging のデプロイの記録を読んで止まらずに PR を作れることも確かめる。記録を実際に読む最初の機会で、staging の最初の昇格は記録を読まない）・運営者の作成（`moonx-production-database-url`・`https://{DOMAIN}`）・テンプレートの取り込みと公開・確認用のワークスペースの作成・期限の切れたセッションを消すロールの作成と GitHub の環境 `production-session-cleanup` のシークレット（上の staging と同じ手順を `TARGET=production` と production のブランチで。`session-cleanup.yml` の両方の環境のジョブが成功すること）・デプロイ後の確認をする
+- [ ] production でも、昇格（GitHub の環境 `production` の承認が、デプロイのジョブの前で1回要る。04 2章。承認を待っている間は、その書き込みの記録が `gs://{GCP_PROJECT_ID}-moonx-deploys/production/` に無く、承認の後に「マイグレーション中」と「出した」の記録が1つずつできることも確かめる。`make promote ENV=production` が staging のデプロイの記録を読んで止まらずに PR を作れることも確かめる。記録を実際に読む最初の機会で、staging の最初の昇格は記録を読まない）・運営者の作成（`moonx-production-database-url`・`https://{DOMAIN}`）・テンプレートの取り込みと公開・確認用のワークスペースの作成・期限の切れた行を消すロールの作成と GitHub の環境 `production-db-cleanup` のシークレット（上の staging と同じ手順を `TARGET=production` と production のブランチで。`db-cleanup.yml` の両方の環境のジョブが成功すること）・デプロイ後の確認をする
 - [ ] production の確認用のワークスペースの ID（画面の URL の `/w/<ID>`）を、GitHub の環境 `production-backup` の変数 `CHECK_WORKSPACE_ID` に入れる（KPI の集計から外す。SDD 11章「KPI の数え方」。無いと `kpi.yml` が失敗する）。入れたら `kpi.yml` を手で1回動かし、成功して実行の要約に件数の表が出ることを確かめる
 
   ```bash

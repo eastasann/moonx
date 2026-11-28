@@ -1,4 +1,9 @@
-import { type Database, type DatabaseTransaction, rateLimits } from "@moonx/db";
+import {
+  type Database,
+  type DatabaseTransaction,
+  RATE_LIMIT_STALE_AFTER_MS,
+  rateLimits,
+} from "@moonx/db";
 import type { BetterAuthOptions } from "better-auth";
 import { and, lte, not, type SQL, sql } from "drizzle-orm";
 
@@ -76,6 +81,18 @@ async function consumeKey(
   };
 }
 
+/**
+ * Refuses a window the daily clean-up could cut short (ADR-032). It deletes the rows whose
+ * last request is RATE_LIMIT_STALE_AFTER_MS old, which only a shorter window has passed,
+ * so a longer window needs that age raised first.
+ */
+function assertOutlivedByCleanup(windowMs: number, what: string) {
+  if (windowMs < RATE_LIMIT_STALE_AFTER_MS) return;
+  throw new Error(
+    `${what} has a window of ${windowMs} ms, not shorter than the ${RATE_LIMIT_STALE_AFTER_MS} ms after which the daily clean-up deletes rate_limits rows: raise RATE_LIMIT_STALE_AFTER_MS first (ADR-032)`,
+  );
+}
+
 async function sweep(db: Database, scope: SQL, windowMs: number, at: number) {
   await db
     .delete(rateLimits)
@@ -89,7 +106,9 @@ async function sweep(db: Database, scope: SQL, windowMs: number, at: number) {
  *
  * Every caller adds a row, so once a window per limit this instance also deletes that
  * limit's rows whose window has passed. Such a row counts the same as a missing one,
- * so deleting it changes no outcome.
+ * so deleting it changes no outcome. The daily clean-up deletes rows past
+ * RATE_LIMIT_STALE_AFTER_MS while no request comes, so `consume` throws for a limit
+ * whose window is not shorter (ADR-032).
  */
 export function createRateLimiter(
   db: Database,
@@ -98,6 +117,7 @@ export function createRateLimiter(
   const lastSweeps = new Map<string, number>();
   return {
     async consume(scope, limit, subject, within) {
+      assertOutlivedByCleanup(limit.windowMs, `The limit ${limit.name}`);
       const at = now();
       const prefix = `${APP_PREFIX}${scope}:${limit.name}:`;
       const lastSweep = lastSweeps.get(prefix);
@@ -136,19 +156,24 @@ type BetterAuthRateLimitStorage = NonNullable<
  *
  * @param configuredWindowMs The longest window Better Auth is configured with. Rows stay
  * at least this long even before this instance has counted a rule with that window;
- * a longer window seen in a rule stretches it.
+ * a longer window seen in a rule stretches it. Like every rule's window, it must be
+ * shorter than RATE_LIMIT_STALE_AFTER_MS (ADR-032): this throws otherwise, and so does
+ * `consume` for such a rule.
  */
 export function createBetterAuthRateLimitStorage(
   db: Database,
   configuredWindowMs: number,
   now: () => number = Date.now,
 ): BetterAuthRateLimitStorage {
+  assertOutlivedByCleanup(configuredWindowMs, "Better Auth's rate limit");
   let longestWindowMs = configuredWindowMs;
   let lastSweep: number | undefined;
   return {
     async consume(key, rule) {
-      const at = now();
       const windowMs = rule.window * 1000;
+      // A rule of Better Auth's own, such as one a new version adds to a path.
+      assertOutlivedByCleanup(windowMs, "A rule of Better Auth");
+      const at = now();
       longestWindowMs = Math.max(longestWindowMs, windowMs);
       if (lastSweep === undefined || at - lastSweep >= longestWindowMs) {
         lastSweep = at;

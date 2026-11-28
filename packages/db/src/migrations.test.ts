@@ -6,11 +6,14 @@ import { is, SQL } from "drizzle-orm";
 import { toSnakeCase } from "drizzle-orm/casing";
 import {
   getTableConfig,
+  getViewConfig,
   type IndexedColumn,
   isPgEnum,
+  isPgView,
   type PgColumn,
   PgDialect,
   PgTable,
+  type ViewWithConfig,
 } from "drizzle-orm/pg-core";
 import { migrationsFolder } from "./migrate";
 import * as schema from "./schema";
@@ -89,6 +92,24 @@ async function readShapes(
     );
   }
   return shapes;
+}
+
+/** Every view of one schema (namespace oid): its query and options as PostgreSQL renders them. */
+async function readViews(
+  sql: BunSQL,
+  namespace: string,
+): Promise<Record<string, { definition: string; options: string[] }>> {
+  const rows = await sql`
+    SELECT c.relname AS name, pg_get_viewdef(c.oid) AS definition,
+      coalesce(c.reloptions, '{}') AS options
+    FROM pg_class c
+    WHERE c.relnamespace = ${namespace}::oid AND c.relkind = 'v'`;
+  return Object.fromEntries(
+    rows.map((row: { name: string; definition: string; options: string[] }) => [
+      row.name,
+      { definition: row.definition, options: row.options },
+    ]),
+  );
 }
 
 const quote = (name: string) => `"${name.replaceAll('"', '""')}"`;
@@ -213,6 +234,34 @@ function expectedDdl(): { statements: string[]; names: string[] } {
   return { statements: [...creates, ...foreignKeys, ...indexes], names };
 }
 
+const VIEW_OPTIONS: Record<keyof ViewWithConfig, string> = {
+  checkOption: "check_option",
+  securityBarrier: "security_barrier",
+  securityInvoker: "security_invoker",
+};
+
+/** DDL that builds every view of schema.ts as a temporary view, over expectedDdl()'s tables. */
+function expectedViewDdl(): { name: string; statement: string }[] {
+  return Object.values(schema)
+    .filter((value) => isPgView(value))
+    .map((view) => {
+      const { name, query, with: options = {} } = getViewConfig(view);
+      if (query === undefined) throw new Error(`view ${name} without a query`);
+      const { sql, params } = dialect.sqlToQuery(query);
+      if (params.length > 0) {
+        throw new Error(`view ${name} with parameters: ${sql}`);
+      }
+      const clauses = Object.entries(options).map(
+        ([key, value]) =>
+          `${VIEW_OPTIONS[key as keyof ViewWithConfig]} = ${value}`,
+      );
+      return {
+        name,
+        statement: `CREATE TEMP VIEW ${quote(name)}${clauses.length > 0 ? ` WITH (${clauses.join(", ")})` : ""} AS ${sql}`,
+      };
+    });
+}
+
 describe("the migrations", () => {
   test("build every table, column, constraint and index of schema.ts", async () => {
     const [{ oid: publicSchema }] =
@@ -228,6 +277,31 @@ describe("the migrations", () => {
         await tx`SELECT pg_my_temp_schema()::text AS oid`;
       return readShapes(tx, tempSchema);
     });
+    expect(actual).toEqual(expected);
+  });
+
+  test("build every view of schema.ts with its query and options", async () => {
+    const [{ oid: publicSchema }] =
+      await db`SELECT 'public'::regnamespace::oid::text AS oid`;
+    // Read before the temporary tables exist, as above: the views' tables then print
+    // without a schema on both sides.
+    const actual = await readViews(db, publicSchema);
+    const views = expectedViewDdl();
+    const expected = await db.begin(async (tx) => {
+      for (const statement of expectedDdl().statements) {
+        await tx.unsafe(statement);
+      }
+      for (const { statement } of views) await tx.unsafe(statement);
+      const [{ oid: tempSchema }] =
+        await tx`SELECT pg_my_temp_schema()::text AS oid`;
+      const shapes = await readViews(tx, tempSchema);
+      // Their tables go at commit, which a view on them would block.
+      for (const { name } of views) await tx.unsafe(`DROP VIEW ${quote(name)}`);
+      return shapes;
+    });
+    expect(Object.keys(expected).sort()).toEqual(
+      views.map(({ name }) => name).sort(),
+    );
     expect(actual).toEqual(expected);
   });
 

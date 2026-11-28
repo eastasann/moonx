@@ -14,6 +14,7 @@ import {
   numeric,
   pgEnum,
   pgTable,
+  pgView,
   text,
   timestamp,
   uniqueIndex,
@@ -313,6 +314,33 @@ export const rateLimits = pgTable("rate_limits", {
   count: integer().notNull(),
   lastRequest: bigint({ mode: "number" }).notNull(),
 });
+
+// The daily clean-up (ADR-032) deletes through these two views only. Its role may delete
+// the rows they show and read nothing, so its connection cannot end a live session or
+// reset a count. security_barrier runs their conditions before any a caller adds.
+
+/**
+ * A `rate_limits` row whose last request is at least this old is stale: every window is
+ * shorter (the API refuses one this long or longer, ADR-032), so the row counts as a
+ * missing one.
+ */
+export const RATE_LIMIT_STALE_AFTER_MS = 24 * 60 * 60 * 1000;
+
+export const expiredSessions = pgView("expired_sessions", {
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+})
+  .with({ securityBarrier: true })
+  .as(
+    sql`select ${sessions.expiresAt} from ${sessions} where ${sessions.expiresAt} < now()`,
+  );
+
+export const staleRateLimits = pgView("stale_rate_limits", {
+  lastRequest: bigint("last_request", { mode: "number" }).notNull(),
+})
+  .with({ securityBarrier: true })
+  .as(
+    sql`select ${rateLimits.lastRequest} from ${rateLimits} where ${rateLimits.lastRequest} <= (extract(epoch from now()) * 1000)::bigint - ${sql.raw(String(RATE_LIMIT_STALE_AFTER_MS))}`,
+  );
 
 // ---------- Workspaces ----------
 export const workspaces = pgTable("workspaces", {

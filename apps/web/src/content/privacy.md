@@ -1,4 +1,4 @@
-Last updated: 18 November 2026
+Last updated: 28 November 2026
 
 moonx is a web app for planning a local business, from a self analysis to an idea's validation and a business plan. moonx is operated by dwnfrc ("we", "us"). This policy explains what personal information moonx keeps, why, who can see it, and what you can do about it. It follows the Philippine Data Privacy Act of 2012 (Republic Act No. 10173).
 
@@ -8,7 +8,7 @@ moonx is invite-only. You can use it only after someone invites you by email.
 
 **Your account.** Your email address, your display name, your profile photo if you add one, your time zone, your theme setting, the workspace you opened last, when you signed up and when you last used moonx. If you sign in with a password, we keep only a hash of it, never the password itself. If you sign in with Google, we receive from Google your email address and whether Google has verified it, your name, your Google photo and your Google account ID. We do not keep your Google photo or any Google access tokens.
 
-**Your sign-ins.** For each signed-in session, the IP address and browser information (user agent). A session ends 30 days after you last use it, when you log out, or when your account is suspended or deleted. Changing or setting your password ends your sessions on your other devices, and resetting it ends all of them. To protect sign-in and other actions from abuse, moonx counts attempts per IP address or per account.
+**Your sign-ins.** For each signed-in session, the IP address and browser information (user agent). A session ends 29 to 30 days after you last use it, when you log out, or when your account is suspended or deleted. Changing or setting your password ends your sessions on your other devices, and resetting it ends all of them. To protect sign-in and other actions from abuse, moonx counts attempts per IP address or per account, and keeps each count with that IP address or account ID and the time of the last attempt.
 
 **What you write.** Your self analysis, your ideas and their validation, the numbers you enter, your plans, comments and decisions. For each change, the change history keeps who made it, when, the value before and after, and whether it was made on a phone-sized screen. When one person changes the same item by hand again within 10 minutes of their last change, the changes are usually kept as one. Your self analysis can include personal matters, such as the income you hope for.
 
@@ -45,7 +45,7 @@ moonx is invite-only. You can use it only after someone invites you by email.
 - Neon: hosts the database, in Singapore.
 - Resend: sends the invitation and password reset emails.
 - Sentry: receives the error reports described above.
-- GitHub: runs the daily backup, the daily removal of ended sessions and the monthly usage counts.
+- GitHub: runs the daily backup, the daily removal of ended sessions and old counts of attempts, and the monthly usage counts.
 - Google: signs you in when you choose Google, under Google's own privacy policy.
 
 Your information is stored outside the Philippines, mainly in Singapore. GitHub, Google, Resend and Sentry may process it in other countries.
@@ -53,7 +53,8 @@ Your information is stored outside the Philippines, mainly in Singapore. GitHub,
 ## How long we keep it
 
 - Your account and your self analysis: until you delete your account.
-- Your sign-in records: until the session ends. When it ends because you log out, change, set or reset your password, or your account is suspended or deleted, its record is removed at once. A session that ends after 30 days without use is removed by a daily cleanup, usually within a day.
+- Your sign-in records: until the session ends. When it ends because you log out, change, set or reset your password, or your account is suspended or deleted, its record is removed at once. A session that ends after 29 to 30 days without use is removed by a daily cleanup, usually within a day.
+- Counts of attempts: once a day has passed since the last attempt, a daily cleanup removes the count, usually within two days of that attempt. Often it goes sooner: after its time limit (at most an hour) has passed, moonx removes it while counting new attempts of the same kind.
 - What you write in workspaces, with its change history: as long as the workspace exists, also after you delete your account (see below).
 - Server logs: 30 days.
 - Backups: a daily copy of the database, each kept for 30 days. If we ever restore the database to an earlier point, the copy from before the restore is also kept for 30 days.
@@ -76,7 +77,7 @@ moonx keeps its app files on your device so it opens fast and can tell you when 
 
 ## How we protect it
 
-All connections use encryption (HTTPS). Neon and Google Cloud encrypt the data they store for moonx. Passwords are stored only as hashes. Changing or resetting your password signs you out on your other devices. The backup and usage-count jobs read the database with a read-only account, and the backup job can only add files, never delete them. The job that removes ended sessions can see only when each session ends, not its IP address or browser information. If a security incident affects your information, we will tell you.
+All connections use encryption (HTTPS). Neon and Google Cloud encrypt the data they store for moonx. Passwords are stored only as hashes. Changing or resetting your password signs you out on your other devices. The backup and usage-count jobs read the database with a read-only account, and the backup job can only add files, never delete them. The daily cleanup job can only delete sessions that have ended and counts of attempts more than a day old. It cannot read them, so it never sees an IP address or browser information. If a security incident affects your information, we will tell you.
 
 ## Your rights
 

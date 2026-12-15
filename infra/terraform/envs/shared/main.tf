@@ -187,12 +187,12 @@ resource "google_billing_budget" "monthly" {
   # The currency must be the billing account's: the Budget API rejects any other.
   amount {
     specified_amount {
-      currency_code = "USD"
-      units         = "10"
+      currency_code = "JPY"
+      units         = "1500"
     }
   }
 
-  # SDD 11章: mail at $5 and $10.
+  # SDD 11章: mail at ¥750 and ¥1,500.
   threshold_rules {
     threshold_percent = 0.5
   }

@@ -19,7 +19,7 @@ variable "domain" {
 }
 
 variable "bootstrap" {
-  description = "True on the first apply, which creates only the secret containers, the service account and the avatar bucket; false creates Cloud Run and the domain mapping (ADR-015, 03_dev-setup.md 5.4 I)."
+  description = "True on the first apply, which creates the secret containers, the service account, the avatar bucket and its writer role; false also creates Cloud Run, the domain mapping, the request metrics and the API's grant of that role (ADR-015, 03_dev-setup.md 5.4 I)."
   type        = bool
 }
 
@@ -71,7 +71,7 @@ variable "web_sentry_dsn" {
 }
 
 variable "mail_allowlist" {
-  description = "MAIL_ALLOWLIST: the only addresses staging mails (ADR-013). Empty mails nobody."
+  description = "MAIL_ALLOWLIST: the only addresses staging mails (ADR-013). Empty mails nobody. Set in the uncommitted private.auto.tfvars (SDD 2章「インフラ管理」)."
   type        = list(string)
   default     = []
 

@@ -9,7 +9,7 @@ variable "project_id" {
 }
 
 variable "billing_account_id" {
-  description = "Billing account the project is linked to (gcloud billing accounts list). The budget lives on it."
+  description = "Billing account the project is linked to (gcloud billing accounts list). The budget lives on it. Set in the uncommitted private.auto.tfvars (SDD 2章「インフラ管理」)."
   type        = string
 
   validation {
@@ -19,7 +19,7 @@ variable "billing_account_id" {
 }
 
 variable "alert_email" {
-  description = "Mail address the alerts and budget notifications go to."
+  description = "Mail address the alerts and budget notifications go to. Set in the uncommitted private.auto.tfvars (SDD 2章「インフラ管理」)."
   type        = string
 
   validation {

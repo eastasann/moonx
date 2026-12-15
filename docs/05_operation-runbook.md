@@ -271,7 +271,7 @@ dig +short CNAME {DOMAIN}
 | 失敗 | 成功 | CNAME が `ghs.googlehosted.com.` でない・無い | Vercel の DNS のレコードが消えた・変わった | 3.10 |
 | 失敗 | 成功 | CNAME は正しく、証明書の条件が False | 証明書ができていない・更新に失敗した（DNS を変えた直後など） | DNS が正しいことを確かめて待つ（最大24時間）。直らなければ、Terraform でドメインマッピングを作り直す（`make infra-plan` で差分を確かめてから）。作り直しには Search Console の所有の確認が要る（3.10） |
 | 失敗 | 成功 | ドメインマッピングが無い | Terraform の外で消した | `make infra-plan ENV=production` で差分を確かめ、`make infra-apply ENV=production` |
-| 失敗 | 失敗（403） | — | Cloud Run が認証なしの呼び出しを受けない設定 | `gcloud run services get-iam-policy moonx-api-production --region=asia-southeast1` に `allUsers` の `roles/run.invoker` があるか。Terraform で直す |
+| 失敗 | 失敗（403） | — | Cloud Run が認証なしの呼び出しを受けない設定 | `gcloud run services describe moonx-api-production --region=asia-southeast1 --format=yaml \| grep invoker-iam-disabled` が `'true'` を返すか（起動元の IAM チェックを無効にしている。SDD ADR-004）。Terraform で直す |
 | 失敗 | 失敗 | — | API 側の問題 | 3.5・3.7 |
 
 ドメインマッピングは Google が Preview として出している機能で、遅延の問題から本番向けではないとしている（ADR-004。承知の上で選んだ）。遅さや不安定さが続くなら、ADR-004 の乗り換え先（ロードバランサ）をユーザーと相談する。
@@ -288,6 +288,7 @@ dig +short CNAME stg.{DOMAIN}                      # ghs.googlehosted.com.
 dig +short TXT dwnfrc.app | grep google-site-verification
 dig +short TXT resend._domainkey.{DOMAIN}
 dig +short MX send.{DOMAIN}
+dig +short CNAME rsend.{DOMAIN}
 dig +short TXT _dmarc.{DOMAIN}
 ```
 
@@ -386,7 +387,7 @@ Cloud Run はシークレットを起動のときに読む。値を変えたら�
 | `BETTER_AUTH_SECRET`（`moonx-{env}-better-auth-secret`） | **全員がログアウトする**（ホーム画面に追加した PWA も）。漏れたときだけ替える。先に BCDX の窓口へ知らせる |
 | `GOOGLE_CLIENT_SECRET`（`moonx-{env}-google-client-secret`） | 止まらない。Google のクライアントにシークレットを足す → 手順 1〜3 → Google 側で古いシークレットを無効にして消す |
 | `RESEND_API_KEY`（`moonx-{env}-resend-api-key`） | 止まらない。Resend で新しいキー → 手順 1〜3 → Resend で古いキーを消す |
-| `DATABASE_URL`・`DATABASE_URL_DIRECT`（Neon の所有者のロールのパスワード） | Neon でパスワードを替えると、古い接続文字列はすぐに使えない。替えたら直ちに `moonx-{env}-database-url`（手順 1）と、GitHub の環境 `{env}` の `DATABASE_URL_DIRECT`（`gh secret set DATABASE_URL_DIRECT --env {env}`。マイグレーション）を直し、手順 2。漏れたときは、続けて下の「漏れたときは DB の接続を切る」 |
+| `DATABASE_URL`・`DATABASE_URL_DIRECT`（Neon の所有者のロールのパスワード） | Neon でパスワードを替えると、古い接続文字列はすぐに使えない。替えたら直ちに `moonx-{env}-database-url`（手順 1）と、GitHub の環境 `{env}` の `DATABASE_URL_DIRECT`（`gh secret set DATABASE_URL_DIRECT --env {env}`。マイグレーション）を直し（どちらも `channel_binding=require` を外して入れる。SDD 2章「環境変数」の `DATABASE_URL`。取り出し方は 03 5.4 H・I）、手順 2。漏れたときは、続けて下の「漏れたときは DB の接続を切る」 |
 | production の読み取り専用のロールのパスワード（バックアップ） | 利用者には影響しない。下の「バックアップの読み取り専用のロールの入れ替え」。漏れたときは、続けて下の「漏れたときは DB の接続を切る」 |
 | 期限の切れた行を消すロールのパスワード（`moonx_cleanup`。環境ごと） | 利用者には影響しない。下の「期限の切れた行を消すロールの入れ替え」。漏れたときは、続けて下の「漏れたときは DB の接続を切る」 |
 
@@ -399,32 +400,40 @@ Cloud Run はシークレットを起動のときに読む。値を変えたら�
 **バックアップの読み取り専用のロールの入れ替え:**
 
 ```bash
-# 所有者のロールのパスワード（貼り付けて Enter。画面には出ない）。パスワードはコマンドの引数に出さない
-read -rs PGPASSWORD; export PGPASSWORD
+# パスワードは画面・コマンドの引数・シェルの履歴に出さない（03 5.4 E と同じ）
+P=<Neon のプロジェクトの ID>
+BRANCH=production   # 環境ごとのロールは、その環境のブランチ
+uri="$(neon connection-string $BRANCH --project-id $P --database-name moonx --role-name moonx_owner)"
+PGPASSWORD="${uri#*://*:}"; export PGPASSWORD="${PGPASSWORD%%@*}"   # 所有者のロールのパスワード（画面に出さない）
+host="${uri#*@}"; host="${host%%/*}"; unset uri
 ro_password="$(openssl rand -hex 24)"
-psql "postgresql://<所有者のロール>@<直接の接続のホスト>/moonx?sslmode=require" <<SQL
+psql -v ON_ERROR_STOP=1 "postgresql://moonx_owner@${host}/moonx?sslmode=require" <<SQL
 ALTER ROLE moonx_backup_ro WITH PASSWORD '${ro_password}';
 SQL
-echo "postgresql://moonx_backup_ro:${ro_password}@<直接の接続のホスト>/moonx?sslmode=require"
-unset ro_password PGPASSWORD
+printf '%s' "postgresql://moonx_backup_ro:${ro_password}@${host}/moonx?sslmode=require" \
+  | gh secret set DATABASE_URL_DIRECT --env production-backup
+unset ro_password PGPASSWORD host
 
-gh secret set DATABASE_URL_DIRECT --env production-backup   # 上の接続文字列を貼る
 gh workflow run db-backup.yml                               # 新しい値で取れることを確かめる（6.2。取った時刻の名前の別のファイルになり、前のファイルを上書きしない）
 ```
 
 **期限の切れた行を消すロールの入れ替え**（環境ごと。`TARGET` の環境のブランチの所有者のロールで行う）:
 
 ```bash
-TARGET=production   # staging のときは staging（接続のホストはその環境のブランチのもの）
-read -rs PGPASSWORD; export PGPASSWORD
+TARGET=production   # staging のときは staging
+P=<Neon のプロジェクトの ID>
+BRANCH=$TARGET
+uri="$(neon connection-string $BRANCH --project-id $P --database-name moonx --role-name moonx_owner)"
+PGPASSWORD="${uri#*://*:}"; export PGPASSWORD="${PGPASSWORD%%@*}"   # 所有者のロールのパスワード（画面に出さない）
+host="${uri#*@}"; host="${host%%/*}"; unset uri
 cleanup_password="$(openssl rand -hex 24)"
-psql "postgresql://<所有者のロール>@<直接の接続のホスト>/moonx?sslmode=require" <<SQL
+psql -v ON_ERROR_STOP=1 "postgresql://moonx_owner@${host}/moonx?sslmode=require" <<SQL
 ALTER ROLE moonx_cleanup WITH PASSWORD '${cleanup_password}';
 SQL
-echo "postgresql://moonx_cleanup:${cleanup_password}@<直接の接続のホスト>/moonx?sslmode=require"
-unset cleanup_password PGPASSWORD
+printf '%s' "postgresql://moonx_cleanup:${cleanup_password}@${host}/moonx?sslmode=require" \
+  | gh secret set DATABASE_URL_DIRECT --env $TARGET-db-cleanup
+unset cleanup_password PGPASSWORD host
 
-gh secret set DATABASE_URL_DIRECT --env $TARGET-db-cleanup   # 上の接続文字列を貼る
 gh workflow run db-cleanup.yml                               # 両方の環境のジョブが成功することを確かめる（6.1）
 ```
 
@@ -650,7 +659,7 @@ DB を過去の時点に戻すと、その時点より後に削除したアカ�
    make account-redelete IDS_FILE=redelete-ids.txt
    ```
 
-   production に繋いでいないブランチ（6.2 の切り替える前のブランチ、下の「行だけを戻すとき」のブランチ）に動かすときは、そのブランチのプール接続（Neon のコンソールの Connect）を貼り付けて渡す: `read -rs DATABASE_URL; export DATABASE_URL`、`make account-redelete IDS_FILE=redelete-ids.txt`、`unset DATABASE_URL`
+   production に繋いでいないブランチ（6.2 の切り替える前のブランチ、下の「行だけを戻すとき」のブランチ）に動かすときは、そのブランチのプール接続（`neon connection-string <ブランチ> --project-id <ID> --database-name moonx --role-name moonx_owner --pooled` か、Neon のコンソールの Connect。`channel_binding=require` は外す。SDD 2章「環境変数」の `DATABASE_URL`）を貼り付けて渡す: `read -rs DATABASE_URL; export DATABASE_URL`、`make account-redelete IDS_FILE=redelete-ids.txt`、`unset DATABASE_URL`
 
 3. 出力を確かめる。最初の行の `Database:` が、当て直す DB のホストと名前であること（違えば `DATABASE_URL` の上書きが効いておらず、手元の `.env` の DB に繋いでいる）。id ごとに1行で、`account deleted again`（消し直した）・`account already deleted, nothing changed`（戻した DB でも削除済みだった）・`address removed from the invitation again`（招待のメールを消し直した）・`invitation already without an address, nothing changed`・`invitation kept its address, accepted by account <id> that is not deleted`（戻した招待のリンクから、当て直す前に登録し直した人の招待）・`no such account or invitation, nothing changed`（戻した時点より後に作られたアカウント・招待）のどれか。`left without an Owner:` の後の id のワークスペースは、Owner のいないまま残る（design-spec 6.16。28 の Workspaces では Owner の無いワークスペースとして出る）。途中の id で止まったら（`Stopped at`）、原因を直して同じファイルでもう一度動かす（済んだ id は何も変わらない）
 4. 写真のファイルを、3.18 の 2〜4 で消す（どのアカウントも指していないファイルを消す手順。消し直したアカウントの写真が残っていても、戻した時点より後に上げて、戻した DB が指さなくなった写真も、ここで消える）
@@ -659,10 +668,33 @@ DB を過去の時点に戻すと、その時点より後に削除したアカ�
 **行だけを戻すとき**（5章の 2 と、5章の 3・6.2 の 5 で残した戻す前のブランチから行を取り出すとき）: ブランチの時点より後に削除したアカウントは、ブランチではまだ削除されていない。そのままブランチの行を戻すと、そのアカウントの行（招待のメールを含む）が削除の前の状態で戻るので、比べる前にブランチで当て直す。
 
 1. production で上の 1 の SQL を流して id を取る（この場合の「戻す前の状態の DB」は production）
-2. ブランチの時点より後に production にマイグレーションを当てていれば（5章の 3 と 6.2 の戻す前のブランチを30日のあいだに使うとき）、そのブランチそのものには当てない。戻す前のブランチは、戻した時点より後に書かれた行の唯一の写しで、04 4.1 の contract のマイグレーションは列や表を消す。Neon のコンソールの Branches で、そのブランチの今の状態から子のブランチを作り、子に当てる（production に出している版をチェックアウトし、子の直接の接続を `DATABASE_URL_DIRECT` に渡して `make db-migrate`。比べる行の形が、チェックアウトした版の DB と同じになる）。ここから 4 までの「ブランチ」は、子を作ったときは子のこと。この節の上の番号の 2・3（ターゲットを動かして出力を確かめる）を、ブランチのプール接続に対して行う。ブランチのそのアカウントと招待が U7 の後と同じ状態になる（写真の 4 は要らない。ブランチは写真のファイルを持たない）
+2. ブランチの時点より後に production にマイグレーションを当てていれば（5章の 3 と 6.2 の戻す前のブランチを30日のあいだに使うとき）、そのブランチそのものには当てない。戻す前のブランチは、戻した時点より後に書かれた行の唯一の写しで、04 4.1 の contract のマイグレーションは列や表を消す。Neon のコンソールの Branches で、そのブランチの今の状態から子のブランチを作り、子に当てる（production に出している版をチェックアウトし、子の直接の接続（`channel_binding=require` は外す）を `DATABASE_URL_DIRECT` に渡して `make db-migrate`。比べる行の形が、チェックアウトした版の DB と同じになる）。ここから 4 までの「ブランチ」は、子を作ったときは子のこと。この節の上の番号の 2・3（ターゲットを動かして出力を確かめる）を、ブランチのプール接続に対して行う。ブランチのそのアカウントと招待が U7 の後と同じ状態になる（写真の 4 は要らない。ブランチは写真のファイルを持たない）
 3. ブランチと production を比べ、必要な行だけを production に戻す。production で `status` が `deleted` の `users` の行と、`email` が null の `invitations` の行は、ブランチの行で上書きしない（削除の後の状態のため）
 4. 戻した後に、1 より後の削除を探す: production で 1 の SQL をもう一度流し、1 の時刻より後に U7 が 204 を返したアクセスログの `userId`（上の 1 の `gcloud logging read`）も足す。1 に無かった id（比べている間に削除されたアカウントと、メールを消した招待）があれば、その id でブランチに 2 の当て直しをもう一度行い、3 で戻した行をブランチともう一度比べて、違う行はブランチの行に合わせ、ブランチで消えた行は production からも消す
 5. id のファイルを消す。2 で子のブランチを作ったときは、子を消す（戻す前のブランチは30日目まで残す。5章の 3）
+
+**Neon のブランチの親子**（2026-12-15 に使い捨ての Neon のプロジェクトと staging で確かめた）: Neon のブランチは、元にしたブランチ（親）のデータを共有する写し（子）で、子のあるブランチは消せない（`cannot delete branch that has children`）。
+
+- production のブランチ（ほかのブランチを元にしない、プロジェクトの最初のブランチ）を自分の過去に戻すと（5章の 3）、戻す前の状態のブランチも、ほかのブランチを元にしないブランチとして残り、消せる。production の子の staging は、production の子のまま変わらない
+- staging のブランチ（production を元にしたブランチ）を自分の過去に戻すと、戻した後の staging が、戻す前の状態のブランチの子になる。staging があるかぎり、そのブランチは消せない。2026-12-15 の練習で残った `staging_before_restore_20261215` がそれで、中の DB は消し、ブランチだけを残す（消すには staging を作り直すしかなく、作り直さない。2026-12-15 のユーザーの決定。production に利用者のデータが入った後は、3.3 の 2 の「staging を production から作り直さない」により、このブランチは残り続ける）
+- Neon CLI の `neon branches create --parent <時刻>` は、時刻だけを渡すと、既定のブランチ（production）のその時点から作る。ほかのブランチのある時点から作るときは、Neon の API に `parent_id` と `parent_timestamp` を両方渡す（`neon api`。下の練習の 2）か、コンソールの Branches の Create branch で Parent を選び、Past data で時刻を選ぶ
+- `neon connection-string` で所有者の接続を取るときは `--role-name moonx_owner` を付ける（03 5.4 E）
+
+**staging での練習**（この節の当て直しを、本番の前に staging で通すとき）: staging のブランチそのものは戻さない（上のとおり、消せないブランチが残る）。戻す代わりに、過去の時点の staging から練習用のブランチを作り、その上で当て直し、終わったら消す。手順は上の「行だけを戻すとき」と同じ形になる。
+
+1. 時刻 `<T>`（UTC）を控える。`<T>` より前からあるアカウントと、`<T>` より後に作るアカウント（どちらも招待から作る。staging は `MAIL_ALLOWLIST` のメールあて）を U7 で消す。招待は `<T>` より前に出しておく（後から作ったアカウントあての招待のメールが、当て直しで消えることを確かめるため）
+2. staging の `<T>` の時点から練習用のブランチを作る。返ってくる JSON は接続文字列（パスワード入り）を含むので、そのまま画面に出さない
+
+   ```bash
+   P=<Neon のプロジェクトの ID>
+   STAGING=$(neon branches list --project-id $P --output json | bun -e 'console.log((await Bun.stdin.json()).find(b => b.name === "staging").id)')
+   neon api /projects/$P/branches -X POST \
+     -d "{\"branch\":{\"name\":\"drill-<日付>\",\"parent_id\":\"$STAGING\",\"parent_timestamp\":\"<T>\"},\"endpoints\":[{\"type\":\"read_write\"}]}" \
+     | bun -e 'const r = await Bun.stdin.json(); console.log(r.branch.name, r.branch.id, "on", r.branch.parent_id)'
+   ```
+
+3. 当て直す id を集める（この節の 1。「戻す前の状態の DB」は今の staging、アクセスログは `moonx-api-staging` で `<T>` 以後）。手元は staging に出している版（`deploy/staging/version` の SHA）をチェックアウトして `make install` した状態にし、練習用のブランチのプール接続で `make account-redelete` を動かし、出力を確かめる（この節の 2・3。`DATABASE_URL` は `neon connection-string drill-<日付> --project-id $P --database-name moonx --role-name moonx_owner --pooled` から `channel_binding=require` を外して渡す。SDD 2章「環境変数」の `DATABASE_URL`）。`<T>` より前からあるアカウントが `account deleted again`、後から作ったアカウントが `no such account or invitation, nothing changed`、その招待が `address removed from the invitation again` になる
+4. 練習用のブランチを消す（`neon branches delete drill-<日付> --project-id $P`。子が無いので消せる）。id のファイルも消す
 
 ### 外部のサービスの障害
 
@@ -763,7 +795,7 @@ rm ./restore.dump
 **本番に戻すとき（最後の手段）:** バックアップより後に書かれたデータは消える。
 
 1. 戻すバックアップを選ぶ（ふつうは一番新しいもの。上の「戻す練習」の `gcloud storage ls` の最後の行）。Neon で新しいブランチを作って `pg_restore` し、中身を確かめる。切り替える前に、そのブランチで、バックアップを取った時点より後の削除を当て直す（5章「戻した後にアカウントの削除を当て直す」の 1〜3。id は今の production のブランチから読む）
-2. そのブランチのプール接続を `moonx-production-database-url` に入れ（3.14 の手順 1）、直接の接続（所有者のロール）を GitHub の環境 `production` の `DATABASE_URL_DIRECT` に入れる（`gh secret set DATABASE_URL_DIRECT --env production`）
-3. そのブランチに読み取り専用のロールが無ければ 03 5.4 E の SQL で作る（あれば、パスワードを 3.14「バックアップの読み取り専用のロールの入れ替え」で新しくして、接続文字列を作る。ロールのパスワードは GitHub のシークレットの中にしか無く、読み出せない）。`pg_restore --no-privileges` では権限が戻らないので、すでにあるものへの権限を付ける SQL（03 5.4 E）も実行する。そのロールの直接の接続を GitHub の環境 `production-backup` の `DATABASE_URL_DIRECT` に入れる（`gh secret set DATABASE_URL_DIRECT --env production-backup`）。入れないと、次のバックアップは古いブランチを取る。期限の切れた行を消すロール `moonx_cleanup` も同じく、無ければ 03 5.4 K の SQL で作り（あれば権限を付ける SQL だけを流し、パスワードを 3.14「期限の切れた行を消すロールの入れ替え」で新しくする）、その接続を GitHub の環境 `production-db-cleanup` の `DATABASE_URL_DIRECT` に入れる（`gh secret set DATABASE_URL_DIRECT --env production-db-cleanup`）。入れないと、古いブランチの行を消し続ける
+2. そのブランチのプール接続を `moonx-production-database-url` に入れ（3.14 の手順 1）、直接の接続（所有者のロール）を GitHub の環境 `production` の `DATABASE_URL_DIRECT` に入れる（`gh secret set DATABASE_URL_DIRECT --env production`）。どちらも `channel_binding=require` を外して入れる（SDD 2章「環境変数」の `DATABASE_URL`。取り出し方は 03 5.4 H・I）
+3. そのブランチに読み取り専用のロールが無ければ 03 5.4 E の SQL で作る（03 のコマンドのブランチ名 `production` を、このブランチの名前に読み替える）（あれば、パスワードを 3.14「バックアップの読み取り専用のロールの入れ替え」で新しくして、接続文字列を作る。ロールのパスワードは GitHub のシークレットの中にしか無く、読み出せない）。`pg_restore --no-privileges` では権限が戻らないので、すでにあるものへの権限を付ける SQL（03 5.4 E）も実行する。そのロールの直接の接続を GitHub の環境 `production-backup` の `DATABASE_URL_DIRECT` に入れる（`gh secret set DATABASE_URL_DIRECT --env production-backup`）。入れないと、次のバックアップは古いブランチを取る。期限の切れた行を消すロール `moonx_cleanup` も同じく、無ければ 03 5.4 K の SQL で作り（あれば権限を付ける SQL だけを流し、パスワードを 3.14「期限の切れた行を消すロールの入れ替え」で新しくする）、その接続を GitHub の環境 `production-db-cleanup` の `DATABASE_URL_DIRECT` に入れる（`gh secret set DATABASE_URL_DIRECT --env production-db-cleanup`）。入れないと、古いブランチの行を消し続ける
 4. 新しいリビジョンを作る（3.14 の手順 2）。`gh workflow run db-backup.yml` で、新しいブランチからバックアップが取れることを、`gh workflow run db-cleanup.yml` で production のジョブが成功することを確かめる
 5. 1 と 4 のあいだに古いブランチで削除されたアカウントの分を当て直す。古い production のブランチ（4 の後は使われていない）で 5章「戻した後にアカウントの削除を当て直す」の 1 の SQL をもう一度流して id のファイルを作り直し、新しい production に対して同じ節の 2・3 を行う（1 で済んだ id は何も変わらない）。続けて同じ節の 4・5（写真のファイルと id のファイル）を行う。古い production のブランチは、確かめた後すぐには消さず、切り替えた日から30日目に消す（2026-11-28 のユーザーの決定。5章の 3 の戻す前のブランチと同じ。その後の削除は新しいブランチにだけ当たり、古いブランチには消したアカウントの個人情報が残る。消す日は記録の issue に書いておく）。そのあいだに古いブランチから行を取り出すときは、5章「戻した後にアカウントの削除を当て直す」の「行だけを戻すとき」の 1〜5 で行う（マイグレーションを当てるときは、古いブランチには当てず、子のブランチで行う。古いブランチは、行を戻し終えても30日目まで残す）

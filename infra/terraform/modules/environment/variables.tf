@@ -24,7 +24,7 @@ variable "mail_domain" {
 }
 
 variable "bootstrap" {
-  description = "True on the first apply: creates only the secret containers, the service account and the avatar bucket, not Cloud Run, the domain mapping or the request metrics (ADR-015)."
+  description = "True on the first apply: creates the secret containers, the service account, the avatar bucket and its writer role, not Cloud Run, the domain mapping, the request metrics or the API's grant of that role (ADR-015)."
   type        = bool
 }
 

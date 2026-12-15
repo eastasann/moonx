@@ -18,3 +18,7 @@ playwright-report/
 *.tfstate
 *.tfstate.*
 crash.log
+# Each env's private.auto.tfvars holds the values tied to a person (billing account, mail
+# addresses) and stays on the operator's machine; terraform.tfvars is committed (SDD 2章
+# 「インフラ管理」).
+infra/terraform/envs/*/private.auto.tfvars

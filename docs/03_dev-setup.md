@@ -202,7 +202,7 @@ CLOUDSDK_CONFIG=$HOME/.config/gcloud-moonx-adc gcloud auth application-default s
 export GOOGLE_APPLICATION_CREDENTIALS=$HOME/.config/gcloud-moonx-adc/application_default_credentials.json
 ```
 
-WSL2 で gcloud がブラウザを開けず、URL を出すだけのときは、ログインのコマンドの前に `BROWSER=explorer.exe` を付ける（URL を手で写さずに、Windows の既定のブラウザに渡す）。
+WSL2 などで gcloud がブラウザを開けないときは、ログインのコマンドに `--no-launch-browser` を付ける（gcloud が URL を出すので、ふだんのブラウザで開いてログインし、出たコードを端末に貼る）。
 
 Terraform は、組織のタグ `allUsersIngress`（5.4 B）を読む。`make infra-plan` を動かすアカウントには、組織でタグを読める権限（`roles/resourcemanager.tagViewer`）が要り、staging・production の `make infra-apply` には、さらにそのタグの値を付ける権限（`roles/resourcemanager.tagUser`）が要る（5.4 B で組織のポリシーを入れたアカウントには、どちらも付いている）。
 

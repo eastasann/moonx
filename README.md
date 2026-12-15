@@ -1,12 +1,12 @@
 # moonx
 
-地方で地元ビジネスを始めたい人が、自己分析からアイデア検証、ビジネスプランまでを、スマホと Web で迷わず進められる起業検討アプリ。
+A startup-planning app for people who want to start a local business in a regional area: it takes them from self-analysis through idea validation to a business plan, on phone and web, without getting lost.
 
-このファイルは入口だけを持つ。仕様・手順・コマンドの説明は `docs/` にあり、食い違ったら `docs/` が正。
+This file is only the entry point. Specifications, procedures and command descriptions live in `docs/` (written in Japanese), and `docs/` wins when the two disagree.
 
-- 全体の入口: [docs/README.md](docs/README.md)（読み順・ドキュメントの一覧・どの事実をどの文書が持つか）
-- 手元で動かす: [docs/03_dev-setup.md](docs/03_dev-setup.md)
-- コマンド: [Makefile](Makefile)（各ターゲットの説明は [SDD 2章「make ターゲット」](docs/02-01_system-design-doc.md#make-ターゲット)）
-- リリースとロールバック: [docs/04_deployment-procedure.md](docs/04_deployment-procedure.md)
-- 運用と障害の対処: [docs/05_operation-runbook.md](docs/05_operation-runbook.md)
-- コーディングエージェント向けの決まり: [CLAUDE.md](CLAUDE.md)（[AGENTS.md](AGENTS.md) はそのリンク）
+- Start here: [docs/README.md](docs/README.md) (reading order, the list of documents, and which document owns which fact)
+- Run it locally: [docs/03_dev-setup.md](docs/03_dev-setup.md)
+- Commands: [Makefile](Makefile) (each target is described in [SDD chapter 2, "make ターゲット"](docs/02-01_system-design-doc.md#make-ターゲット))
+- Releases and rollbacks: [docs/04_deployment-procedure.md](docs/04_deployment-procedure.md)
+- Operations and incident handling: [docs/05_operation-runbook.md](docs/05_operation-runbook.md)
+- Rules for coding agents: [CLAUDE.md](CLAUDE.md) ([AGENTS.md](AGENTS.md) links to it)

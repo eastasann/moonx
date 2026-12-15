@@ -3767,6 +3767,39 @@ staging で 04 6章のチェックリストがすべて通り、上の 4・5 の
 
 ---
 
+## Step 43b: CI で時々落ちる2つのテスト
+
+Status:
+
+```
+main の CI（ci.yml・build.yml）で、変更と関係なく時々落ちるテストが2つある。原因を突き止めて直してください。
+手元では再現していない（下の「分かっていること」）ので、まず、次に落ちたときにどこで止まったかがログで分かるようにする。
+
+参照:
+- packages/db/src/test-database.ts・test-database.test.ts（recreateTestDatabase）
+- apps/web/src/screens/PitchDeck.test.tsx
+- docs/03_dev-setup.md 7章（テスト実行）
+
+分かっていること（2026-12-15 の時点）:
+- packages/db/src/test-database.test.ts の「recreateTestDatabase > creates the database when it does not exist, then empties it on the
+  next run」が、GitHub の runner で上限まで止まって落ちた: build.yml の実行 49493747914（84e15a3。上限は60秒。失敗したジョブを
+  動かし直して通った）と、PR #13 の ci.yml の1回目（edfb16c。当時の上限は Bun の既定の5秒）。ふだんは1秒かからないので、遅いのでは
+  なく何かを待って止まっている。手元（WSL2・Docker の PostgreSQL 17）では、このテストだけを Bun 1.4.4 で15回・1.4.2（package.json の
+  版。CI と同じ）で20回、make test-api の全体（1242件）を1回動かして、一度も止まらなかった。テストは、2回目の recreateTestDatabase
+  （DROP DATABASE ... WITH (FORCE) と CREATE DATABASE）の間、接続 before を開いたままにし、その後で before.close() を呼ぶ
+- apps/web/src/screens/PitchDeck.test.tsx の「23 Pitch Deck (design-spec 6.14) > offline, Download PDF and a failure's Retry cannot be
+  pressed; back online they can」が、build.yml の実行 49495599971（13ba056）で「expected [ ... ] to have a length of 2 but got 3」
+  （記録したリクエストが1つ多い）で落ちた。手元では単独で通る
+
+やること:
+1. 次に落ちたとき、止まった・数が合わなかった場所がログで分かるようにする（recreateTestDatabase のテストでは段ごとの時刻と、
+   止まった段。PitchDeck のテストでは、落ちたときに記録したリクエストの中身）
+2. 原因が分かったら直す。上限を延ばしたり、テストを飛ばしたりして症状だけを消さない（CLAUDE.md「場当たり的な修正をしない」）
+3. 1 を入れても原因が分かるまで閉じられないときは、Status を blocked にし、何を待っているか（次に落ちたときのログ）を書く
+
+2つのテストが落ちる原因が分かって直り、ci.yml と build.yml で通っている状態をゴールとする。
+```
+
 ## Step 44: production に公開する
 
 Status:

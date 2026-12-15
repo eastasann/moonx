@@ -1,5 +1,5 @@
 import type { IdeaDetail, Me, Workspace } from "@moonx/schemas";
-import type { Page } from "@playwright/test";
+import type { Page, Request } from "@playwright/test";
 import { WEB_ORIGIN } from "./env";
 import {
   type Account,
@@ -112,6 +112,40 @@ async function createIdea(page: Page, workspaceId: string, name: string) {
   return (await created.json()) as IdeaDetail;
 }
 
+/**
+ * Follows the page's requests from now on; `quiet` resolves once none has been in flight
+ * for 500 ms, the window of Playwright's own networkidle. waitForLoadState("networkidle")
+ * cannot serve: it resolves at once when the page was quiet at any earlier moment, as it
+ * was before the reads it should wait for began. A timeout names the requests still open.
+ */
+function trackRequests(page: Page) {
+  const pending = new Set<Request>();
+  let changedAt = Date.now();
+  page.on("request", (request) => {
+    pending.add(request);
+    changedAt = Date.now();
+  });
+  const ended = (request: Request) => {
+    pending.delete(request);
+    changedAt = Date.now();
+  };
+  page.on("requestfinished", ended);
+  page.on("requestfailed", ended);
+  return {
+    quiet: () =>
+      expect
+        .poll(
+          () => {
+            if (pending.size > 0) return [...pending].map((r) => r.url());
+            const quietFor = Date.now() - changedAt;
+            return quietFor >= 500 ? [] : [`quiet for only ${quietFor} ms`];
+          },
+          { intervals: [100] },
+        )
+        .toEqual([]),
+  };
+}
+
 /** Ends the page's session on the server's side, as another tab's Log out would. */
 async function signOutBehind(page: Page) {
   const signedOut = await page.request.post("/api/auth/sign-out", {
@@ -208,13 +242,23 @@ test.describe("on a desktop", () => {
     account,
   }) => {
     const personal = personalOf(await signIn(account.email, account.password));
+    const requests = trackRequests(page);
     await page.goto(`/w/${personal.id}`);
     await expect(
       page.getByRole("heading", { level: 1, name: personal.name }),
     ).toBeVisible();
-    // A read or the record of the workspace last opened (U2) still on its way would
-    // meet the ended session first and leave for 2 before the move this test makes.
-    await page.waitForLoadState("networkidle");
+    // A request still on its way would meet the ended session first and leave for 2
+    // before the move this test makes: the record of the workspace last opened (U2), sent
+    // from an effect after the workspace is drawn, and the lists the page reads again once
+    // it succeeds (api.ts onWrite). The server holding the record shows U2 has gone out;
+    // the quiet then covers the reads it sets off.
+    await expect
+      .poll(async () => {
+        const me = await page.request.get("/api/v1/me");
+        return ((await me.json()) as Me).lastWorkspaceId;
+      })
+      .toBe(personal.id);
+    await requests.quiet();
     await signOutBehind(page);
     const ideas = `/w/${personal.id}/ideas`;
 

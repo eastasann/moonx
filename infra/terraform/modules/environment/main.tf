@@ -66,12 +66,36 @@ resource "google_storage_bucket" "avatars" {
   }
 }
 
+data "google_project" "this" {}
+
+# The organization lets IAM roles go only to its own accounts (iam.allowedPolicyMemberDomains),
+# except on resources carrying this tag. The tag and that exception are set by hand on the
+# organization (03_dev-setup.md 5.4 B), outside this project's state.
+data "google_tags_tag_key" "all_users_ingress" {
+  parent     = "organizations/${data.google_project.this.org_id}"
+  short_name = "allUsersIngress"
+}
+
+data "google_tags_tag_value" "all_users_ingress" {
+  parent     = data.google_tags_tag_key.all_users_ingress.id
+  short_name = "True"
+}
+
+resource "google_tags_location_tag_binding" "avatars_public" {
+  parent    = "//storage.googleapis.com/projects/_/buckets/${google_storage_bucket.avatars.name}"
+  tag_value = data.google_tags_tag_value.all_users_ingress.id
+  location  = local.region
+}
+
 # ADR-024: anyone may read an object, nobody may list. roles/storage.objectViewer would
 # also allow listing and defeat the unguessable random names.
 resource "google_storage_bucket_iam_member" "avatars_public" {
   bucket = google_storage_bucket.avatars.name
   role   = "roles/storage.legacyObjectReader"
   member = "allUsers"
+
+  # Without the tag the organization policy rejects allUsers.
+  depends_on = [google_tags_location_tag_binding.avatars_public]
 }
 
 # ADR-024: the API uploads to random names (uploadType=media) and deletes by name, nothing else.
@@ -81,7 +105,12 @@ resource "google_project_iam_custom_role" "avatar_writer" {
   permissions = ["storage.objects.create", "storage.objects.delete"]
 }
 
+# Granted in the second apply: a custom role just created is not yet usable on a bucket
+# ("does not exist in the resource's hierarchy"), and only Cloud Run, made in that apply,
+# writes here.
 resource "google_storage_bucket_iam_member" "avatars_runtime" {
+  count = var.bootstrap ? 0 : 1
+
   bucket = google_storage_bucket.avatars.name
   role   = google_project_iam_custom_role.avatar_writer.id
   member = google_service_account.runtime.member
@@ -93,6 +122,11 @@ resource "google_cloud_run_v2_service" "api" {
   name     = local.service_name
   location = local.region
   ingress  = "INGRESS_TRAFFIC_ALL"
+
+  # ADR-004: anyone may call it. The organization lets roles go only to its own accounts
+  # (iam.allowedPolicyMemberDomains), so allUsers cannot hold roles/run.invoker; Cloud Run
+  # skips the invoker check instead.
+  invoker_iam_disabled = true
 
   # ADR-007
   template {
@@ -216,18 +250,12 @@ resource "google_cloud_run_v2_service" "api" {
     }
   }
 
-  # The first revision reads the secrets as it starts.
-  depends_on = [google_secret_manager_secret_iam_member.runtime]
-}
-
-# ADR-004: Cloud Run has no IAM authentication.
-resource "google_cloud_run_v2_service_iam_member" "public_invoker" {
-  count = var.bootstrap ? 0 : 1
-
-  name     = google_cloud_run_v2_service.api[0].name
-  location = google_cloud_run_v2_service.api[0].location
-  role     = "roles/run.invoker"
-  member   = "allUsers"
+  # The first revision reads the secrets as it starts, and must be able to store photos
+  # once it serves: a grant that fails stops the apply before the service exists.
+  depends_on = [
+    google_secret_manager_secret_iam_member.runtime,
+    google_storage_bucket_iam_member.avatars_runtime,
+  ]
 }
 
 # deploy.yml runs gcloud run deploy as the deploy account, and a revision runs as the

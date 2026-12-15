@@ -3697,7 +3697,7 @@ make lint・make test・make test-e2e・make typecheck・make doc-lint、3つの
 
 ## Step 43: staging に公開する
 
-Status:
+Status: done 2026-12-15
 
 ```
 docs/03_dev-setup.md 5.4 のチェックリストに沿って、staging に Web を公開してください。
@@ -3731,11 +3731,12 @@ docs/03_dev-setup.md 5.4 のチェックリストに沿って、staging に Web 
    --freshness=1h が何も返さず、その語・メール・トークンで探しても（gcloud logging read '"<語>"' --freshness=1h）staging のどのログにも
    当たらないこと。同じリクエストのアプリのアクセスログ（jsonPayload.message="request"。route はルートの型でクエリを持たない）は
    残っていること）、Cloud Trace の API が止まっていて（03 5.4 B）トレースが残っていないこと、
-   DB を戻した後の削除の当て直し（Step 42c。05 5章「戻した後にアカウントの削除を当て直す」を staging の名前に読み替える）: 時刻を控え、その後に
-   招待から1つアカウントを作り、前からあるアカウントと合わせて U7 で消し、Neon の復元で staging のブランチを控えた時刻に戻して、戻す前の状態のブランチが残ること、
-   05 の SQL とアクセスログで id が集まること、make account-redelete が staging のプール接続で通り、前からあるアカウントが消し直され、
-   後から作ったアカウントあての招待のメールが消えること、当て直した後に戻す前のブランチを消せること（05 5章の 3 の30日の
-   決まりの例外として、30日を待たずに消す。staging には利用者のデータが無く、練習の後に残す理由が無い）、
+   DB を戻した後の削除の当て直し（Step 42c。05 5章「戻した後にアカウントの削除を当て直す」の「staging での練習」）: 時刻を控え、その後に
+   招待から1つアカウントを作り、前からあるアカウントと合わせて U7 で消し、控えた時刻の staging から練習用のブランチを作って（staging のブランチ
+   そのものは戻さない。戻すと、戻す前の状態のブランチが staging の下に残って消せなくなる。2026-12-15 に確かめた）、
+   05 の SQL とアクセスログで id が集まること、make account-redelete が練習用のブランチのプール接続で通り、前からあるアカウントが消し直され、
+   後から作ったアカウントあての招待のメールが消えること、当て直した後に練習用のブランチを消せること。production のブランチを丸ごと戻す
+   やり方（05 5章の 3）で戻す前のブランチを消せることは、使い捨ての Neon のプロジェクトで確かめる（staging は production と作られ方が違う）、
    staging の2つのログベースの指標（Step 42d。SDD 11章）: 05 4章「Cloud Monitoring（リクエストの件数）」のコマンドを staging の名前で
    動かし、moonx-api-staging-requests に件数が出ること（5xx が無ければ moonx-api-staging-5xx は何も出さない）、
    期限の切れた行の削除（Step 42d・42e。ADR-032）: 03 5.4 K のロール moonx_cleanup と GitHub の環境

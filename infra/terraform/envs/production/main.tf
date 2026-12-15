@@ -23,8 +23,8 @@ data "google_monitoring_notification_channel" "alerts" {
   type         = "email"
 }
 
-# Alerts are for production only (SDD 11章). The first apply creates only the secrets,
-# the service account and the bucket (ADR-015).
+# Alerts are for production only (SDD 11章). Like Cloud Run, they come with the second
+# apply (bootstrap = false. ADR-015).
 module "monitoring" {
   source = "../../modules/monitoring"
   count  = var.bootstrap ? 0 : 1

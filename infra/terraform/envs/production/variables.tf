@@ -19,7 +19,7 @@ variable "domain" {
 }
 
 variable "bootstrap" {
-  description = "True on the first apply, which creates only the secret containers, the service account and the avatar bucket; false creates Cloud Run and the domain mapping (ADR-015, 03_dev-setup.md 5.4 I)."
+  description = "True on the first apply, which creates the secret containers, the service account, the avatar bucket and its writer role; false also creates Cloud Run, the domain mapping, the request metrics, the API's grant of that role and the alerts (ADR-015, 03_dev-setup.md 5.4 I)."
   type        = bool
 }
 

@@ -170,6 +170,25 @@ describe("registerServiceWorker (ADR-031)", () => {
     expect(reported).not.toHaveBeenCalled();
   });
 
+  test("a browser whose register() gives back nothing (a crawler's stub) is left alone", async () => {
+    const sentry = await import("./sentry");
+    const reported = vi.spyOn(sentry, "reportError").mockReturnValue(null);
+    const pwa = await loadPwa();
+    const fake = fakeHost({ controlled: false });
+    // Playwright's serviceWorkers: "block" replaces register() with this.
+    fake.container.register.mockResolvedValueOnce(
+      undefined as unknown as FakeRegistration,
+    );
+
+    await expect(pwa.registerServiceWorker(fake.host)).resolves.toBeUndefined();
+
+    expect(reported).not.toHaveBeenCalled();
+    expect(fake.intervals).toHaveLength(0);
+    expect(renderHook(() => pwa.useNewVersion()).result.current.isShown).toBe(
+      false,
+    );
+  });
+
   test("never moves to a new version on its own", async () => {
     const { fake } = await started(true);
 

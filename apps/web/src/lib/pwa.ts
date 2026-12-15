@@ -99,9 +99,9 @@ export async function registerServiceWorker(
     }
   });
 
-  let registration: ServiceWorkerRegistration;
+  let registered: ServiceWorkerRegistration | undefined;
   try {
-    registration = await container.register("/sw.js", { scope: "/" });
+    registered = await container.register("/sw.js", { scope: "/" });
   } catch (error) {
     // The page works without it, only with nothing to show offline. A deploy whose
     // /sw.js fails is worth knowing about; a browser set to refuse service workers
@@ -111,6 +111,11 @@ export async function registerServiceWorker(
     }
     return;
   }
+  // Some automated browsers swap register() for a stub that gives back nothing
+  // (Playwright's serviceWorkers: "block", used by crawlers that load the site): there is
+  // no worker, as in a browser that refuses them, and nothing to report.
+  if (!registered) return;
+  const registration = registered;
   worker = { registration, reloadOnTakeover: false };
   hadActive ||= registration.active !== null;
 

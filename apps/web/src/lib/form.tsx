@@ -9,7 +9,13 @@ import {
   TextField,
   type TextFieldProps,
 } from "@moonx/ui-web";
-import { createFormHook, createFormHookContexts } from "@tanstack/react-form";
+import {
+  type AnyFormApi,
+  createFormHook,
+  createFormHookContexts,
+  FieldApi,
+  isStandardSchemaValidator,
+} from "@tanstack/react-form";
 import { useCallback, useRef, useState } from "react";
 import type { z } from "zod";
 import { ApiError } from "./api";
@@ -133,6 +139,50 @@ function SubmitButton({
       )}
     </form.Subscribe>
   );
+}
+
+/** What resetAsDrawn uses of a form, so that a form of any values can be passed. */
+type SentForm = Pick<AnyFormApi, "reset" | "fieldInfo" | "validateSync"> & {
+  options: { validators?: { onMount?: unknown } };
+};
+
+/**
+ * Empties a form once it has been sent, as `reset()` does, and checks it again as when it
+ * was first drawn: its own onMount check and each field's. `reset()` also clears what
+ * those found, and they run only when the form or a field is drawn: left so, a required
+ * field emptied would let the submit button be pressed. The fields stay untouched, so no
+ * reason shows under them.
+ *
+ * The submit button that sent the form can then no longer be pressed, and the focus on it
+ * would fall to the page: so if the focus is in the form `formElementId` names, or
+ * nowhere, it goes to the form's first field, ready for the next entry (design-spec 6.16,
+ * 4's password and 9's invitation). Focus the user took elsewhere meanwhile stays there.
+ */
+export function resetAsDrawn(form: SentForm, formElementId: string): void {
+  const element = document.getElementById(formElementId);
+  const active = document.activeElement;
+  const focusIsHere =
+    element !== null &&
+    (active === null || active === document.body || element.contains(active));
+  form.reset();
+  for (const info of Object.values(form.fieldInfo)) {
+    // The form types its fields loosely; the ones useAppForm draws are FieldApi.
+    const field = info?.instance;
+    if (!(field instanceof FieldApi)) continue;
+    const onMount = field.options.validators?.onMount;
+    if (onMount == null) continue;
+    field.setErrorMap({
+      onMount: isStandardSchemaValidator(onMount)
+        ? field.parseValueWithSchema(onMount)
+        : onMount({ value: field.state.value, fieldApi: field }),
+    });
+  }
+  if (form.options.validators?.onMount != null) form.validateSync("mount");
+  if (focusIsHere) {
+    element
+      .querySelector<HTMLElement>("input:not([type=hidden]), textarea")
+      ?.focus();
+  }
 }
 
 /**

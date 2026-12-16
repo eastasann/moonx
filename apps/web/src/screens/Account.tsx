@@ -58,7 +58,7 @@ import { ApiError, api, unwrap } from "../lib/api";
 import { changePassword, continueWithGoogle } from "../lib/auth";
 import type { SaveTarget } from "../lib/autosave";
 import { useAutosave } from "../lib/autosave-react";
-import { useAppForm, useOneAtATime } from "../lib/form";
+import { resetAsDrawn, useAppForm, useOneAtATime } from "../lib/form";
 import { ruleErrorOf } from "../lib/input-issues";
 import { settingsHref } from "../lib/links";
 import { useIsOnline } from "../lib/online";
@@ -448,7 +448,7 @@ function ChangePasswordForm() {
           else setFailure(cause);
           return;
         }
-        formApi.reset();
+        resetAsDrawn(formApi, formId);
         changed();
       }),
   });

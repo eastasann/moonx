@@ -43,7 +43,7 @@ import {
 } from "@tanstack/react-query";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
-import { type ReactNode, useMemo, useRef, useState } from "react";
+import { type ReactNode, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useFailureOnceClosed } from "../components/ideaActions";
 import { LeaveWorkspaceDialog } from "../components/LeaveWorkspaceDialog";
@@ -65,7 +65,12 @@ import {
 } from "../components/workspace";
 import { ApiError, api, inPath, unwrap } from "../lib/api";
 import type { SaveTarget } from "../lib/autosave";
-import { useAppForm, useOneAtATime, useRejectedFields } from "../lib/form";
+import {
+  resetAsDrawn,
+  useAppForm,
+  useOneAtATime,
+  useRejectedFields,
+} from "../lib/form";
 import { ruleErrorOf } from "../lib/input-issues";
 import { settingsHref } from "../lib/links";
 import { useIsMounted } from "../lib/mounted";
@@ -942,6 +947,7 @@ function InviteForm({
   const rejections = useRejectedFields(["email"] as const);
   const oneAtATime = useOneAtATime();
   const sendThrough = useSendThrough();
+  const formId = useId();
   const post = (input: { email: string; role: Role }) =>
     sendThrough(() =>
       unwrap(
@@ -987,7 +993,7 @@ function InviteForm({
           }
           return;
         }
-        formApi.reset();
+        resetAsDrawn(formApi, formId);
         await sent(input.email);
       }),
   });
@@ -1002,6 +1008,7 @@ function InviteForm({
     <Stack gap="space-200">
       <form.AppForm>
         <Form
+          id={formId}
           aria-label={t("settings:workspace.invitations.title")}
           onSubmit={() => void form.handleSubmit()}
         >

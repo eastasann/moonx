@@ -271,6 +271,48 @@ describe("9 Workspace Settings (design-spec 6.16)", () => {
     );
   });
 
+  test("Send invitation: once sent, the form is as first drawn, and the next one goes the same way (6.16)", async () => {
+    const user = userEvent.setup();
+    const posted: unknown[] = [];
+    settingsApi({
+      invitations: [],
+      answer: ({ method, path, body }) => {
+        if (method !== "POST" || path !== invitationsPath) return undefined;
+        posted.push(body);
+        return Response.json({ invitation: pending }, { status: 201 });
+      },
+    });
+    renderApp(base);
+    const send = await screen.findByRole("button", { name: "Send invitation" });
+    const email = screen.getByRole("textbox", { name: "Email to invite" });
+    const role = screen.getByRole("button", { name: /Role of the invited/ });
+    await user.type(email, "new.viewer@bcdx.example");
+    await user.click(role);
+    await user.click(await screen.findByRole("option", { name: "Viewer" }));
+    await waitFor(() => expect(send.hasAttribute("disabled")).toBe(false));
+    await toastAfter("Invitation sent to new.viewer@bcdx.example", () =>
+      user.click(send),
+    );
+    expect((email as HTMLInputElement).value).toBe("");
+    expect(role.textContent).toContain("Member");
+    expect(send.hasAttribute("disabled")).toBe(true);
+    // Emptied, not left: no reason shows under the field.
+    expect(email.getAttribute("aria-invalid")).toBeNull();
+    // The button that sent it can no longer be pressed: the focus goes to the email.
+    expect(document.activeElement).toBe(email);
+
+    await user.keyboard("second@bcdx.example");
+    await waitFor(() => expect(send.hasAttribute("disabled")).toBe(false));
+    await toastAfter("Invitation sent to second@bcdx.example", () =>
+      user.click(send),
+    );
+    expect(posted).toEqual([
+      { email: "new.viewer@bcdx.example", role: "viewer" },
+      { email: "second@bcdx.example", role: "member" },
+    ]);
+    expect(send.hasAttribute("disabled")).toBe(true);
+  });
+
   test("an address of a member says so", async () => {
     const user = userEvent.setup();
     settingsApi({

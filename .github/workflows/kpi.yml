@@ -46,5 +46,3 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
         env:
           DATABASE_URL_DIRECT: ${{ secrets.DATABASE_URL_DIRECT }}
-          # The workspace kept for the post-deploy checks, left out of every count (03 5.4 K).
-          CHECK_WORKSPACE_ID: ${{ vars.CHECK_WORKSPACE_ID }}

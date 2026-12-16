@@ -278,10 +278,9 @@ DIRECT_URL_WITHOUT_PASSWORD = url="$$DATABASE_URL_DIRECT"; \
 
 kpi:
 	$(call require-env,staging production)
-	$(if $(CHECK_WORKSPACE_ID),,$(error CHECK_WORKSPACE_ID is required: the ID of the workspace kept for the post-deploy checks (03_dev-setup.md 5.4 K)))
 	set -o errexit; $(DIRECT_URL_WITHOUT_PASSWORD); \
 	psql "$$url" --no-psqlrc --quiet --set=ON_ERROR_STOP=1 \
-		--set=check_workspace_id="$$CHECK_WORKSPACE_ID" --file=packages/db/queries/kpi.sql
+		--file=packages/db/queries/kpi.sql
 
 # SDD 7.2「個人情報」: once a day (db-cleanup.yml, ADR-032), the sessions that expired
 # unused go with their IP and user agent, and so do the rate_limits rows past

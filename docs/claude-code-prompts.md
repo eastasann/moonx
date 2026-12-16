@@ -3802,7 +3802,7 @@ main の CI（ci.yml・build.yml）で、変更と関係なく時々落ちるテ
 
 ## Step 44: production に公開する
 
-Status:
+Status: done 2026-12-16
 
 ```
 staging で確かめた版を production に公開してください。ユーザーの操作が要る（GitHub の環境 production の承認・シークレットの値の入力）。
@@ -3828,8 +3828,10 @@ staging で確かめた版を production に公開してください。ユーザ
 5. db-backup.yml を手で1回動かし、バックアップができることを確かめる（05 6.2）。03 5.4 K の production の期限の切れた行を
    消すロールと GitHub の環境 production-db-cleanup のシークレットを入れた後で、db-cleanup.yml を手で1回動かし、
    両方の環境のジョブが成功することを確かめる（ADR-032）
-6. CHECK_WORKSPACE_ID を GitHub の環境 production-backup に入れた後で、kpi.yml を手で1回動かし、成功して実行の要約に件数の表が
-   出ることを確かめる（03 5.4 K。db-backup.yml と同じ形）
+6. kpi.yml を手で1回動かし、成功して実行の要約に件数の表が出ることを確かめる（03 5.4 K。db-backup.yml と同じ形）。
+   production の確認はデータを書かないので、確認用のワークスペースは作らず、KPI から外すものも無い（04 6章・SDD 11章）。
+   このステップの PR をマージした後で、GitHub の環境 production-backup に残っている変数 CHECK_WORKSPACE_ID を消し
+   （04 4.1。main の kpi.yml がもう読まないことを確かめてから）、kpi.yml をもう一度動かして成功を確かめる
 7. Cloud Run のリクエストのログを保存しない production でも、エラー率のアラートのログベースの指標に件数が出ることを確かめる（Step 42b。
    ユーザーが定義したログベースの指標は除外したログも数える。SDD 11章）: 05 4章「Cloud Monitoring（リクエストの件数）」のコマンドを、
    filter を moonx-api-production-requests にして動かし、3 の確認の後で件数が出ること

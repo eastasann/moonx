@@ -174,7 +174,6 @@ e2e（`make test-e2e`）は、開発サーバーと別に API（ポート 3100�
 |---|---|---|
 | `GCP_WORKLOAD_IDENTITY_PROVIDER` / `GCP_DEPLOY_SERVICE_ACCOUNT`（変数） | リポジトリ | Workload Identity Federation で Google Cloud に入る（鍵を置かない。`main` で動くワークフローだけが入れる。ADR-027）。`build.yml` のイメージの push、各環境のデプロイとデプロイの記録の書き込み（ADR-016）、`db-backup.yml` のバックアップのバケットへの書き込みが使う |
 | `SENTRY_AUTH_TOKEN`（シークレット） | リポジトリ | ソースマップのアップロード（Web と API。`make build-api-image` が上げる。04_deployment-procedure.md 2章） |
-| `CHECK_WORKSPACE_ID`（変数） | `production-backup` | KPI の集計（`make kpi`）から外す、デプロイ後の確認専用のワークスペース（03_dev-setup.md 5.4 K）の ID（11章「KPI の数え方」） |
 | `DATABASE_URL_DIRECT`（シークレット） | `staging` / `production`（マイグレーション）、`production-backup`（バックアップと KPI の集計。production の読み取り専用のロール `moonx_backup_ro` の接続文字列）、`staging-db-cleanup` / `production-db-cleanup`（期限の切れた行の削除。その環境のブランチのロール `moonx_cleanup` の接続文字列） | マイグレーション、バックアップ、KPI の集計（11章）、期限の切れた行の削除（ADR-032） |
 
 ### make ターゲット
@@ -204,7 +203,7 @@ e2e（`make test-e2e`）は、開発サーバーと別に API（ポート 3100�
 | `db-studio` | Drizzle Studio |
 | `tokens` | `docs/06_design-tokens.json` から `packages/ui-tokens` を生成する（テーマと、PWA のアイコン・マニフェスト。ADR-018・ADR-031） |
 | `openapi` | API の OpenAPI 仕様を `apps/api/openapi.json` に書き出す。API を変えたら作り直してコミットする。CI（`ci.yml`）が作り直して差分が無いことを確かめる（`tokens` と同じ扱い。04_deployment-procedure.md 2章） |
-| `kpi ENV=...` | `packages/db/queries/kpi.sql`（件数だけを数え、回答の中身は読まない）を `DATABASE_URL_DIRECT` の DB に流し、件数の表を出す（CI では実行の要約に書く）。書き込まないので、読み取り専用の接続で足りる。デプロイ後の確認専用のワークスペースの ID を環境変数 `CHECK_WORKSPACE_ID` で受け取り、そのワークスペースの行を数えない（空・UUID でないときは止まる。staging で動かすときの値は 03_dev-setup.md 5.4 K）。`kpi.yml` が production の読み取り専用のロールの接続で使う（11章「KPI の数え方」）。接続のパスワードは psql の引数に出さない（コマンドの引数は、同じ機械のほかの利用者からも見える）: `DATABASE_URL_DIRECT` の `user:password@` からパスワードを外した URL を渡し、パスワードは libpq の環境変数 `PGPASSWORD` で渡す（パーセントエンコードを戻した値。`DATABASE_URL_DIRECT` がすでに環境変数にあるので、環境に出る範囲は変わらない）。`postgres://`・`postgresql://` の URL でない接続文字列（key=value の形）と、パスワードがほかの所に残る URL（`password` のパラメーターを持つ。名前をパーセントエンコードしたものも同じ。パスワードの `/`・`?`・`#`・`@` をエンコードしていないので `user:password@` が外れない）では止まる |
+| `kpi ENV=...` | `packages/db/queries/kpi.sql`（件数だけを数え、回答の中身は読まない）を `DATABASE_URL_DIRECT` の DB に流し、件数の表を出す（CI では実行の要約に書く）。書き込まないので、読み取り専用の接続で足りる。`kpi.yml` が production の読み取り専用のロールの接続で使う（11章「KPI の数え方」）。接続のパスワードは psql の引数に出さない（コマンドの引数は、同じ機械のほかの利用者からも見える）: `DATABASE_URL_DIRECT` の `user:password@` からパスワードを外した URL を渡し、パスワードは libpq の環境変数 `PGPASSWORD` で渡す（パーセントエンコードを戻した値。`DATABASE_URL_DIRECT` がすでに環境変数にあるので、環境に出る範囲は変わらない）。`postgres://`・`postgresql://` の URL でない接続文字列（key=value の形）と、パスワードがほかの所に残る URL（`password` のパラメーターを持つ。名前をパーセントエンコードしたものも同じ。パスワードの `/`・`?`・`#`・`@` をエンコードしていないので `user:password@` が外れない）では止まる |
 | `db-cleanup ENV=...` | 期限（5.4「セッション」）の切れた `sessions` の行と、最後のリクエストから1日を過ぎた `rate_limits` の行を、`DATABASE_URL_DIRECT` の DB のビュー `expired_sessions`・`stale_rate_limits`（6.3）から消し、消した件数を出す（psql が消す文を1つずつ出し、それぞれの後に `DELETE <件数>` を出す）。`ENV` は `staging` か `production` で、確かめるだけに使う（`kpi` と同じ）。`db-cleanup.yml` が、その環境のブランチのロール `moonx_cleanup`（2つのビューの行を消せるだけで、何も読めない。03_dev-setup.md 5.4 K）の接続で毎日使う（ADR-032）。接続のパスワードは psql の引数に出さない（`kpi` と同じ。URL の形でない接続文字列と、パスワードがほかの所に残る URL では止まる）。psql だけを使い、Bun と依存のコードを動かさない（`scripts/workflows.test.ts` が、`db-cleanup.yml` のジョブとこのターゲットのコマンドを確かめる） |
 | `doc-lint` | ドキュメントと実体の食い違いを検査する（`scripts/doc-lint.sh --docs`: ドキュメントが参照する make ターゲットの実在・`docs/README.md` のリンク切れ・`docs/features/` の命名）。コミットの前の検査（`--staged`）は `.githooks/pre-commit` が動かす |
 | `admin-create EMAIL=...` | 最初の運営者を作るための招待（ワークスペースなし、`grants_admin = true`）を発行し、リンクを表示する。同じメールあての有効な招待があれば、新しいリンクで作り直す。接続先は `DATABASE_URL`、リンクの基準は `BETTER_AUTH_URL`（staging / production では、この2つを上書きして手元から実行する。03_dev-setup.md） |
@@ -2724,7 +2723,7 @@ Cloud Monitoring のアラート（死活・エラー率・レイテンシ・メ
 **KPI の数え方**（`packages/db/queries/kpi.sql`。PRD 5章の測定方法を、保存しているデータでこう数える。表の列は KPI・期間・数えるもの・件数）:
 
 - 期間: 週（月曜から日曜。月曜の日付で表す）と月は Asia/Manila のもの（試運転の場所で、利用者の時間帯の既定値）。週ごとの行は今週とその前の12週、月ごとの行は今月とその前の3か月で、件数が0の期間も出す。`all` は全期間
-- 確認用のワークスペース: デプロイ後の確認（04_deployment-procedure.md 6章）だけに使うワークスペース（03_dev-setup.md 5.4 K）の所属・アイデア・判定・プラン・変更履歴・コメントは、どの KPI にも数えない。ID は `make kpi` が環境変数 `CHECK_WORKSPACE_ID` で受け取る（2章「CI のシークレットと変数」）。確認は運営者のアカウントで行い、確認だけのアカウントは作らない（手順は 04_deployment-procedure.md 6章）。運営者は登録（K-11・K-12）から外れるので、確認は登録の数に入らない
+- デプロイ後の確認: production の確認は KPI が数える行を書かず、確認のためのアカウントも作らない（04_deployment-procedure.md 6章）。そのため、確認用のワークスペースを外す決まりは持たず、どのワークスペースも数え、登録（K-11・K-12）の数も変わらない
 - 作成を取り消したアイデアとプラン（`deleted_at` がある行）は、作られなかったものとして数えない
 - チームのメンバー: 個人用でないワークスペースの Owner / Member。Viewer は、個人用でないワークスペースの Viewer。週や月の行では、その期間の終わりまでに加わった人を数える。ロールは今のロールで数え、加わったときから同じロールだったものとする（ロールを変えた日時は残していない）。外れた人は所属の行が消えるので、過去の期間からも消える
 - 記録を残す（K-07・K-12・K-13）: 変更履歴の行（変更元を問わない）・コメント（消したものも数える。書いたことは変わらない）・決定ログ。同じ人が続けて手で直してまとまった変更履歴の1行は、最初の変更から最後の変更までのどの期間にも数える（ADR-020）

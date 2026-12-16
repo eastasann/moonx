@@ -126,10 +126,12 @@ resource "google_monitoring_alert_policy" "instances" {
     display_name = "At the maximum of 3 instances for 10 minutes"
 
     # The maximum holds per revision: during a deploy the old and the new one count apart.
+    # A threshold condition takes only COMPARISON_GT or COMPARISON_LT (the API refuses
+    # COMPARISON_GE), and the count is a whole number, so "more than 2" is "at 3".
     condition_threshold {
       filter          = "metric.type = \"run.googleapis.com/container/instance_count\" AND ${local.resource_filter}"
-      comparison      = "COMPARISON_GE"
-      threshold_value = 3
+      comparison      = "COMPARISON_GT"
+      threshold_value = 2
       duration        = "600s"
 
       aggregations {

@@ -66,7 +66,7 @@
 | `deploy.yml` | `main` への push で `deploy/staging/version` か `deploy/production/version` が変わったとき | 下の「deploy.yml の順番」。3つのジョブに分ける。検査のジョブとイメージのジョブは GitHub の環境を使わずに、デプロイのジョブより先に動く（承認する人が検査済みの変更だけを承認するように）。検査のジョブ（`id-token: write` なし）は、変わったファイルから環境を決めて `make promote-check BASE=<push の前のコミット>` を動かす（`promote-check` は履歴を読むので、チェックアウトは全履歴（`fetch-depth: 0`））。イメージのジョブ（Google Cloud に入る。gcloud だけを動かし、チェックアウトもしない）は、その SHA のイメージが Artifact Registry にあるかを gcloud で確かめる。デプロイのジョブ（Google Cloud に入る）は GitHub の環境 `staging` / `production` で動き、`production` は承認されるまで待つ（下の「production の承認」）。環境ごとに同時に1つのデプロイのジョブだけを動かし（`concurrency` の group `deploy-$TARGET`）、待っているものは取り消さずに順に動かす（`queue: max`。既定では待っているものが取り消される）。デプロイのジョブは初めに、`main` の今の `deploy/$TARGET/version` がまだ `$SHA` かを確かめ、違えば（後の昇格が先に入った・古い実行を再実行した）記録も書かずに何もせずに終える。続けて、デプロイの記録の「マイグレーション中」を書き、その SHA のマイグレーションを別のコンテナで当て（下の「マイグレーションのコンテナ」）、API を出し、確認が通ったら最後にデプロイの記録の「出した」を書く（下の「デプロイの記録」）。検査で止まった・承認されなかった・デプロイに失敗したときは、`deploy/{env}/version` が出ていない SHA を指したままになるので、正しい SHA で新しい昇格の PR を出して直す（`make promote` は本文にそのことを書く） |
 | `db-backup.yml` | 毎日（schedule）と、手で（`workflow_dispatch`。`gh workflow run db-backup.yml`） | GitHub の環境 `production-backup`（承認なし）で `make db-backup ENV=production`。`DATABASE_URL_DIRECT` は production の読み取り専用のロールの接続文字列（03 5.4 E・H）。`pg_dump` は PostgreSQL 17 のクライアントを使う（サーバーより古い版は使えない）。確かめ方と戻し方は 05 6.2 |
 | `db-cleanup.yml` | 毎日（schedule）と、手で（`workflow_dispatch`。`gh workflow run db-cleanup.yml`） | staging と production のそれぞれで、期限の切れたセッションの行と、最後のリクエストから1日を過ぎた回数制限の行を、2つのビューから消す（SDD 7.2「個人情報」・ADR-032）。環境ごとに1つのジョブで、GitHub の環境 `staging-db-cleanup` / `production-db-cleanup`（承認なし）の `DATABASE_URL_DIRECT`（その環境のブランチのロール `moonx_cleanup` の接続文字列。03 5.4 K）を使い、`make db-cleanup ENV=<環境>` を動かす。片方が失敗しても、もう片方は動く。Google Cloud に入らない（`id-token: write` を持たない）。psql は PostgreSQL 17 のクライアントを使う。ランナーの上では Bun も依存のコードも動かさない（action はチェックアウトだけ、make のターゲットは `db-cleanup` だけで、接続文字列はそのステップにだけ渡す。`scripts/workflows.test.ts` が確かめる）。確かめ方は 05 6.1 |
-| `kpi.yml` | 毎月1日（schedule）と、手で（`workflow_dispatch`。`gh workflow run kpi.yml`） | GitHub の環境 `production-backup`（承認なし）で、`db-backup.yml` と同じ読み取り専用の接続（`DATABASE_URL_DIRECT`）を使い、`make kpi ENV=production` で KPI の SQL（SDD 11章）を production に流す。デプロイ後の確認専用のワークスペースの ID は、同じ環境の変数 `CHECK_WORKSPACE_ID` から渡す（03 5.4 K）。件数だけを実行の要約（`$GITHUB_STEP_SUMMARY`）に出し、回答の中身は出さない。結果の見方は 05 6.1 |
+| `kpi.yml` | 毎月1日（schedule）と、手で（`workflow_dispatch`。`gh workflow run kpi.yml`） | GitHub の環境 `production-backup`（承認なし）で、`db-backup.yml` と同じ読み取り専用の接続（`DATABASE_URL_DIRECT`）を使い、`make kpi ENV=production` で KPI の SQL（SDD 11章）を production に流す。件数だけを実行の要約（`$GITHUB_STEP_SUMMARY`）に出し、回答の中身は出さない。結果の見方は 05 6.1 |
 | （Terraform） | — | CI では動かさない。人が `make infra-plan` / `make infra-apply`（`ENV` は `shared` / `staging` / `production`）で動かす（03 5.2） |
 
 Google Cloud へは Workload Identity Federation で入る（ADR-027）。WIF の変数はリポジトリにあるので、`build.yml`・`deploy.yml`・`db-backup.yml` のどれからも読める。入れるのは `main` で動くワークフローだけ（3章）。
@@ -244,7 +244,7 @@ production の `deploy.yml` は、デプロイのジョブの前で、GitHub の
 1. 運営者を作る（03 5.4 K）
 2. 運営者でログインし、テンプレートの管理（26・27）で、`data/templates/bcdx/` の3つのファイル（`self-analysis.json`・`validation.json`・`plan.json`）を1つずつ取り込む（SDD 5.13 AD10。取り込むと下書きの版ができる）
 3. 下書きごとに公開の前の検査（AD6 validate）を動かし、エラーが無いことを確かめてから公開する（AD6 publish）。検証はプランより先に公開する（プランの数字の小項目が名前を出す費用行は、公開済みの検証のテンプレートの初期行だけを受け付ける。SDD 5.13 AD6 の `unknown_metric_key`）
-4. 自己分析（10）が開けることを確かめる（アイデアの作成は、デプロイ後の確認（6章）で確かめる）
+4. staging: 自己分析（10）が開けることを確かめる（開くと、運営者の自己分析の行が未着手のまま1つできる。SDD 5.8 S1）。アイデアの作成は、デプロイ後の確認（6章）のコアの流れで確かめる。production: テンプレートの管理（26）で、3つのテンプレートにそれぞれ公開済みの版があることを確かめる（production の確認はデータを書かないので、10 も開かない。6章）
 
 ---
 
@@ -314,7 +314,7 @@ make infra-apply ENV=production
 
 ## 6. デプロイ後確認
 
-staging でも production でも同じことをする（URL とサービス名を読み替える）。確認は、その環境の運営者のアカウント（03 5.4 K で作り、確認用のワークスペースを作ったアカウント）で行い、確認のためにほかのアカウントを作らない（登録の KPI（K-11・K-12）は運営者を数えないので、確認が登録の数に入らない。SDD 11章「KPI の数え方」）。
+staging でも production でも行う（URL とサービス名を読み替える）。頭に「staging だけ」「production だけ」と付いた項目は、その環境だけで行う。データを書く確認（コアの流れ・PDF・招待のメール）は staging だけで行い、production では、ログインが書く行（セッション・Google のつながり・回数制限）のほかは書かない。確認で書いたアイデアやプランは消せず、production では利用者のデータと混ざり、KPI にも数えられるため。staging と production は同じイメージを出すので、書く確認は staging で済ませる（2026-12-16 のユーザーの決定）。確認は、その環境の運営者のアカウント（03 5.4 K）で行い、確認のためにほかのアカウントを作らない（SDD 11章「KPI の数え方」）。
 
 ```bash
 BASE_URL=https://{DOMAIN}            # staging は https://stg.{DOMAIN}
@@ -358,9 +358,10 @@ gcloud logging read \
 - [ ] セキュリティヘッダー（CSP・HSTS など。SDD 7.2）が画面の応答に付いている
 - [ ] メール＋パスワードでログインできる
 - [ ] Google でログインできる（運営者のメールの Google のアカウントで。招待から登録したアカウントには、同じメールの Google のログインがつながる。SDD 5.4 U5）
-- [ ] コアの流れが通る（確認専用のワークスペースで行う。03 5.4 K で環境ごとに1つ作り、毎回それを使う）: アイデアを作る → コストを入れる → 経済性（損益分岐など）を見る → 判断を記録する → プランを作る → Pitch Deck の PDF を出す（開ける・16:9・文字化けしない）。アイデアとプランは消せないので、終わったら作ったアイデアをアーカイブする
-- [ ] 招待のメールが届く: 確認用のワークスペースの 9 から自分の別のメールあてに招待を出し（staging は `MAIL_ALLOWLIST` のメールあて）、届いたら 9 で取り消す（受けない。受けると確認だけのアカウントができ、登録の KPI に入る）
-- [ ] スマホ（PWA）: ホーム画面に追加して開き、ログイン → アイデアを開く → PDF を開ける
+- [ ] staging だけ: コアの流れが通る（staging の確認用のワークスペースで行う。03 5.4 K で1つ作り、毎回それを使う）: アイデアを作る → コストを入れる → 経済性（損益分岐など）を見る → 判断を記録する → プランを作る → Pitch Deck の PDF を出す（開ける・16:9・文字化けしない）。アイデアとプランは消せないので、終わったら作ったアイデアをアーカイブする
+- [ ] staging だけ: 招待のメールが届く。確認用のワークスペースの 9 から `MAIL_ALLOWLIST` に入れた自分の別のメールあてに招待を出し、届いたら 9 で取り消す（受けない。受けると確認だけのアカウントができる）
+- [ ] production だけ: メールを送れる設定になっている（production では送って確かめないので、読むだけで見る）。Secret Manager の `moonx-production-resend-api-key` に版があり（`gcloud secrets versions list moonx-production-resend-api-key`。空なら API が起動しない。SDD 2章「環境変数」）、Resend の管理画面の API Keys に、その値を作ったキー（Sending access、ドメインは `{DOMAIN}`）がある。送信元のドメインは staging と同じで、staging の招待のメールで確かめている。キーが誤っていれば最初の本当の招待が届かないので、そのときは 05 3.13
+- [ ] スマホ（PWA）: ホーム画面に追加して開き、ログインできる。staging では続けて、確認用のワークスペースのアイデアを開き、PDF を開ける
 - [ ] staging だけ: 呼び出し元の IP の決め方（SDD 7.2）を確かめる。`X-Forwarded-For` の左側に偽の値を付けたリクエストを送り、API のログに記録された呼び出し元の IP が、偽の値ではなく自分の IP になっていること（初回と、Cloud Run の前に何かを置くように変えたとき）
 
   ```bash

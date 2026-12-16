@@ -597,7 +597,7 @@ I の 5 でドメインマッピングができてから行う。最初の昇格
   dig +short CNAME stg.{DOMAIN}   # ghs.googlehosted.com. が返る
   ```
 
-- [ ] 証明書ができるのを待つ（Google が DNS を確かめてから作る。数分から最大で24時間）。条件の `Ready` と `CertificateProvisioned` が `True` になったら次へ
+- [ ] 証明書ができるのを待つ（Google が DNS を確かめてから作る。数分から最大で24時間）。条件の `Ready` と `CertificateProvisioned` が `True` になり、下の `curl` が通ったら次へ。`True` になった後も、数分は TLS の接続が失敗する（curl の終了コード 35）ことがある
 
   ```bash
   gcloud beta run domain-mappings describe --domain=stg.{DOMAIN} --region=asia-southeast1
@@ -627,11 +627,13 @@ I の 5 でドメインマッピングができてから行う。最初の昇格
   出たリンクには招待のトークンが入っている。人やツールに渡さず、すぐに開いて登録する（登録すると使えなくなる。期限は7日）
 
 - [ ] 運営者でログインし、BCDX のテンプレートを取り込んで公開する（04 4.2「最初のリリースのあとで: テンプレートを入れる」）。公開するまで、その環境ではアイデアも自己分析も作れない
-- [ ] 運営者のアカウントで、デプロイ後の確認（04 6章）だけに使うワークスペースを1つ作る（M7）。以後の確認は毎回このワークスペースで行う。ID（画面の URL の `/w/<ID>`）を控える。KPI の集計（`make kpi`）がこのワークスペースを数えないように渡す ID になる（SDD 11章「KPI の数え方」）。staging で `make kpi` を動かすとき（集計を staging のデータで確かめるとき）は、手元から staging の ID を `CHECK_WORKSPACE_ID` に、Neon の staging のブランチの直接の接続（E）を `DATABASE_URL_DIRECT` に渡す（`kpi.yml` は production だけを集計し、GitHub の環境 `staging` のシークレットは読み出せないため）
+- [ ] staging だけ: 運営者のアカウントで、確認用のワークスペース（デプロイ後の確認（04 6章）のうちデータを書く確認に使うワークスペース）を1つ作る（M7）。以後の staging の確認は毎回このワークスペースで行う。production には作らない（production の確認はデータを書かない。04 6章）
+
+  staging で `make kpi` を動かすとき（集計を staging のデータで確かめるとき）は、Neon の staging のブランチの直接の接続（E）を手元から `DATABASE_URL_DIRECT` に渡す（`kpi.yml` は production だけを集計し、GitHub の環境 `staging` のシークレットは読み出せないため）
 
   ```bash
   read -rs DATABASE_URL_DIRECT; export DATABASE_URL_DIRECT   # 貼り付けて Enter。画面には出ない
-  CHECK_WORKSPACE_ID='<staging の確認用のワークスペースの ID>' make kpi ENV=staging
+  make kpi ENV=staging
   unset DATABASE_URL_DIRECT
   ```
 
@@ -669,11 +671,10 @@ I の 5 でドメインマッピングができてから行う。最初の昇格
 
 - [ ] staging の `MAIL_ALLOWLIST` に、確かめに使うメールを入れる（運営者のメールと、04 6章の招待のメールの確認に使う別のメール。Terraform の変数 `mail_allowlist` を `infra/terraform/envs/staging/private.auto.tfvars` に書き、`make infra-plan ENV=staging` で差分を読んでから `make infra-apply ENV=staging`。PR は通さない。5.2）
 - [ ] デプロイ後の確認をする（04 6章）
-- [ ] production でも、昇格（GitHub の環境 `production` の承認が、デプロイのジョブの前で1回要る。04 2章。承認を待っている間は、その書き込みの記録が `gs://{GCP_PROJECT_ID}-moonx-deploys/production/` に無く、承認の後に「マイグレーション中」と「出した」の記録が1つずつできることも確かめる。`make promote ENV=production` が staging のデプロイの記録を読んで止まらずに PR を作れることも確かめる。記録を実際に読む最初の機会で、staging の最初の昇格は記録を読まない）・運営者の作成（`moonx-production-database-url`・`https://{DOMAIN}`）・テンプレートの取り込みと公開・確認用のワークスペースの作成・期限の切れた行を消すロールの作成と GitHub の環境 `production-db-cleanup` のシークレット（上の staging と同じ手順を `TARGET=production` と production のブランチで。`db-cleanup.yml` の両方の環境のジョブが成功すること）・デプロイ後の確認をする
-- [ ] production の確認用のワークスペースの ID（画面の URL の `/w/<ID>`）を、GitHub の環境 `production-backup` の変数 `CHECK_WORKSPACE_ID` に入れる（KPI の集計から外す。SDD 11章「KPI の数え方」。無いと `kpi.yml` が失敗する）。入れたら `kpi.yml` を手で1回動かし、成功して実行の要約に件数の表が出ることを確かめる
+- [ ] production でも、昇格（GitHub の環境 `production` の承認が、デプロイのジョブの前で1回要る。04 2章。承認を待っている間は、その書き込みの記録が `gs://{GCP_PROJECT_ID}-moonx-deploys/production/` に無く、承認の後に「マイグレーション中」と「出した」の記録が1つずつできることも確かめる。`make promote ENV=production` が staging のデプロイの記録を読んで止まらずに PR を作れることも確かめる。記録を実際に読む最初の機会で、staging の最初の昇格は記録を読まない）・運営者の作成（`moonx-production-database-url`・`https://{DOMAIN}`）・テンプレートの取り込みと公開・期限の切れた行を消すロールの作成と GitHub の環境 `production-db-cleanup` のシークレット（上の staging と同じ手順を `TARGET=production` と production のブランチで。`db-cleanup.yml` の両方の環境のジョブが成功すること）・デプロイ後の確認をする
+- [ ] production の最初のデプロイのあとで、`kpi.yml` を手で1回動かし、成功して実行の要約に件数の表が出ることを確かめる（GitHub の環境 `production-backup` の読み取り専用の接続を使う。SDD 11章）
 
   ```bash
-  gh variable set CHECK_WORKSPACE_ID --env production-backup --body '<確認用のワークスペースの ID>'
   gh workflow run kpi.yml
   gh run list --workflow=kpi.yml --limit=1
   ```

@@ -10,9 +10,6 @@
 -- all time.
 --
 -- Shared definitions:
--- - The workspace kept for the post-deploy checks (psql variable check_workspace_id, from
---   CHECK_WORKSPACE_ID; 03_dev-setup.md 5.4 K) is left out: its memberships, its ideas
---   and whatever is recorded in it. Self-analysis history has no workspace and counts.
 -- - An idea or plan with deleted_at had its creation undone, so it was never made.
 -- - Team members hold owner or member, and viewers hold viewer, in a workspace that is
 --   not personal.
@@ -25,10 +22,6 @@
 SET default_transaction_read_only = on;
 
 WITH
--- Cast once, so a value that is not a UUID stops the run.
-check_workspace (id) AS (
-  SELECT :'check_workspace_id'::uuid
-),
 all_time (label, starts, ends) AS (
   VALUES ('all', '-infinity'::timestamptz, 'infinity'::timestamptz)
 ),
@@ -65,54 +58,34 @@ signup_weeks (label, starts, ends) AS (
     interval '1 week'
   ) AS w
 ),
-counted_workspaces AS (
-  SELECT id, is_personal
-  FROM workspaces
-  WHERE id <> (SELECT id FROM check_workspace)
-),
 live_ideas AS (
   SELECT id, created_at, archived_at
   FROM ideas
-  WHERE deleted_at IS NULL AND workspace_id <> (SELECT id FROM check_workspace)
-),
-history AS (
-  SELECT *
-  FROM change_history
-  WHERE workspace_id IS DISTINCT FROM (SELECT id FROM check_workspace)
-),
-counted_comments AS (
-  SELECT author_id, workspace_id, created_at
-  FROM comments
-  WHERE workspace_id <> (SELECT id FROM check_workspace)
-),
-decisions AS (
-  SELECT *
-  FROM decision_log_entries
-  WHERE workspace_id <> (SELECT id FROM check_workspace)
+  WHERE deleted_at IS NULL
 ),
 team_memberships AS (
   SELECT m.user_id, m.workspace_id, m.created_at
   FROM memberships m
-  JOIN counted_workspaces w ON w.id = m.workspace_id
+  JOIN workspaces w ON w.id = m.workspace_id
   WHERE NOT w.is_personal AND m.role IN ('owner', 'member')
 ),
 viewer_memberships AS (
   SELECT m.user_id, m.workspace_id, m.created_at
   FROM memberships m
-  JOIN counted_workspaces w ON w.id = m.workspace_id
+  JOIN workspaces w ON w.id = m.workspace_id
   WHERE NOT w.is_personal AND m.role = 'viewer'
 ),
 records (user_id, workspace_id, starts, ends) AS (
   SELECT changed_by_id, workspace_id, coalesce(first_changed_at, changed_at), changed_at
-  FROM history
+  FROM change_history
   UNION ALL
-  SELECT author_id, workspace_id, created_at, created_at FROM counted_comments
+  SELECT author_id, workspace_id, created_at, created_at FROM comments
   UNION ALL
-  SELECT recorded_by_id, workspace_id, recorded_at, recorded_at FROM decisions
+  SELECT recorded_by_id, workspace_id, recorded_at, recorded_at FROM decision_log_entries
 ),
 proceed_decisions AS (
   SELECT id, snapshot
-  FROM decisions
+  FROM decision_log_entries
   WHERE kind = 'validation_decision' AND value = 'proceed'
 ),
 -- Operators are not users who sign up.
@@ -207,7 +180,7 @@ counts (kpi, period_starts, period, measure_order, measure, count) AS (
       count(*) FILTER (
         WHERE EXISTS (
           SELECT 1
-          FROM decisions d
+          FROM decision_log_entries d
           WHERE d.idea_id = i.id AND d.kind = 'validation_decision'
         )
       ) AS decided
@@ -279,7 +252,7 @@ counts (kpi, period_starts, period, measure_order, measure, count) AS (
       count(*) AS saves,
       count(*) FILTER (WHERE h.client = 'web_mobile') AS mobile,
       count(*) FILTER (WHERE h.client = 'unknown') AS unknown
-    FROM history h
+    FROM change_history h
     WHERE h.target_type IN ('self_analysis_answer', 'validation_answer', 'plan_answer')
       AND h.source = 'manual'
       AND h.changed_at >= p.starts AND h.changed_at < p.ends
@@ -300,7 +273,7 @@ counts (kpi, period_starts, period, measure_order, measure, count) AS (
       count(*) FILTER (
         WHERE EXISTS (
           SELECT 1
-          FROM history h
+          FROM change_history h
           WHERE h.changed_by_id = t.user_id AND h.source = 'ai_import'
         )
       ) AS imported
@@ -322,7 +295,7 @@ counts (kpi, period_starts, period, measure_order, measure, count) AS (
       count(DISTINCT vm.user_id) FILTER (
         WHERE EXISTS (
           SELECT 1
-          FROM counted_comments cm
+          FROM comments cm
           WHERE cm.author_id = vm.user_id
             AND cm.workspace_id = vm.workspace_id
             AND cm.created_at >= p.starts AND cm.created_at < p.ends
@@ -349,7 +322,7 @@ counts (kpi, period_starts, period, measure_order, measure, count) AS (
       count(*) FILTER (
         WHERE EXISTS (
           SELECT 1
-          FROM history h
+          FROM change_history h
           WHERE h.changed_by_id = u.id
             AND coalesce(h.first_changed_at, h.changed_at)
               < u.created_at + interval '30 days'
@@ -406,7 +379,7 @@ counts (kpi, period_starts, period, measure_order, measure, count) AS (
     FROM (
       SELECT r.workspace_id
       FROM records r
-      JOIN counted_workspaces w ON w.id = r.workspace_id
+      JOIN workspaces w ON w.id = r.workspace_id
       WHERE NOT w.is_personal AND r.starts < p.ends AND r.ends >= p.starts
       GROUP BY r.workspace_id
       HAVING count(DISTINCT r.user_id) >= 2
@@ -424,7 +397,7 @@ counts (kpi, period_starts, period, measure_order, measure, count) AS (
       count(*) FILTER (
         WHERE EXISTS (
           SELECT 1
-          FROM decisions d
+          FROM decision_log_entries d
           WHERE d.idea_id = i.id AND d.kind = 'validation_decision'
         )
       ) AS decided

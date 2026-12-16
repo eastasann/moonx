@@ -29,28 +29,36 @@ const { fieldContext, formContext, useFieldContext, useFormContext } =
  * The reason a field shows under it (design-spec 6.0.6「入力値が範囲外」): its first issue,
  * once the user has been in the field, so a form does not open in red. The validators
  * are the shared Zod schemas (SDD 7.2), whose issues reach the field as they are.
+ *
+ * `afterChange` shows it only once the field was changed, not when it is merely left
+ * (design-spec 6.16, 4's password and 9's invitation): a reason appearing as the focus
+ * leaves for something below would move that from under the press.
  */
-function useFieldError(): string | undefined {
+function useFieldError(afterChange = false): string | undefined {
   const field = useFieldContext<unknown>();
   const [issue] = field.state.meta.errors as (z.core.$ZodIssue | undefined)[];
-  if (issue === undefined || !field.state.meta.isTouched) return undefined;
+  const { isTouched, isDirty } = field.state.meta;
+  if (issue === undefined || !(afterChange ? isDirty : isTouched)) {
+    return undefined;
+  }
   return inputIssueMessage(issue);
 }
 
 /**
  * A TextField that takes its value from its form field and shows the field's reason, or
  * else the reason the API gave when it refused what the form let through
- * (`useRejectedFields`).
+ * (`useRejectedFields`). `reasonAfterChange`: see `useFieldError`.
  */
 function FormTextField({
   rejection,
+  reasonAfterChange = false,
   ...props
 }: Omit<
   TextFieldProps,
   "value" | "onChange" | "onBlur" | "name" | "errorMessage" | "isInvalid"
-> & { rejection?: string }) {
+> & { rejection?: string; reasonAfterChange?: boolean }) {
   const field = useFieldContext<string>();
-  const error = useFieldError() ?? rejection;
+  const error = useFieldError(reasonAfterChange) ?? rejection;
   return (
     <TextField
       {...props}

@@ -470,6 +470,7 @@ function ChangePasswordForm() {
                   ? t("errors:INVALID_PASSWORD")
                   : undefined
               }
+              reasonAfterChange
               label={t("settings:account.password.current")}
               type="password"
               autoComplete="current-password"
@@ -487,6 +488,7 @@ function ChangePasswordForm() {
               rejection={
                 refused === "newPassword" ? t("errors:input.format") : undefined
               }
+              reasonAfterChange
               label={t("settings:account.password.new")}
               type="password"
               autoComplete="new-password"

@@ -300,8 +300,16 @@ describe("9 Workspace Settings (design-spec 6.16)", () => {
     expect(email.getAttribute("aria-invalid")).toBeNull();
     // The button that sent it can no longer be pressed: the focus goes to the email.
     expect(document.activeElement).toBe(email);
+    // Leaving it shows no reason, which would move what is below it.
+    await user.tab();
+    expect(email.getAttribute("aria-invalid")).toBeNull();
+    expect(screen.queryByText("Enter an email address")).toBeNull();
+    // Changed, it says why.
+    await user.type(email, "x");
+    await user.clear(email);
+    expect(await screen.findByText("Enter an email address")).toBeTruthy();
 
-    await user.keyboard("second@bcdx.example");
+    await user.type(email, "second@bcdx.example");
     await waitFor(() => expect(send.hasAttribute("disabled")).toBe(false));
     await toastAfter("Invitation sent to second@bcdx.example", () =>
       user.click(send),
@@ -311,6 +319,49 @@ describe("9 Workspace Settings (design-spec 6.16)", () => {
       { email: "second@bcdx.example", role: "member" },
     ]);
     expect(send.hasAttribute("disabled")).toBe(true);
+  });
+
+  test("Send invitation: one sent while the list is read again after the last goes too", async () => {
+    const user = userEvent.setup();
+    const posted: unknown[] = [];
+    let release: () => void = () => {};
+    const listHeld = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    settingsApi({
+      invitations: [],
+      answer: ({ method, path, body }) => {
+        if (method === "POST" && path === invitationsPath) {
+          posted.push(body);
+          return Response.json({ invitation: pending }, { status: 201 });
+        }
+        // The list read again after a send is held back.
+        if (
+          method === "GET" &&
+          path.startsWith(`${invitationsPath}?`) &&
+          posted.length > 0
+        ) {
+          return listHeld.then(() => Response.json({ items: [] }));
+        }
+        return undefined;
+      },
+    });
+    renderApp(base);
+    const send = await screen.findByRole("button", { name: "Send invitation" });
+    const email = screen.getByRole("textbox", { name: "Email to invite" });
+    await user.type(email, "first@bcdx.example");
+    await waitFor(() => expect(send.hasAttribute("disabled")).toBe(false));
+    await user.click(send);
+    await waitFor(() => expect((email as HTMLInputElement).value).toBe(""));
+    await user.type(email, "second@bcdx.example");
+    await waitFor(() => expect(send.hasAttribute("disabled")).toBe(false));
+    await user.click(send);
+    await waitFor(() => expect(posted).toHaveLength(2));
+    expect(posted[1]).toEqual({ email: "second@bcdx.example", role: "member" });
+    release();
+    expect(
+      await screen.findByText("Invitation sent to second@bcdx.example"),
+    ).toBeTruthy();
   });
 
   test("an address of a member says so", async () => {

@@ -208,6 +208,44 @@ describe("4 Account (design-spec 6.16)", () => {
     },
   );
 
+  test("Change password: once changed, the form is as first drawn, and a second change goes the same way (6.16)", async () => {
+    const user = userEvent.setup();
+    let changes = 0;
+    accountApi({
+      answer: ({ method, path }) => {
+        if (method !== "POST" || path !== "/api/auth/change-password") {
+          return undefined;
+        }
+        changes += 1;
+        return Response.json({ token: null });
+      },
+    });
+    renderApp("/account");
+    const send = await screen.findByRole("button", { name: "Change password" });
+    const current = screen.getByLabelText(/^Current password/);
+    const next = screen.getByLabelText(/^New password/);
+    expect(send.hasAttribute("disabled")).toBe(true);
+    await user.type(current, "moonx-demo-2026");
+    await user.type(next, "a new password");
+    await toastAfter("Password changed", () => user.click(send));
+    for (const field of [current, next] as HTMLInputElement[]) {
+      expect(field.value).toBe("");
+      // Emptied, not left: no reason shows under it.
+      expect(field.getAttribute("aria-invalid")).toBeNull();
+    }
+    expect(send.hasAttribute("disabled")).toBe(true);
+    // The button that sent it can no longer be pressed: the focus goes to the first field.
+    expect(document.activeElement).toBe(current);
+
+    await user.keyboard("a new password");
+    expect(send.hasAttribute("disabled")).toBe(true);
+    await user.type(next, "another new password");
+    await waitFor(() => expect(send.hasAttribute("disabled")).toBe(false));
+    await toastAfter("Password changed", () => user.click(send));
+    expect(changes).toBe(2);
+    expect(send.hasAttribute("disabled")).toBe(true);
+  });
+
   test("Change password: a wrong current password says so under it", async () => {
     const user = userEvent.setup();
     const calls = accountApi({

@@ -721,7 +721,7 @@ DB を過去の時点に戻すと、その時点より後に削除したアカ�
 | 期限の切れた行の削除の確認 | 週1回 | `db-cleanup.yml` が毎日動き、両方の環境のジョブが成功しているか（`gh run list --workflow=db-cleanup.yml --limit=7`。止まっていると、期限の切れたセッションの行が IP と User-Agent ごと、古い回数制限の行がキーの IP ごと残る。SDD 7.2「個人情報」・ADR-032）。失敗していたら `gh run view <RUN_ID> --log-failed` で原因を見る。`permission denied` なら、そのブランチのロール `moonx_cleanup` の権限を 03 5.4 K の SQL で付け直す（2つのビューを作り直すマイグレーションの後も同じ。04 4.1）。`relation "expired_sessions" does not exist`（か `stale_rate_limits`）なら、そのブランチにビューが無いか、ロールが `public` を使えない（`GRANT USAGE` が無い）。所有者のロールで見てビューが無ければ、その環境に出している版（`deploy/{env}/version`）をチェックアウトし、そのブランチの直接の接続（所有者のロール）を `DATABASE_URL_DIRECT` に渡して `make db-migrate` で当ててから、権限を付け直す（どちらの場合も、権限を付ける SQL で直る）。接続の失敗なら、GitHub の環境 `{env}-db-cleanup` の `DATABASE_URL_DIRECT` を確かめる（入れ替えは 3.14） |
 | バックアップを戻す練習 | 四半期に1回 | 6.2 の「戻す練習」 |
 | 使用量・無料枠・ダッシュボードの遅さ・写真の消し残しの確認 | 週1回（Cloud Run の無料枠は月1回の費用の確認で見る） | 2章「定期に見るもの」 |
-| KPI の集計の確認 | 月1回 | `kpi.yml` の月1回の実行が成功しているかを見て（`gh run list --workflow=kpi.yml --limit=1`）、実行の要約の件数を運営者に渡す（04 2章・SDD 11章）。失敗していたら `gh run view <RUN_ID> --log-failed` で原因を見る（接続の失敗なら 6.2 と同じ確かめ方。`CHECK_WORKSPACE_ID` が空・UUID でないと止まるので、そのときは 03 5.4 K のとおり入れ直す） |
+| KPI の集計の確認 | 月1回 | `kpi.yml` の月1回の実行が成功しているかを見て（`gh run list --workflow=kpi.yml --limit=1`）、実行の要約の件数を運営者に渡す（04 2章・SDD 11章）。失敗していたら `gh run view <RUN_ID> --log-failed` で原因を見る（接続の失敗なら 6.2 と同じ確かめ方） |
 | `change_history` の増え方 | 月1回 | 3.3 の SQL で大きさを見る。前の月からの増え方で、無料プランの容量（ADR-008）に届く時期を見積もる。近ければ Neon の有料プランか移行を決める（ADR-008） |
 | Sentry の issue の棚卸し | 週1回 | 新しい issue・増えている issue を見て、直すか無視するかを決める |
 | Artifact Registry の整理 | 月1回 | 古いイメージが自動で消えているか確かめる（下）。`deploy/staging/version`・`deploy/production/version` の SHA と、それぞれの直前の版（いちばん使う戻し先。04 4.1）が消えていないこと |

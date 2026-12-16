@@ -93,12 +93,16 @@ const readerUrl = (() => {
   url.password = reader.password;
   return url.toString();
 })();
+/** A role that may connect but read nothing, to make the query fail. */
+const blind = {
+  role: `kpi_blind_${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`,
+  password: crypto.randomUUID().replaceAll("-", ""),
+};
 
 type Row = [kpi: string, period: string, measure: string, count: number];
 
 let connection: DatabaseConnection | undefined;
 let expected: Row[] = [];
-let checkWorkspaceId = "";
 /** Where make finds the recording psql first, and the file it writes to. */
 let bin = "";
 let psqlArgs = "";
@@ -119,7 +123,7 @@ beforeAll(async () => {
   const turn = Math.min(weekStart(now) + 7 * DAY, monthStart(now, -1));
   if (turn - now < SETTLE_MS) await Bun.sleep(turn - now + 1000);
   now = Date.now();
-  ({ expected, checkWorkspaceId } = await buildFixture(connection.db, now));
+  expected = await buildFixture(connection.db, now);
 }, SETTLE_MS + TIMEOUT_MS);
 
 afterAll(async () => {
@@ -131,8 +135,9 @@ afterAll(async () => {
   try {
     const name = quoteIdentifier(testDatabaseName(kpiUrl));
     await sql.unsafe(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
-    // Its grants went with the database.
+    // Their grants went with the database.
     await sql.unsafe(`DROP ROLE IF EXISTS ${quoteIdentifier(reader.role)}`);
+    await sql.unsafe(`DROP ROLE IF EXISTS ${quoteIdentifier(blind.role)}`);
   } finally {
     await sql.close();
   }
@@ -140,19 +145,15 @@ afterAll(async () => {
 
 /**
  * make kpi from the repository's root, quiet as kpi.yml runs it, on the fixture's
- * database and check workspace unless `env` says otherwise.
+ * database unless `env` says otherwise.
  */
-async function kpi(
-  args: string[],
-  env: { DATABASE_URL_DIRECT?: string; CHECK_WORKSPACE_ID?: string } = {},
-) {
+async function kpi(args: string[], env: { DATABASE_URL_DIRECT?: string } = {}) {
   rmSync(psqlArgs, { force: true });
   const child = Bun.spawn(["make", "--silent", "kpi", ...args], {
     cwd: repoRoot,
     env: {
       PATH: `${bin}:${process.env.PATH ?? ""}`,
       DATABASE_URL_DIRECT: kpiUrl,
-      CHECK_WORKSPACE_ID: checkWorkspaceId,
       ...env,
     },
     stdout: "pipe",
@@ -189,12 +190,9 @@ function tableRows(stdout: string): Row[] {
 
 /**
  * Makes the rows every measure counts, placed around `now`, and returns the table make
- * kpi must print for them with the check workspace it leaves out.
+ * kpi must print for them.
  */
-async function buildFixture(
-  db: Database,
-  now: number,
-): Promise<{ expected: Row[]; checkWorkspaceId: string }> {
+async function buildFixture(db: Database, now: number): Promise<Row[]> {
   const fixtures = testFixtures(db);
   // Before every period of the table, and old enough for K-05 and K-14.
   const old = new Date(now - 200 * DAY);
@@ -415,7 +413,7 @@ async function buildFixture(
   await member(personalV3, v3, "owner");
 
   const analysisB = await selfAnalysis(b, "in_progress", [t1]);
-  const analysisA = await selfAnalysis(a, "done", [t1, personalA]);
+  await selfAnalysis(a, "done", [t1, personalA]);
   await selfAnalysis(c, "done");
   await selfAnalysis(e, "not_started");
   const analysisX = await selfAnalysis(x, "in_progress");
@@ -771,67 +769,6 @@ async function buildFixture(
   });
   await comment(op, personalOp, after(opAt, 30));
 
-  // The workspace of the post-deploy checks, run by K, who signed up for them. Each row
-  // here would change some count if it were not left out: memberships of every role
-  // (A and C are team members elsewhere), A's share of the done self-analysis, an old
-  // idea with an answer, a Proceed with nothing missing and a plan from it, K's idea
-  // archived after the check, an AI import by C, A's save by hand now, and comments by K
-  // (day 30) and by the viewer V5 now.
-  const kAt = at(m2, 1, 12);
-  const k = await signUp(kAt, { ...both, started: false, recorded: false });
-  const v5 = await user(old);
-  const checks = await workspace(a, false);
-  await member(checks, a, "owner");
-  await member(checks, c, "member");
-  await member(checks, k, "member", kAt);
-  await member(checks, v5, "viewer");
-  await db
-    .insert(selfAnalysisShares)
-    .values({ selfAnalysisId: analysisA, workspaceId: checks });
-  const checked = await idea(checks, a);
-  await answer(checked.validation.id);
-  const checkedProceed = await decision(checked.idea, a, { value: "proceed" });
-  await plan(checked.idea.id, checkedProceed.id);
-  const kIdea = await idea(checks, k, {
-    createdAt: after(kAt, 1),
-    archivedAt: after(kAt, 1, 1),
-  });
-  await history({
-    changedById: k,
-    workspaceId: checks,
-    containerType: "idea",
-    containerId: kIdea.idea.id,
-    targetType: "idea",
-    targetId: kIdea.idea.id,
-    action: "create",
-    changedAt: after(kAt, 1),
-  });
-  await history({
-    changedById: c,
-    workspaceId: checks,
-    containerType: "validation",
-    containerId: checked.validation.id,
-    targetType: "validation_answer",
-    targetId: checked.validation.id,
-    targetKey: "V.01.WHO",
-    source: "ai_import",
-    batchId: crypto.randomUUID(),
-    changedAt: at(old.getTime(), 2),
-  });
-  await history({
-    changedById: a,
-    workspaceId: checks,
-    containerType: "validation",
-    containerId: checked.validation.id,
-    targetType: "validation_answer",
-    targetId: checked.validation.id,
-    targetKey: "V.01.WHO",
-    client: "web_mobile",
-    changedAt: new Date(now),
-  });
-  await comment(k, checks, after(kAt, 30));
-  await comment(v5, checks, new Date(now));
-
   const liveIdeasMade = [i8.idea, i9.idea, s2Idea.idea, s3Copy.idea].map(
     (made) => monthLabel(made.createdAt.getTime()),
   );
@@ -955,7 +892,7 @@ async function buildFixture(
       ["with a decision", 3],
     ]),
   ];
-  return { expected, checkWorkspaceId: checks };
+  return expected;
 }
 
 describe("make kpi", () => {
@@ -1024,6 +961,37 @@ describe("make kpi", () => {
     TIMEOUT_MS,
   );
 
+  test(
+    "fails with nothing printed when the query fails, so kpi.yml fails too",
+    async () => {
+      const admin = new SQL(kpiUrl);
+      try {
+        const role = quoteIdentifier(blind.role);
+        await admin.unsafe(
+          `CREATE ROLE ${role} WITH LOGIN PASSWORD '${blind.password}'`,
+        );
+        await admin.unsafe(
+          `GRANT CONNECT ON DATABASE ${quoteIdentifier(testDatabaseName(kpiUrl))} TO ${role}`,
+        );
+        await admin.unsafe(`GRANT USAGE ON SCHEMA public TO ${role}`);
+      } finally {
+        await admin.close();
+      }
+      const url = new URL(kpiUrl);
+      url.username = blind.role;
+      url.password = blind.password;
+
+      const result = await kpi(["ENV=production"], {
+        DATABASE_URL_DIRECT: url.toString(),
+      });
+
+      expect(result.exitCode).not.toBe(0);
+      expect(result.stderr).toContain("permission denied");
+      expect(result.stdout).toBe("");
+    },
+    TIMEOUT_MS,
+  );
+
   test.each([
     ["the key=value form", "host=localhost dbname=moonx_kpi_test password=x"],
     [
@@ -1073,33 +1041,6 @@ describe("make kpi", () => {
 
       expect(result.exitCode).not.toBe(0);
       expect(result.stderr).toContain("ENV must be one of: staging production");
-      expect(result.stdout).toBe("");
-    },
-    TIMEOUT_MS,
-  );
-
-  test(
-    "refuses to run without the check workspace, which the setup names",
-    async () => {
-      const result = await kpi(["ENV=production"], { CHECK_WORKSPACE_ID: "" });
-
-      expect(result.exitCode).not.toBe(0);
-      expect(result.stderr).toContain("CHECK_WORKSPACE_ID is required");
-      expect(result.stderr).toContain("03_dev-setup.md 5.4 K");
-      expect(result.stdout).toBe("");
-    },
-    TIMEOUT_MS,
-  );
-
-  test(
-    "stops with nothing printed when the check workspace is not a UUID",
-    async () => {
-      const result = await kpi(["ENV=production"], {
-        CHECK_WORKSPACE_ID: "checks",
-      });
-
-      expect(result.exitCode).not.toBe(0);
-      expect(result.stderr).toContain("invalid input syntax for type uuid");
       expect(result.stdout).toBe("");
     },
     TIMEOUT_MS,

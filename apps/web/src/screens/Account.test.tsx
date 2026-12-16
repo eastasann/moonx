@@ -236,8 +236,19 @@ describe("4 Account (design-spec 6.16)", () => {
     expect(send.hasAttribute("disabled")).toBe(true);
     // The button that sent it can no longer be pressed: the focus goes to the first field.
     expect(document.activeElement).toBe(current);
+    // Leaving it shows no reason, which would move what is below it.
+    await user.tab();
+    expect(current.getAttribute("aria-invalid")).toBeNull();
+    await user.tab();
+    expect(next.getAttribute("aria-invalid")).toBeNull();
+    // Changed, it says why.
+    await user.type(current, "x");
+    await user.clear(current);
+    await waitFor(() =>
+      expect(current.getAttribute("aria-invalid")).toBe("true"),
+    );
 
-    await user.keyboard("a new password");
+    await user.type(current, "a new password");
     expect(send.hasAttribute("disabled")).toBe(true);
     await user.type(next, "another new password");
     await waitFor(() => expect(send.hasAttribute("disabled")).toBe(false));

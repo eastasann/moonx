@@ -994,7 +994,10 @@ function InviteForm({
           return;
         }
         resetAsDrawn(formApi, formId);
-        await sent(input.email);
+        // The emptied form takes the next invitation at once: reading the list again
+        // and the toast go on outside the one send at a time, which would otherwise
+        // drop a send made meanwhile.
+        void sent(input.email);
       }),
   });
   const pendingId =
@@ -1020,6 +1023,7 @@ function InviteForm({
               {(field) => (
                 <field.TextField
                   rejection={rejections.rejectionOf("email")}
+                  reasonAfterChange
                   aria-label={t("settings:workspace.invitations.email")}
                   placeholder={t(
                     "settings:workspace.invitations.emailPlaceholder",

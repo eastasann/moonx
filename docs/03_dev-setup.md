@@ -597,7 +597,7 @@ I の 5 でドメインマッピングができてから行う。最初の昇格
   dig +short CNAME stg.{DOMAIN}   # ghs.googlehosted.com. が返る
   ```
 
-- [ ] 証明書ができるのを待つ（Google が DNS を確かめてから作る。数分から最大で24時間）。条件の `Ready` と `CertificateProvisioned` が `True` になったら次へ
+- [ ] 証明書ができるのを待つ（Google が DNS を確かめてから作る。数分から最大で24時間）。条件の `Ready` と `CertificateProvisioned` が `True` になり、下の `curl` が通ったら次へ。`True` になった後も、数分は TLS の接続が失敗する（curl の終了コード 35）ことがある
 
   ```bash
   gcloud beta run domain-mappings describe --domain=stg.{DOMAIN} --region=asia-southeast1

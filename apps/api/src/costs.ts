@@ -6,7 +6,12 @@ import {
   economicsInputContent,
   economicsInputs,
 } from "@moonx/db";
-import { computeEconomics, rowHasValue } from "@moonx/domain";
+import {
+  buildKeyMetrics,
+  computeEconomics,
+  keyMetricOf,
+  rowHasValue,
+} from "@moonx/domain";
 import {
   type CostItem,
   type CostItemUpdate,
@@ -16,15 +21,17 @@ import {
   costsSchema,
   type EconomicsInput,
   type EconomicsResult,
-  economicsInputFieldSchema,
+  economicsFieldSchema,
   economicsInputParamsSchema,
   economicsInputSaveSchema,
   economicsInputSchema,
   economicsSchema,
   economicsValueSchemas,
   errorBodySchema,
+  type MetricValue,
   moneySchema,
   rateSchema,
+  type TemplateQuestion,
 } from "@moonx/schemas";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { Elysia } from "elysia";
@@ -60,7 +67,7 @@ import {
 } from "./validation-writes";
 
 type Executor = Database | DatabaseTransaction;
-type CostRow = typeof costItems.$inferSelect;
+export type CostRow = typeof costItems.$inferSelect;
 type InputRow = typeof economicsInputs.$inferSelect;
 
 /** The question of 18 below the numbers (design-spec 6.4), answered through V3. */
@@ -75,7 +82,7 @@ const factNeedsEvidence = () =>
   );
 
 /** The cost rows of `validationId` not deleted, table by table, each in its order. */
-const liveCostRows = (db: Executor, validationId: string) =>
+export const liveCostRows = (db: Executor, validationId: string) =>
   db
     .select()
     .from(costItems)
@@ -92,11 +99,40 @@ const liveCostRows = (db: Executor, validationId: string) =>
       asc(costItems.id),
     );
 
-const inputRows = (db: Executor, validationId: string) =>
+export const inputRows = (db: Executor, validationId: string) =>
   db
     .select()
     .from(economicsInputs)
     .where(eq(economicsInputs.validationId, validationId));
+
+/**
+ * The key metrics of design-spec 6.4 that `questions` use (`usesMetrics`), from what
+ * the validation stores: the values 11, 15 and 18 show beside them (6.2).
+ */
+export async function usedMetricsOf(
+  db: Executor,
+  validationId: string,
+  questions: readonly Pick<TemplateQuestion, "usesMetrics">[],
+): Promise<Record<string, MetricValue>> {
+  const keys = [
+    ...new Set(questions.flatMap((question) => question.usesMetrics)),
+  ];
+  if (keys.length === 0) return {};
+  const rows = await liveCostRows(db, validationId);
+  const input = {
+    costRows: rows,
+    inputs: Object.fromEntries(
+      (await inputRows(db, validationId)).map((row) => [
+        row.fieldKey,
+        { value: row.value, fau: row.fau },
+      ]),
+    ),
+  };
+  const metrics = buildKeyMetrics(input, computeEconomics(input));
+  return Object.fromEntries(
+    keys.map((key) => [key, keyMetricOf(metrics, key)]),
+  );
+}
 
 /** The calculation of design-spec 6.4 over the stored rows and numbers. */
 const economicsOf = (
@@ -114,7 +150,7 @@ const economicsOf = (
   });
 
 /** The rows `rows` of `validationId` as 17 shows them (SDD 5.7 CostItem). */
-async function costItemViews(
+export async function costItemViews(
   db: Executor,
   workspaceId: string,
   validationId: string,
@@ -152,16 +188,16 @@ async function costItemViews(
 
 /**
  * The numbers of 18 (SDD 5.7 EconomicsInput), in the order of
- * `economicsInputFieldSchema`: one not saved yet is empty at version 0.
+ * `economicsFieldSchema`: one not saved yet is empty at version 0.
  */
-async function inputViews(
+export async function inputViews(
   db: Executor,
   workspaceId: string,
   validationId: string,
   rows: readonly InputRow[],
 ): Promise<EconomicsInput[]> {
   const byField = new Map(rows.map((row) => [row.fieldKey, row]));
-  const refs = economicsInputFieldSchema.options.map((field) => ({
+  const refs = economicsFieldSchema.options.map((field) => ({
     type: "economics_input" as const,
     id: validationId,
     key: field,
@@ -224,7 +260,7 @@ function valueOfUnusedMode(
  * @throws {ApiError} PERCENT_ONLY_FOR_VARIABLE, VALIDATION_FAILED, OUT_OF_RANGE or
  * CONFIDENCE_REQUIRED
  */
-function checkCostBody(row: CostRow, body: CostItemUpdate): void {
+export function checkCostBody(row: CostRow, body: CostItemUpdate): void {
   if (
     row.category !== "variable" &&
     (body.inputMode === "percent_of_price" || body.percent != null)
@@ -253,7 +289,7 @@ function checkCostBody(row: CostRow, body: CostItemUpdate): void {
  *
  * @throws {ApiError} VALIDATION_FAILED
  */
-function changedCostRow(row: CostRow, body: CostItemUpdate) {
+export function changedCostRow(row: CostRow, body: CostItemUpdate) {
   const inputMode = body.inputMode ?? row.inputMode;
   const unused = valueOfUnusedMode(inputMode, body);
   if (unused !== null) throw unused;
@@ -342,7 +378,7 @@ export function costRoutes({ access, db, now }: CostRoutesOptions) {
         detail: {
           summary: "V12 The costs (17)",
           description:
-            "Rows by table (startup, monthly fixed, variable), each in its order. result holds the Totals and the break-even of 18; economicsInputs are all seven numbers, for calculating again while typing.",
+            "Rows by table (startup, monthly fixed, variable), each in its order. result holds the Totals and the break-even of 18; economicsInputs are all nine numbers, for calculating again while typing.",
         },
       },
     )
@@ -522,6 +558,11 @@ export function costRoutes({ access, db, now }: CostRoutesOptions) {
           inputs: await inputViews(db, scope.workspaceId, validationId, inputs),
           worth,
           worthQuestion,
+          metrics: await usedMetricsOf(
+            db,
+            validationId,
+            worthQuestion === null ? [] : [worthQuestion],
+          ),
           result: economicsOf(rows, inputs),
           costItems: await costItemViews(
             db,
@@ -537,7 +578,7 @@ export function costRoutes({ access, db, now }: CostRoutesOptions) {
         detail: {
           summary: "V15 Unit economics and scenarios (18)",
           description:
-            "inputs are all seven numbers, unsaved ones empty at version 0. worth is V.08.WORTH (saved through V3), hidden when the pinned version lacks it; worthQuestion is its question of the pinned version, null then. result is calculated by packages/domain.",
+            "inputs are all nine numbers, unsaved ones empty at version 0. worth is V.08.WORTH (saved through V3), hidden when the pinned version lacks it; worthQuestion is its question of the pinned version, null then; metrics the key metrics it uses. result is calculated by packages/domain.",
         },
       },
     )

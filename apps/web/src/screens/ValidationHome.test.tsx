@@ -508,6 +508,38 @@ describe("13's blocks and counts (design-spec 6.1・6.0.3, SDD 8.2)", () => {
     }
   });
 
+  test("answers whose numbers changed after them: a Next step to the first, with how many", async () => {
+    homeApi({
+      data: {
+        ...home,
+        nextSteps: [
+          {
+            kind: "review_numbers",
+            count: 2,
+            checkKey: null,
+            sectionKey: null,
+            link: {
+              screen: 11,
+              workspaceId,
+              ideaId: home.idea.id,
+              sectionKey: "02",
+              questionKey: "V.02.SHARE",
+            },
+          },
+        ],
+      },
+    });
+    renderApp(path);
+    const steps = await screen.findByRole("list", { name: "Next steps" });
+    const step = within(steps).getByRole("link", {
+      name: /Review answers after number changes \(2\)/,
+    });
+    expect(step.textContent).toContain("2 answers may use old numbers.");
+    expect(step.getAttribute("href")).toBe(
+      `/w/${workspaceId}/ideas/${home.idea.id}/questions/02?q=V.02.SHARE`,
+    );
+  });
+
   test("the F/A/U legend counts a Fact without evidence among the Facts and says how many", async () => {
     homeApi();
     renderApp(path);

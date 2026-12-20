@@ -1378,7 +1378,7 @@ test.describe("17 Costs and 18 Unit Economics on a desktop", () => {
       block(page, "Sections").getByRole("link", {
         name: /06–08 Unit Economics/,
       }),
-    ).toContainText("2/7 inputs");
+    ).toContainText("2/9 inputs");
   });
 });
 

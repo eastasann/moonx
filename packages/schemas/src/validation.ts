@@ -4,6 +4,7 @@ import {
   classificationInputSchema,
   classificationSchema,
   conditionAnswerSchema,
+  dateTimeSchema,
   decisionValueSchema,
   economicsWarningSchema,
   evidenceSchema,
@@ -95,8 +96,18 @@ export const validationAnswerSchema = versionedSchema.extend({
   /** Hidden by a display condition (02 OCEAN). */
   hidden: z.boolean(),
   commentCount: z.int().nonnegative(),
+  /**
+   * The numbers its question uses changed after its text took them in (SDD 5.7「数字が
+   * 変わった」): "Numbers changed after this answer" until marked reviewed.
+   */
+  numbersChanged: z.boolean(),
+  /** The latest of those changes: what "Mark as reviewed" sends back. */
+  numbersChangedAt: dateTimeSchema.nullable(),
 });
 export type ValidationAnswer = z.infer<typeof validationAnswerSchema>;
+
+/** The key metrics the questions of a response use, by key (design-spec 6.2・6.4). */
+export const usedMetricsSchema = z.record(z.string(), metricValueSchema);
 
 /** The path of V2. */
 export const validationQuestionsParamsSchema = z.object({
@@ -108,6 +119,8 @@ export const validationQuestionsParamsSchema = z.object({
 export const validationQuestionsSchema = z.object({
   section: templateSectionSchema,
   answers: z.array(validationAnswerSchema),
+  /** The values of the key metrics the section's questions use. */
+  metrics: usedMetricsSchema,
   /**
    * The answers in other sections that the display conditions of this section's
    * questions name, in template order: 11 shows and counts with them as 13 does.
@@ -125,6 +138,11 @@ export const validationAnswerSaveSchema = z.object({
    */
   text: longTextSchema.optional(),
   classification: classificationInputSchema.optional(),
+  /**
+   * "Mark as reviewed" (SDD 5.7「数字が変わった」): the latest change the notice showed.
+   * Sent alone, with the version; it changes no content, version or history.
+   */
+  numbersSeenThrough: dateTimeSchema.optional(),
   ...lockClaimShape,
 });
 export type ValidationAnswerSave = z.infer<typeof validationAnswerSaveSchema>;

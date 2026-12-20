@@ -71,10 +71,17 @@ export const marker = styleVariants({
   },
   current: markerBase,
   upcoming: markerBase,
+  /** The last step, on screen once the procedure is done (25 ④ "Applied", s25-result). */
+  finished: {
+    ...markerBase,
+    borderColor: vars.color.text.primary,
+    background: vars.color.text.primary,
+    color: vars.color.surface.canvas,
+  },
 });
 
 // A done step's check (s25-import.html: 12px).
-globalStyle(`${marker.done} svg`, {
+globalStyle(`${marker.done} svg, ${marker.finished} svg`, {
   width: measures.checkSize,
   height: measures.checkSize,
 });

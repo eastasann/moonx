@@ -26,7 +26,7 @@ BCDX は「自己分析 → アイデア検証 → ビジネスプラン」の�
 2. **その場で計算する**: コストと価格を入れると、損益分岐・4シナリオ（Conservative / Expected / Strong / Capacity Limit）・投資回収・ROI がその場で出る。未入力は「未入力」、粗利のマイナスは警告で示す
 3. **足りないものが見える**: 確認項目6つの状態と F/A/U の内訳。点数やランキングは出さない
 4. **プランへつながる**: Proceed で下書きを作り、版を保存し、Go / No-Go を記録し、実行管理と Pitch Deck まで進める
-5. **外部の AI と往復できる**: 設問・回答を（自己分析は対話用プロンプトも）Markdown / JSON で書き出し、AI で整理した結果を貼り付けて取り込む。AI はアプリに組み込まない
+5. **外部の AI と往復できる**: 書き出したファイル1つ（Markdown / JSON）を外部の AI に渡し、一緒に調べて書いた返信を貼り付けて取り込む。検証とプランは、1回の取り込みで設問の回答から費用・数字・表・実行管理と F/A/U・根拠まで埋まる。AI はアプリに組み込まない
 
 ### 1.2 プロダクト方針
 
@@ -42,7 +42,7 @@ BCDX は「自己分析 → アイデア検証 → ビジネスプラン」の�
 | 対応言語（回答） | 自由（英語・タガログ語・Hiligaynon・日本語・混在など）。アプリは回答を翻訳しない。日本語を含む多言語の文字を表示できること |
 | 通貨 | ワークスペースごとに設定し、既定は PHP。換算はしない（PRD 6章）。自己分析の金額は自己分析ごとの通貨 |
 | 書式 | 初期リリースは en-PH に固定（日付は「Sep 30, 2026」（日付の入力欄だけは「9/30/2026」）、時刻は12時間制。細則は下）。書き出しの日付は ISO 8601。金額の入力は桁区切りのカンマを受け付ける。テンプレートの中身（設問・EXAMPLE）は1言語で持ち、UI の多言語化とは別に扱う |
-| AI | アプリに組み込まない（PRD 6章）。外部の AI（ChatGPT・Claude など）との往復（書き出し・取り込み）だけを支える |
+| AI | アプリに組み込まない（PRD 6章）。外部の AI（ChatGPT・Claude など）との往復（書き出し・取り込み）だけを支える。検証とプランの書き出しには、アプリが作る指示と運営者がテンプレートの版に足す指針を入れ、外部の AI にファイル1つを渡せば、返信の1回の取り込みで検証とプランが埋まるようにする（中身は 6.6、取り込みは 6.7）。外部の AI が付けた F/A/U は、利用者が 25 の ③ で確かめて取り込む。判定（Proceed / Hold / Drop、Go / No-Go）は人だけが記録する。AI と話す言語は利用者が選び、取り込む中身はテンプレートの言語で書かせる |
 | 通知 | アプリ内のみ（メール通知とプッシュ通知はスコープ外。PRD 6章）。招待とパスワード再設定のメールは送る（認証に必要な連絡で、通知とは別） |
 | 既存データ | Google Drive の既存データ（自己分析1件、記入済みの検証1件）は手で入れ直す。Drive との取り込み・同期・書き出しは作らない（PRD 6章） |
 | 変更履歴 | 検証・プラン・実行管理・自己分析のすべての変更を項目単位で残し、差分を見て元に戻せる（同じ人が続けて手で直した変更は1件にまとめ、その途中の状態は残さない。6.0.5） |
@@ -235,8 +235,8 @@ Admin:     26 テンプレート一覧 →（ファイルから取り込み）�
 
 | # | 画面名 | UI 表示名 | 目的 | レイアウト | 認証 | 対象 |
 |---|---|---|---|---|---|---|
-| 24 | AI 書き出し | Export for AI | 範囲を選び、設問・回答（自己分析は対話用プロンプトも）を Markdown と JSON で書き出す（コピーまたはダウンロード） | G ステップ | 要 | Owner / Member（自己分析は本人） |
-| 25 | AI 取り込み | Import from AI | 貼り付け → 設問 ID で自動振り分け → 差分確認 → 反映。24 の ③ か、書き出し元と同じ画面（10 / 11 / 13 / 20 / 21）の「Import from AI」から入る | G ステップ | 要 | Owner / Member（自己分析は本人） |
+| 24 | AI 書き出し | Export for AI | 範囲を選び、外部の AI に渡すファイルを Markdown と JSON で書き出す（コピーまたはダウンロード）。自己分析は設問・回答と対話用プロンプト、検証とプランはアプリの指示・運営者の指針と範囲のすべての入力 | G ステップ | 要 | Owner / Member（自己分析は本人） |
+| 25 | AI 取り込み | Import from AI | 貼り付け → ID で自動振り分け → 差分確認 → 反映（検証とプランは反映の後に結果を出す）。24 の ③ か、書き出し元と同じ画面（10 / 11 / 13 / 20 / 21）の「Import from AI」から入る | G ステップ | 要 | Owner / Member（自己分析は本人） |
 
 ### 3.7 運営者（Admin）
 
@@ -345,7 +345,7 @@ Admin:     26 テンプレート一覧 →（ファイルから取り込み）�
 | 22 | 実行管理 | D | リストが縦 | 種類ごとのリストを担当・期限・状態で管理する |
 | 23 | Pitch Deck | I | スライド単位 | 見せる・書き出す |
 | 24 | AI 書き出し | G | 各ステップの中で縦 | 範囲 → 確認 → 書き出しの順 |
-| 25 | AI 取り込み | G | 各ステップの中で縦 | 貼り付け → 振り分け → 差分確認 → 反映の順 |
+| 25 | AI 取り込み | G | 各ステップの中で縦（検証とプランの ④ の結果は2列。スマホは1列） | 貼り付け → 振り分け → 差分確認 → 反映の順。検証とプランは反映の後に、変わったことと残ったことを結果で示す |
 | 26 | 管理: テンプレート一覧 | D | リストが縦 | テンプレートを選び、版の一覧を見る |
 | 27 | 管理: テンプレート編集 | D（ツリー） | ツリーと編集欄がそれぞれ縦 | セクションと設問のツリーから選んで編集する |
 | 28 | 管理: ユーザーとワークスペース | D | リストが縦 | 一覧から選んで詳細と操作を出す |
@@ -382,7 +382,7 @@ Admin:     26 テンプレート一覧 →（ファイルから取り込み）�
 | カラーの方向性 | **夜のインク1色と、注意の琥珀色だけ。差し色は持たない**（2026-10-12 のユーザーの決定）。ライト: 明るい灰の地に夜のインクの文字。ダーク: 夜の紺の地に月明かりの文字で、主要な操作のボタンも月明かりの色にする。琥珀色は注意が要るもの（未分類・期限切れ・粗利のマイナス・Capacity の超過など）だけ、赤はエラーと削除の確認だけに使う。F/A/U・確認項目・判定に色の種類を割り当てず、状態は下の「状態の形」で示す。判定（Proceed / Hold / Drop）は色を付けない枠の札にし、Drop を赤にしない。色だけで意味を伝えず、必ず形かラベルを添える（WCAG AA のコントラスト。文字 4.5:1。枠で場所を示す部品（入力欄（Picker を含む）と、選ぶ部品の Checkbox・Radio・Switch）の枠は 3:1（`border.strong`）、状態の印（インクの色）も 3:1 以上。文字で何の部品か分かるもの（Badge・文字のある Button・ActionButton・SegmentedControl の溝・カードで選ぶ RadioGroup の肢（中の丸は 3:1 のまま）・RowList の強調した行・区切りの線（Divider L・数字の帯の上・表の見出しの下・スマホの表の行の上）・単独のリンクの下線）の枠は、`docs/mockups` の薄い線（`border.default`）にする。行の間の区切りは hairline のまま。WCAG 1.4.11 は文字で分かる部品の枠に 3:1 を求めない。2026-10-17 のユーザーの決定） |
 | 状態の形 | **月の満ち欠けで「分かっている度合い」を示す**。○ 新月 = Not started / Unknown、◐ 半月 = Partial / Assumption、● 満月 = Done / Fact。セクションの埋まり具合（回答の数 / 問いの数）は、その割合だけ満ちた月で示す。未分類は琥珀色の菱形、未入力は点線の丸（この文書の図では ◌）。形の横には必ずラベルを出す。印は夜のインクの色で描き、形で区別する（Assumption と Unknown を灰色にしない。2026-10-17 のユーザーの決定。`docs/mockups`）。インクでない印は2つだけで、未分類の菱形は琥珀色（`fau.unclassified.fg`。角を丸めた四角を 45° 回した形。moon-base.css の .dot-attn）、未入力の点線の丸は Empty のラベルと同じ色（`fau.empty.fg`。短い線を並べた丸。moon-base.css の .dot-empty）。部品は MoonGlyph（4.5） |
 | タイポグラフィの方向性 | **1つの書体の太さと字間で階層を作る**。見出しも本文も同じサンセリフにし、見出しは太くして字間を詰める（全部大文字の見出しは使わない。`docs/mockups` の全部大文字の小見出しも、大文字にせずに同じ大きさ・太さ・字間で出す）。大きさは `docs/mockups` に合わせ、06 `semantic.font-size`・`semantic.typography` が持つ（2026-10-17 のユーザーの決定）。画面の題はパターンごとに大きさが違う（A のハブ・D の左のペイン・G・H・I の道具の行は、B・C・E・F の `heading-1` と別の大きさ。06 の `heading-1` の系統）。ランディングの題と節の題は画面の幅で大きさが変わる。金額・指標・表の数字と、設問の名前（WHO など。テンプレートの表記のまま）は等幅の書体にして桁をそろえる。文の中の件数と日付（13 の「62 items」と確信度の内訳「L9 M17 H3」、5 の Due soon の期限、17 の「· ₱77.00」と要約バーの値、19 の F/A/U の件数）も等幅にする（`docs/mockups` の .num）。文の中の強調（5 の Recent activity の人の名前など）は semibold にする（`docs/mockups` の b）。回答にタガログ語・Hiligaynon・日本語が混ざるため、日本語を含む多言語を表示できる代替フォントを必ず用意する。金額は通貨記号と桁区切りを付ける。長文の回答は行間を広めにする。背景の粒子・グロー・グラデーションなどの質感は使わない。書体の名前は `docs/06_design-tokens.json` |
-| 画面の組み方 | **箱で囲まず、区切り線と余白でまとめる**。画面の中のカードの枠は、今の焦点を示すとき（入力中の設問・13 の Next steps の1件目・合計）、並べて見比べるもの（15 の競合のカード・23 のサムネイル・19 の判定と M4 の Go / No-Go の肢・25 ③ の設問ごとの今と取り込む内容）、まとめて読む材料（19 の判断材料・24 のプレビューの Well）、1 の見本（浮いた見本のカード・費用の表の見本）だけに使う。足すためのタイル（15 の最後の「+ Add competitor」）は点線の枠にする。影は、重なっているもの・浮いているもの（Popover・Dialog・Tray・パネルの引き出し・Toast・フォーカスで出るスキップリンク・6 のスマホの新規作成のボタン・1 の浮いた見本のカード・23 のスライド）と入力中の設問のカードだけに付け、ほかのカードは枠だけにする（2026-10-17。`docs/mockups`）。重ねて出す部品のうち、Popover・Toast・画面の中央に出す Dialog は、薄い線（`border.default`）の枠と影（`shadow.overlay`）のカードにする（s17-costs.html の .pop。Toast と Dialog はモックアップに無いので、同じく重ねて出す Popover にそろえる）。下から出すトレイとパネルの引き出しは、画面の端に付くので枠を付けず影だけにする。押せる行は行全体を押せるようにして右端に › を置き、本文に下線のリンクを並べない。表には地の色を付けず、見出しの行は帯にせずに下に薄い線（`border.default`）を引き、行の間は hairline にする。表の行は値だけを見せ、触った行だけを入力欄にする。数字は等幅の書体で右にそろえる（2026-10-17。`docs/mockups` の s17-costs.html） |
+| 画面の組み方 | **箱で囲まず、区切り線と余白でまとめる**。画面の中のカードの枠は、今の焦点を示すとき（入力中の設問・13 の Next steps の1件目・合計）、並べて見比べるもの（15 の競合のカード・23 のサムネイル・19 の判定と M4 の Go / No-Go の肢・25 ③ の変更ごとの今と取り込む内容）、まとめて読む材料（19 の判断材料・24 のプレビューの Well）、1 の見本（浮いた見本のカード・費用の表の見本）だけに使う。足すためのタイル（15 の最後の「+ Add competitor」）は点線の枠にする。影は、重なっているもの・浮いているもの（Popover・Dialog・Tray・パネルの引き出し・Toast・フォーカスで出るスキップリンク・6 のスマホの新規作成のボタン・1 の浮いた見本のカード・23 のスライド）と入力中の設問のカードだけに付け、ほかのカードは枠だけにする（2026-10-17。`docs/mockups`）。重ねて出す部品のうち、Popover・Toast・画面の中央に出す Dialog は、薄い線（`border.default`）の枠と影（`shadow.overlay`）のカードにする（s17-costs.html の .pop。Toast と Dialog はモックアップに無いので、同じく重ねて出す Popover にそろえる）。下から出すトレイとパネルの引き出しは、画面の端に付くので枠を付けず影だけにする。押せる行は行全体を押せるようにして右端に › を置き、本文に下線のリンクを並べない。表には地の色を付けず、見出しの行は帯にせずに下に薄い線（`border.default`）を引き、行の間は hairline にする。表の行は値だけを見せ、触った行だけを入力欄にする。数字は等幅の書体で右にそろえる（2026-10-17。`docs/mockups` の s17-costs.html） |
 | ライト/ダークモード | **両対応（OS 追従＋手動切替）**。既定は OS の設定に従い、4 アカウント設定で System / Light / Dark を選んで固定できる（夜にスマホで少しずつ進める使い方に合わせる）。選んだ値はアカウントに保存し、どの端末でも同じにする。ログイン前の画面（1・2・29・30）と、選んだ値を読み込むまでは OS に従う（11 の Focus の切替は端末に保存する点が違う。4.1）。状態の形と注意の色はどちらのモードでも区別できるように両方の値を用意する。**Pitch Deck の PDF は常にライト** |
 | アイコン | 線のアイコンの1つのセットにそろえる（Phase 3 で Lucide に決定）。この文書の ASCII 図の絵文字は位置を示す仮置き |
 | アプリのアイコン | 三日月と小さな丸（2026-10-11 にユーザーが選んだ案 B）。512 の正方形に、中心 (246, 266) 半径 150 の円から中心 (300, 215) 半径 132 の円を抜いた三日月と、中心 (378, 150) 半径 28 の丸を置く。地は `surface.canvas`、三日月と丸は `text.primary`（どちらも semantic のライトの値。差し色を持たないので丸も同じ色。2026-10-12）。maskable の安全域（中心から半径 40%）に収まる。形と色の正はこの行で、作り方は SDD ADR-031 |
@@ -407,16 +407,16 @@ Admin:     26 テンプレート一覧 →（ファイルから取り込み）�
 | Picker | 通貨・出典の種類・ロール・15 の Type・16 の Risks の Probability / Impact・22 の Status・4 の表示モード（System / Light / Dark）・6 などの絞り込み・23 の生成元・27 の回答の型・Part・表の列の種類・実行管理の一覧・表示条件の設問・ローンチの区分 | `labelPosition="inside"` はラベルを枠の中の値の前に置き（「Stage All ▾」。ラベルは secondary、値は medium の太さ）、幅を中身に合わせる（s06-ideas.html の絞り込み・s23-deck.html の生成元）。`width="fit"` は外のラベルのままで幅を中身に合わせる（9 のメンバーの役割。SettingsListItem の中では既定。s09-settings.html）。枠はほかの Picker と同じ `border.strong`（枠で位置を示す部品は 3:1。s06・s23 の薄い線は採らない）。変えられない（`isDisabled`）ときは、どの Picker も点線の薄い枠（`border.default`）と tertiary の文字（s09-settings.html の最後の Owner の役割。使えない部品はコントラストの基準の対象外） | トレイで選ぶ |
 | ComboBox | 担当（メンバーか自由記述）、25 の「Choose question」、4 のタイムゾーン（メンションは MentionTextArea） | — | 入力欄を押すとトレイが開き、トレイの中の入力欄で絞り込んで選ぶ |
 | RadioGroup | 判定（Proceed / Hold / Drop）、Go / No-Go、02 OCEAN | 選んだ状態はインクの輪と点。`variant="cards"` は肢を題と説明のカードで並べる（19 の判定・M4 の Go / No-Go。s19-decision.html）: 肢の数だけの列、カードの枠は薄い線（`border.default`）、選んだカードはインクの枠と内側の線（`border-width.hairline`）、問いは `typography.heading-choice` | 同じ（`cards` は1列） |
-| Checkbox / CheckboxGroup | 24 の範囲、25 の「反映する」、M6 の共有先、14 と M2 の調査ログの入力の「Supports check」（決まった3つの確認項目から選んで付け外しする。削除できるタグだけでは付け足せないため）、M2 の「Research log」の一覧、27 の F/A/U を付けるかと表示条件の答え | 選んでいない四角の枠は `border.strong`（太さは 06 `component.checkbox.border-width`） | 同じ |
+| Checkbox / CheckboxGroup | 24 の範囲、25 の「反映する」（③ のセクションの一括のチェックは、一部だけ選ばれていると途中の印 `isIndeterminate`）、M6 の共有先、14 と M2 の調査ログの入力の「Supports check」（決まった3つの確認項目から選んで付け外しする。削除できるタグだけでは付け足せないため）、M2 の「Research log」の一覧、27 の F/A/U を付けるかと表示条件の答え | 選んでいない四角の枠は `border.strong`（太さは 06 `component.checkbox.border-width`） | 同じ |
 | Switch | 11 の Focus の切替、22 の「Overdue のみ」の絞り込み | `labelPosition="start"` はラベルを切替の前に置く（11 のヘッダーの「Focus ●」。s11-form.html）。11 のヘッダーの Focus のラベルは、保存状態と並ぶ `typography.caption` の大きさの secondary の文字（s11-form.html の .switch。QuestionFormPattern が付ける） | 同じ |
 | ToggleButtonGroup | F/A/U の3つのボタン（もう一度押すと外れる。6.0.3） | SegmentedControl と同じ溝。F/A/U の各ボタンに MoonGlyph（● Fact・◐ Assumption・○ Unknown）を付ける。`isJustified` で幅いっぱいにし、ボタンが幅を分け合う（どのボタンも文字より狭くしない。FauPicker の中。6.0.3）。FauPicker の Popover（300px）では、macOS が描く文字の幅では3つのボタンが溝をちょうど埋める（s17-costs.html）。OS が文字を少し広く描いて収まらないとき（Linux の Chromium）は、各ボタンが文字を収めたまま左右の余白を詰める | 同じ（折り返さない。幅に入らないときは、Tabs と同じく溝の中で横にスクロールする） |
 | SegmentedControl | 確信度（Low / Medium / High。6.0.3 の Assumption・FauPicker の中・16 の Assumptions の Confidence）、1分版 / 5分版、Markdown / JSON、Cards / Table、9 の招待の Pending / All、M2 の追加の手段（Research log / New entry / URL） | 1本の溝（地は canvas、薄い枠 `border.default`、角丸の外は 06 `radius.groove`・中は `radius.groove-item`、内側の余白と間は `space.50`）。選んでいない項目の文字は secondary、選んだ項目はインクの塗り。`isJustified` は ToggleButtonGroup と同じ | 同じ（折り返さない。幅に入らないときは、Tabs と同じく溝の中で横にスクロールする） |
-| TagGroup | 調査ログの「裏付ける確認項目」（14 の読み取りの詳細。選ぶ入力は Checkbox）、根拠のチップ（11 の関連する調査ログと M2 の付いている根拠。6.0.3）、絞り込みの条件 | 削除できるタグ（11 の関連する調査ログと 14 の詳細のタグは読むだけで × を付けない）。幅に入らないタグは名前を省略記号で切り、名前の後ろの添え書き（6.0.3 の「(deleted)」）は切らない | 同じ |
+| TagGroup | 調査ログの「裏付ける確認項目」（14 の読み取りの詳細。14 と M2 の選ぶ入力は Checkbox）、25 ③ の行のカードの「Supports check」（選ぶ TagGroup）、根拠のチップ（11 の関連する調査ログと M2 の付いている根拠。6.0.3）、絞り込みの条件 | 削除できるタグ（11 の関連する調査ログと 14 の詳細のタグは読むだけで × を付けない）。幅に入らないタグは名前を省略記号で切り、名前の後ろの添え書き（6.0.3 の「(deleted)」）は切らない。選ぶ TagGroup（`selectionMode="multiple"`・`selectedKeys`・`onSelectionChange`）はタグを押して選び外しし、選んだタグをインクの塗り（`control.primary`）にする。`isDisabled` はすべてのタグを押せなくする（オフラインの 25 ③） | 同じ |
 | DatePicker | 期限（Deadline / Target Date）、調査ログの日付 | — | トレイで選ぶ |
 | Dialog / AlertDialog | M1〜M9、15 の競合の追加・編集、27 のセクションと設問の追加・プレビュー、削除の確認、衝突の確認（6.0.2） | small / medium / large / fullscreen。どれをどの大きさにするかは 3.8 | トレイ（ボトムシート）か全画面シート（3.8） |
 | Popover / Tray | ポップオーバーはデスクトップ、トレイはスマホ（自動で切り替える） | — | — |
 | Tooltip / ContextualHelp | アイコンだけのボタンの説明 / 設問のヒント（▸ Hint） | — | ContextualHelp はトレイ |
-| Disclosure / Accordion | EXAMPLE・関連する調査ログの開閉、解決済みのスレッド、25 ③ の「{n} unchanged answers」 | 題は secondary の medium の太さ。中身は題の文字の頭から始める（印の分だけ下げる。s11-form.html の .discl .body） | 同じ |
+| Disclosure / Accordion | EXAMPLE・関連する調査ログの開閉、解決済みのスレッド、25 ③ の「{n} unchanged answers」（自己分析）と「{n} more changes in {番号}」「{n} unchanged items」（検証とプラン） | 題は secondary の medium の太さ。中身は題の文字の頭から始める（印の分だけ下げる。s11-form.html の .discl .body） | 同じ |
 | Tabs | 16 の Assumptions / Risks、22 の5つのタブ、26 と 28 の切り替えと 28 の3つのタブ（1列。6.17）、27 の Contents / Check | 16 のタブは、一覧のペインの題の下（絞り込みの位置）に置き、その一覧（と絞り込み）をタブのパネルに入れる。詳細のペインはタブの外に置く（ListDetailPattern の `tabs`。6.10）。別の画面を開くタブ（26 と 28）は、矢印キーではタブの間を移るだけにし、Enter・Space で開く。開いた画面でも、その列の選んだタブにフォーカスを置く | 横にスクロールできるタブ |
 | Breadcrumbs | Web のヘッダーのパンくず（6.0.1） | 区切りは「/」の文字（secondary。文字と区切りの間は 06 `component.breadcrumbs.gap`。M は moon-base.css の .crumbs）。今の画面はリンクにせず文字で出す（`aria-current`） | 出さない（部品が幅で隠す。画面は ← 戻る を出す） |
 | CheckDots | 5・6 の一覧の行の、確認項目6つの状態の点列（MoonGlyph の ●達成 ◐途中 ○未着手）。形で状態を伝え、読み上げは全項目の名前と状態を1つの画像として読む | S / M | 同じ |
@@ -438,7 +438,7 @@ Admin:     26 テンプレート一覧 →（ファイルから取り込み）�
 | Heading / Text | 画面の見出しと本文。Heading は本文と同じ書体の太字で level 1〜4。見た目が level と違うときは variant: ランディングの題名は display、ランディングの節の題は display-2、画面の題がパターンで違う大きさのときは heading-1-hub（A）・heading-1-list（D の左のペイン）・heading-1-steps（G）・heading-1-settings（H）・heading-1-toolbar（I の道具の行）、設問の問いは heading-question、level 2 や 3 で level 4 の見た目にするときは heading-4（H のまとまりの名前・F の表の題）、ブロックの小さな見出しは label。display-2 の幅は 06 `layout.public.heading-measure` まで（s01-landing.html の h2）。Text は body / body-long / body-sm / lead（ランディングのリード。既定の tone は secondary、幅は 06 `layout.lead-measure` まで）/ caption / label / number（等幅の数字）/ number-sm（注記の大きさの等幅の数字。13 の「62 items」・17 の「· ₱77.00」と要約バーの値。RowList の `isEndNumeric` も同じ文字）/ body-compact（行の中の1文。幅によらない大きさ。5 の Recent activity）と tone（primary / secondary / tertiary / notice（琥珀色。6.2 の「Not classified yet」・19 の「Unknown 5」）/ negative）。長い文の冒頭を行に添えるときは `maxLines`（1 か 2）で行の数を切り、切ったところに「…」を出す（7 の理由の冒頭・8 の本文と理由の冒頭。6.15） | — | 同じ |
 | Form | 入力欄と送信ボタンを縦に並べる。ブラウザの検査は切り、画面が Zod で検査して各欄に理由を渡す | — | 同じ |
 | FileTrigger（Spectrum の名前） | 4 のプロフィール写真の選択、25 の `.md` / `.json` の選択。包んだボタンでファイルの選択を開く | — | 同じ |
-| Steps（Spectrum の名前） | パターン G のステップ表示（1 → 2 → 3）。済み・今・これから | 済みは secondary の塗りの丸にチェック、今は輪のインクの丸に番号で、名前を semibold にして下にインクの線（06 `component.steps.current-rule-width`）、これからは tertiary。つなぎの線を引かず、並びの下に hairline を引く（タブに似た形。s25-import.html） | 印だけと今のステップの名前を1行に出す（ほかの名前は読み上げだけ） |
+| Steps（Spectrum の名前） | パターン G のステップ表示（1 → 2 → 3）。済み・今・これから | 済みは secondary の塗りの丸にチェック、今は輪のインクの丸に番号で、名前を semibold にして下にインクの線（06 `component.steps.current-rule-width`）、これからは tertiary。つなぎの線を引かず、並びの下に hairline を引く（タブに似た形。s25-import.html）。`isFinished` は手順を終えた画面（25 ④ の「Applied」）で、今のステップの印をインクの塗りの丸にチェックにする（名前と下の線は今のステップのまま） | 印だけと今のステップの名前を1行に出す（ほかの名前は読み上げだけ） |
 | 独自: SideNav / TabBar | 共通ナビ（6.0.1）。デスクトップは左のサイドバー、スマホは下のタブ | SideNav（moon-base.css）: 上に三日月の印（06 `layout.side-nav.brand-mark-size`）と「moonx」、hairline の枠の箱のワークスペースの切り替え（▾ はアイコンの S）、今のページは `surface.selected` の地（ライトで白）と内側の hairline の枠（左の線なし）と semibold の名前（moon-base.css は medium。地の違いだけに頼らないため太さも変える）、下に利用者の Avatar（M）と名前。TabBar: raised の地、今のタブは塗らずに上にインクの線（幅はタブの 06 `layout.tab-bar.indicator-ratio`、太さは `border-width.tab-indicator`）と semibold の名前、アイコンは L | 下のタブ |
 | 独自: AppFrame | ログイン後の全画面の枠（6.0.1）。SideNav・TabBar・ヘッダー（パンくず・保存状態・パネルの入口）・画面上部の帯（AlertBanner）・本文・パネル（デスクトップは本文の右の列）・スキップリンクを並べる | ヘッダーの高さは 06 `layout.header-height`（タブレットから上）と `header-height-mobile`（スマホ）。`back` はスマホのヘッダーの ← と戻り先の名前で、リンク（`href`）か、押すと動く操作（`onPress`）を受ける。More のメニューで開く画面（7・4・9・26）の「← More」は押すと More のメニューを開き直す操作で、TabBar の `useMoreMenu` が作る（6.0.1）。`title` は TabBar で開く画面のスマホのヘッダーの題（5 は `onPress` でワークスペースの切り替え「BCDX ▾」） | 下のタブとヘッダーの戻るか題 |
 | 独自: AlertBanner（Spectrum の Alert banner） | 画面上部の帯（オフライン・新しい版・ホーム画面への追加の案内（6.0.6）・テンプレートの新しい版の案内（6.0.7）） | informative / notice / negative / neutral（neutral は印なし）。端から端まで、sunken の地・下に hairline・06 `typography.callout` の secondary の文字（`title` は太いインク）・アイコンの S の状態の色の印・右端に操作（`action`）と閉じるボタン（`onDismiss`）。InlineAlert のカードにしない（d1-moon.html の .banner） | 同じ（左右の余白はスマホの余白）。幅が足りないときは操作のリンクも折り返し、文だけを細く折り返して帯を高くしない（d1-moon.html の 390px）。文が折り返しても印は文の1行目の中央に置く（下の箇条の印の決まり。d1-moon.html の 390px は折り返した文全体の上下の中央に置いているが、ほかの印と文の並びにそろえる） |
@@ -448,10 +448,15 @@ Admin:     26 テンプレート一覧 →（ファイルから取り込み）�
 | 独自: CommentCount | 項目の横のコメントの数を、ボタンを持てない所に出す（6.0.4。14・16 の一覧の行と、スマホの 17・18 の行）。15 のカードの「💬 1」（Card の `openThreadCount`）と同じ印と数字で、数だけを伝える（押せない。その項目の 💬 は詳細の見出しの横か、行を押して開くシートにある）。読み上げは「2 comments」。0 件は出さない | 置いた行の文字の大きさ | 同じ |
 | 独自: DiffText | 変更履歴（PNL-2）と 25 ③ の変更前・変更後の文章。変わった語を追加（下線）・削除（取り消し線）で強調し、色だけで伝えない（語の単位は下の補足） | before / after。削除は secondary の文字と取り消し線、追加はインクの文字と文字から少し離した下線。どちらも sunken の地 | 同じ |
 | 独自: MentionTextArea | コメントの入力欄（PNL-1）。本文に `@` と文字を打つと候補（メンバー）の一覧を出し、選ぶと `@名前` を本文に入れる。候補は画面が渡す | 一覧は入力欄の下に開く（↑↓で選び、Enter か Tab で決め、Esc で閉じる） | トレイで選ぶ（`semantic.breakpoint.tablet` より狭い幅。トレイの中の入力欄で絞り込み、入力欄の初期値は `@` の後に打った文字） |
-| 独自: QuestionCard | 設問フォームの1問（4.1 パターン C のフォーカスの表示と控えめな表示） | `focused` は薄い線（`border.default`）の枠・角丸（06 `radius.card`）・2つの影（`shadow.question-card-edge`・`question-card`）のカードで、列から左右に `layout.question-form.card-outset` だけはみ出す。問いは `typography.heading-question`。`quiet` は hairline で区切った一覧の行（印の列（`layout.question-form.row-mark-width`）｜等幅の名前とその下の回答の冒頭｜右に F/A/U のラベルとコメント数）。「Fact · No evidence」のラベルには、どの表示でも FauPicker と同じ警告の印を添える（6.0.3）。s11-form.html | 1問ずつのカード（はみ出さない）。`quiet` の行は F/A/U のラベルとコメント数を回答の冒頭の下に置き、名前と回答の冒頭に行の幅を渡す（右に置くと回答の冒頭が行の半分ほどに詰まる。s17-costs.html のスマホの行も状態を名前の下に置く） |
-| 独自: DiffTextArea | 25 ③ の取り込む内容の欄。直している間も、今の回答（`before`）と比べて足した語に下線を引き続ける | `border.strong` の枠（入力欄なので 3:1。s25-import.html の .edit の薄い線は採らない）・角丸（06 `radius.groove`）・canvas の地（.edit）。大きさは TextArea と同じ `size`（S〜XL、既定 M）。下線と地は DiffText の追加と同じ。印は文字の下に重ねた層で描き、欄はふつうの文字の入力欄のまま（印は読み上げない） | 同じ |
+| 独自: QuestionCard | 設問フォームの1問（4.1 パターン C のフォーカスの表示と控えめな表示） | `focused` は薄い線（`border.default`）の枠・角丸（06 `radius.card`）・2つの影（`shadow.question-card-edge`・`question-card`）のカードで、列から左右に `layout.question-form.card-outset` だけはみ出す。問いは `typography.heading-question`。`quiet` は hairline で区切った一覧の行（印の列（`layout.question-form.row-mark-width`）｜等幅の名前とその下の回答の冒頭｜右に F/A/U のラベルとコメント数）。「Fact · No evidence」のラベルには、どの表示でも FauPicker と同じ警告の印を添える（6.0.3）。`notice` は利用者に確かめてほしいこと（6.2 の「Numbers changed after this answer」）で、`quiet` の行では回答の冒頭の下に琥珀色（06 notice）の `caption` の文で出し、名前の読み上げの説明に含める。開いたカードでは、画面が中身に知らせと操作を置く。s11-form.html | 1問ずつのカード（はみ出さない）。`quiet` の行は F/A/U のラベルとコメント数を回答の冒頭の下に置き、名前と回答の冒頭に行の幅を渡す（右に置くと回答の冒頭が行の半分ほどに詰まる。s17-costs.html のスマホの行も状態を名前の下に置く） |
+| 独自: DiffTextArea | 25 ③ の取り込む内容の欄（プランの表の変わったセルも）。直している間も、今の回答（`before`）と比べて足した語に下線を引き続ける | `border.strong` の枠（入力欄なので 3:1。s25-import.html の .edit の薄い線は採らない）・角丸（06 `radius.groove`）・canvas の地（.edit）。大きさは TextArea と同じ `size`（S〜XL、既定 M）。下線と地は DiffText の追加と同じ。印は文字の下に重ねた層で描き、欄はふつうの文字の入力欄のまま（印は読み上げない） | 同じ |
+| 独自: ImportGroup / ImportSummaryParts / ImportNotice | 25 ③（検証とプラン）のセクション（プランは項目）のまとまり（6.7）。頭の行に一括のチェック（`select`）・畳む操作と題（`title`。見出し）・件数（`count`）・右端の内訳（`summary`）を並べ、その下に変更を並べる。開閉は画面が持ち（`isExpanded`・`onExpandedChange`）、畳んだ間は中身を描かない。ImportSummaryParts は内訳の部分（「OCEAN: Mixed · 7 questions shown by it」「8 Fact · 3 Assumption」など）を間を空けて並べ、ImportNotice は利用者に手を入れてほしい数（「2 need evidence」）を琥珀色の文で出す | 下に hairline。題は `heading-4`、件数は等幅の `label-sm` の secondary、内訳は `label-sm` の secondary。畳む操作は題と件数を含めたボタン（読み上げは開閉の状態） | 件数と内訳は名前の下の行へ回し、左にそろえる |
+| 独自: ImportCard / ImportMark / ImportFields / ImportField / ImportWarning | 25 ③（検証とプラン）の1つの変更のカード（設問・表の小項目・新しい行・更新する行。6.7）。頭の行にチェック（`select`）・印（`mark`）・コード（`code`。「01 · PROOF」）・題（`title`）・右端の文字（`end`。表の「1 updated · 1 new row」）、下に中身。ImportMark は「NEW」（新しい行。hairline の枠）か「Updated」（更新する行。枠なし）。ImportFields は欄を「ラベル・値」の2列で並べ、ImportField は `before`（更新する行の今の値）があれば、それを取り消し線で出して「→」の後に入力欄を置く（今の値が空なら「→」を出さない）。ImportWarning は警告のアイコンと琥珀色の文（根拠の無い Fact、チェックを外した調査ログ、行の少ない表） | raised の地・hairline の枠・角丸 `radius.card`、頭の行の下に hairline。題は `label-emphasis`、コードと印は等幅の小さな文字（secondary）。ラベルは `label-sm` の secondary | 欄はラベルを値の上に置く（1列） |
+| 独自: ImportTable | 25 ③ の費用と数字の表と、プランの表の小項目の差分（6.7）。行ごとのチェック（`select`）と列（`columns`）のセル | `layout`: `values`（費用と数字。チェック・Row（数字は Input）・Current・Imported・F/A/U・Evidence の幅を決めた列にし、長い名前やタグは列の中で折り返すか切って、表をページより広げない）・`rows`（プランの表。行ごとのチェックを持たず、行の番号か「NEW」の列の後に表の列がカードの幅を分け合う）・`auto`。raised の地・hairline の枠と行の区切り、見出しは `label-sm` の secondary | 行ごとに、チェックを左に置いた縦の並びにし、各値の前に列の名前を出す（見出しの行は出さない） |
+| 独自: EvidenceTags | 25 ③ の根拠のタグ。調査ログはトピック（この取り込みで作る物は頭に ImportMark の「NEW」）、URL は短くした形（6.7 ③） | hairline の枠の丸いタグ（`radius.pill`）。幅を超える文は末尾を「…」で切り、全文はポインタを載せると出す | 同じ（折り返して並べる） |
+| 独自: ImportResult / ImportResultList / ImportResultRow | 25 ④ の結果（検証とプラン。6.7）。ImportResult は左（Checks。プランは Items）と右（Still needs you・By section・History の行）の2列。ImportResultList は行の並び。ImportResultRow は印（`mark`）・題・その下の文（`detail`）・右端（`end`。「前 → 後」や件数）を並べ、`href` があれば行全体を移動先のリンクにして右端に矢印を置く | 行の間は hairline。下の文は `caption` の secondary。`isEndNumeric` は右端の件数（「10 updated」）を ③ の件数と同じ等幅の secondary にする | 1列。右端は題の下の行へ回す |
 | 独自: MoonGlyph | 状態の印（4.4「状態の形」）。印は状態によらずインクの色（unclassified の菱形は琥珀色、empty の点線の丸は Empty のラベルの色）。CheckDots・StatusLight・19 の F/A/U の内訳・セクションの埋まり具合・F/A/U の印・11 のスマホの問いの点（回答済みは満月、未回答は点線の丸、今の問いは輪で囲む）に使う | `value`（0〜1。満ちる割合。0 は新月の輪郭、1 は満月）か `state`（not-started / partial / done / fact / assumption / unknown / unclassified / empty。unclassified は琥珀色の、角を丸めた四角を 45° 回した菱形（moon-base.css の .dot-attn）、empty は短い線を12個並べた点線の丸（.dot-empty））。S / M。`isCurrent` で輪を重ねる（11 のスマホの今の問い）。印は飾りとして読み上げず、隣のラベルで伝える | 同じ |
-| 独自: FauPicker | 表の行（17 の金額・18 の数字）の F/A/U の欄。今の状態をラベル（「Assumption · Medium」。06 `typography.body-sm` の secondary の文字で、ポインタの下と開いている間はインク。未分類は琥珀色、Empty は `fau.empty` の文字色で、表の中ではラベルの代わりに U+2014 のダッシュ1文字（s17-costs.html。読み上げは「Empty」））だけで出し、印は表の行頭の列に出す（印を二重に出さない。FauPicker を置く表は、行頭の印の列（`isMark`）に状態の MoonGlyph を置く）。編集中の行はラベルに ▾ を付ける（「Assumption · Medium ▾」）。押すと Popover で F/A/U と確信度を選ぶ（中身は下の補足と 6.0.3）。表の外に置いたときは印とラベルを出す | — | 行の編集シートの中に、印とラベルの下にボタンで並べる（6.0.3） |
+| 独自: FauPicker | 表の行（17 の金額・18 の数字・25 ③ の費用と数字の表）の F/A/U の欄。今の状態をラベル（「Assumption · Medium」。06 `typography.body-sm` の secondary の文字で、ポインタの下と開いている間はインク。未分類は琥珀色、Empty は `fau.empty` の文字色で、表の中ではラベルの代わりに U+2014 のダッシュ1文字（s17-costs.html。読み上げは「Empty」））だけで出し、印は表の行頭の列に出す（印を二重に出さない。FauPicker を置く表は、行頭の印の列（`isMark`）に状態の MoonGlyph を置く）。編集中の行はラベルに ▾ を付ける（「Assumption · Medium ▾」）。押すと Popover で F/A/U と確信度を選ぶ（中身は下の補足と 6.0.3）。表の外に置いたときは印とラベルを出す | — | 行の編集シートの中に、印とラベルの下にボタンで並べる（6.0.3）。`layout="popover"` はスマホの幅でも閉じた形のまま、押すと Popover を開く（行の編集のシートを持たない 25 ③ の表） |
 | 独自: FauButtons | 検証の設問の回答（11・15・18）と、25 ③ の取り込む内容の F/A/U。回答の欄の下に3つのボタン（ToggleButtonGroup。各ボタンに MoonGlyph）を並べ、内容があって F/A/U の無い回答は、その横に琥珀色の「Not classified yet」を出す（s11-form.html の .classify と .attn-note）。25 ③ では代わりにボタンの前に「◆ Unclassified」（StatusLight。取り込む内容が戻る状態の名前。s25-import.html の .fau-row）を出す（`unclassified="label"`）。Assumption を押すか Assumption の回答では、下に小見出し「Confidence」と確信度（SegmentedControl）を出す。決まりは 6.0.3（Fact は M2 を開く呼び出しだけ、Assumption は確信度を選ぶまで決めない、同じボタンをもう一度押すと外れる）。文章の回答は値を残したまま Unknown にできるので、Unknown で確認しない（数字の FauPicker と違う） | — | 同じ |
 | 独自: MetricTile / MetricGroup | 主要指標の1つ（13・19 の損益分岐・初期費用など）。ラベル・大きな数字と単位（`unit`。「/ day」「months」）・補足（理由や警告）を縦に並べる。MetricGroup が並べる: `band`（13 の数字の帯。上に薄い線（`border.default`）、下に hairline、指標の間に縦の hairline の横一列。デスクトップでパネルが本文の領域を `semantic.layout.two-column-min-width` より狭くしている間は、スマホと同じ 2×2（4.1 の A）。d1-moon.html）と `compact`（19 の判断材料の中の詰めた形。ラベルは 06 `typography.caption-sm`、数字は `metric-sm`、線なしで指標の数だけの列。s19-decision.html）と `column`（F の結果のカードの縦の並び。数字は `metric-column` と小さな等幅の単位、合計の間に hairline。s17-costs.html の .tot）と `pair`（D の詳細の 2×2。上に薄い線、下と十字に hairline、ラベルは `caption-sm`、数字と単位は `metric-pair`。s06-ideas.html の .nums） | 補足は任意。補足は `supplementHref` でその補足を直す画面へのリンクにできる（13 の粗利の警告から 18。補足の色と大きさのまま下線を付け、行の高さは変えずに押せる範囲をタップ領域の下限まで広げる）。数字は途中で折り返さない（単位は数字の前で次の行へ送る。タイルの幅より広い数字だけ折り返し、横にはみ出させない。4.3） | `band` は 2×2 で十字の hairline、`compact` は2列、`column`・`pair` は同じ |
 | 独自: RowList / RowListItem | 区切り線つきの静的な行の並び（10・13・20 のセクションの一覧、13 の確認項目・Next steps・Decisions・Plans、6 の詳細と 19 の確認項目）。`ordered` で番号付き。押せる行は行全体が移動先で、右端に › を置く（下線のリンクにしない。4.4。ホバーで名前に下線を出す）。一覧の上と最後の行の下にも hairline を引く。印（`start`）は 06 `component.row-list.mark-width` の列に置き、印のある行がある一覧では印の無い行もその列を空けて名前の頭をそろえる。番号は `row-list.number-width` の列の tertiary の等幅（`typography.number-emphasis` の太さで、大きさは `caption`）、名前は `typography.label`、右端の文字（`end`）は `caption`（件数と日付（「7/10」「5 entries」「Oct 14」）は `isEndNumeric` で等幅の `typography.number-sm`）、› は tertiary。2行目（`description`）のある行は、印・右端の文字・› を1行目に並べる（d1-moon.html）。5 の Ideas のように行に印の並び（`marks`。CheckDots）と札（`badge`。Badge）を持つ行は、名前の後ろに `marks`、その後ろに `badge` を、どの行でも同じ幅の列（06 `row-list.badge-width`。札は列の右端にそろえる。列の間は `row-list.status-gap`）に置き、行の高さの中央にそろえて、印の位置を行ごとにそろえる（s05-dashboard.html の .ideas）。まだ終わっていない実行管理の項目の行頭には `TaskMark`（☐。大きさ・角丸・線の太さは 06 `row-list.task-mark-*` の、tertiary の線の飾り。5 の Due soon。s05-dashboard.html の .due .box）を置く | ordered。`isEmphasized`（13 の Next steps の1件目: 薄い線（`border.default`）の枠と左のインクの線（`border-width.selected-indicator`）、角丸は `radius.callout`、影なし、番号はインクの semibold、名前は `typography.label-emphasis`、理由の行は `caption`） | 行の高さは 06 `row-list.narrow-min-height` 以上。`badge` は名前の行の右端、`marks` は2行目の下の行に置く（s05-dashboard.html の 390px） |
@@ -471,7 +476,7 @@ Admin:     26 テンプレート一覧 →（ファイルから取り込み）�
 - 既定の大きさは、Spectrum 2 のその部品の既定にそろえる。M が既定で、Badge は S、Avatar は S（Spectrum 2 の既定の大きさが 06 の S と同じ）、ContextualHelp は XS、Popover は大きさを指定しなければ中身に合わせる（2026-10-17 のユーザーの決定。06 の density と scale の「M」は、既定が M の部品のこと）。
 - 各段の値は 06 が持つ。06 は、`docs/mockups` が示す値はモックアップから取り（2026-10-17 のユーザーの決定。上の基準は「どの部品がどの段を受けるか」を決めるだけ。たとえば spacious の画面の Button は L を受け、L の値は spacious の画面のモックアップの Button と同じなので M と同じになる）、示さない段は Spectrum 2 のトークン（`@adobe/spectrum-tokens`）の値を取り、出典を `$description` に書く。トークンに無い値（Popover・IllustratedMessage・Card / CardView の寸法など）は `@react-spectrum/s2` のコードの値を取り、同じく出典を書く。Spectrum 2 の値が段の並び（S ≤ M ≤ L ≤ XL）を崩すとき（モックアップの値と並べて小さくなるなど）は、隣の段の値で止める（Button の L を M と同じにしたのと同じ）。2px ずつ足すなどの外挿はしない。モックアップにも Spectrum 2（トークンとコード）にも値の無い段は、隣の段の値のままにする（CheckDots の M の間など）。画面を作るときと直すときは、06 から作った画面をモックアップと並べて確かめる（`docs/mockups/README.md`。範囲は次の項目）。06 に段ごとの値（XS〜XL）を足すのは size を受ける部品だけ（段を持たない値は、Tooltip と Toast の幅のように段に分けずに持つ）。
 - モックアップと並べて確かめる範囲（2026-10-18 のユーザーの決定。部品と画面を作るときも直すときも同じ）: モックアップは見た目のイメージで、ピクセル単位で合わせることは目的にせず、公開して使ってもらうことを優先する。ただし、並べて見れば測らなくても分かる違いは残さない。合わせるのは、並び（何がどこに来るか）・色・文字の階層（題・本文・補足の段の違い）・部品の形・文の幅と折り返しと、崩れ（読みにくい折り返し、要素どうしがくっつく・重なる、余計なスクロール、1行に伸びすぎる文）。追わないのは、数 px の余白や高さ、0.5〜1px の文字の大きさ、アイコンの 2px、太さの 500 と 600 のような違い。モックアップの値を取るとき（上の項目）と、モックアップをブラウザで描かれた見た目のまま正にするときも、この範囲で読む。
-- size を受けない部品: Spectrum 2 の部品が size を持たず、06 にも段ごとの値の無いもの（Heading / Text・Link・Well・FileTrigger・Flex / Stack / Grid / Container・Tray・Tooltip・Toast・Skeleton・InlineAlert・TableView / ListView / Tree（密度で変える）・Steps）と、枠・パネル・表示だけの独自の部品（SideNav / TabBar・AppFrame・AlertBanner・PageFrame・RouterProvider・Panel・DiffText・QuestionCard・QuestionList・SettingsList / SettingsFieldRow・IdeaPreview / PhaseRoute / CostPreview・MetricTile / MetricGroup（MetricGroup は `variant` で変える）・RowList・DescriptionList・Slide・Prose・パターンの枠）。
+- size を受けない部品: Spectrum 2 の部品が size を持たず、06 にも段ごとの値の無いもの（Heading / Text・Link・Well・FileTrigger・Flex / Stack / Grid / Container・Tray・Tooltip・Toast・Skeleton・InlineAlert・TableView / ListView / Tree（密度で変える）・Steps）と、枠・パネル・表示だけの独自の部品（SideNav / TabBar・AppFrame・AlertBanner・PageFrame・RouterProvider・Panel・DiffText・QuestionCard・QuestionList・SettingsList / SettingsFieldRow・25 の ImportGroup などの部品・IdeaPreview / PhaseRoute / CostPreview・MetricTile / MetricGroup（MetricGroup は `variant` で変える）・RowList・DescriptionList・Slide・Prose・パターンの枠）。
 - タップ領域は、どの大きさでも `semantic.scale.{medium,large}.component.target-min` 以上にする（4.3）。見た目の高さが小さい部品は、最小の高さで広げる。
 - Link は、単独の行・リストに置く primary がタップ領域の下限を守る。文中に置く secondary は折り返すため、WCAG 2.5.5 / 2.5.8 の Inline の例外として下限を求めない。文中のリンクは読み物（29・30・ヒント・EXAMPLE）だけに置き、ほかの画面では単独の行にする（4.4「画面の組み方」。2026-10-12 のユーザーの決定）。
 - Menu・Picker・ComboBox・DatePicker・ContextualHelp・Panel は、幅が `semantic.breakpoint.tablet` より狭いときトレイで開く。Dialog は 3.8 の大きさに従い、small と medium はトレイ、large は全画面のシートで開く。Panel はタブレットの幅では右のドロワー（モーダル）、デスクトップでは右の固定パネル（モーダルにしない）。
@@ -539,7 +544,7 @@ Admin:     26 テンプレート一覧 →（ファイルから取り込み）�
 - **12 への入口**: 10 のヘッダーの「Team」、5 の Self analyses、通知。読めるのは、今のワークスペースに共有済みの自己分析だけ。
 - **AI 取り込みへの入口**: 24 の ③ の「Import from AI」と、書き出し元と同じ画面（10 / 11 / 13 / 20 / 21）の「Import from AI」。
 - **検証の中の移動**: 14〜18 と 11（検証の設問）の本文の見出しにセクション切替（▼）を置き、13 に戻らずに隣のセクションへ移れる。
-- **25 で反映した後**は、書き出し元の画面（10 / 11 / 13 / 20 / 21）へ戻る。
+- **25 で反映した後**は、自己分析は書き出し元の画面（10 / 11）へ戻る。検証とプランは 25 の ④ に結果を出し、「Back to validation」「Back to plan」で書き出し元の画面（11 / 13 / 20 / 21）へ戻る。④ の「Still needs you」と「By section」の行は、直す先の画面（11・14〜18・21）を開く（6.7）。
 - **Fact の根拠**は、入力中の画面から M2 で付ける。既存の調査ログから選ぶか、新しく追加する。追加したものは 14 にも残る。
 - **プラン下書き**は、最新の判定が Proceed のときだけ作れる（19 の直後、または 13 / 20 の「Add plan」）。Hold のアイデアは後で判定し直せる。Drop のアイデアは 6 と 5 で既定では隠れ、絞り込みで出せる。編集と再判定はいつでもできる。
 - **既存のプランと判定**: 最新の判定が Hold / Drop に変わっても、既存のプランはこれまでどおり編集・版の保存・Go / No-Go の記録ができる（20 に「Latest decision is Hold」と出すだけ）。
@@ -606,12 +611,12 @@ Admin:     26 テンプレート一覧 →（ファイルから取り込み）�
 
 #### 6.0.3 F/A/U の付け方と根拠シート（M2）
 
-対象: 検証の設問への回答（01 / 02 / 04 のパターン / 08 / 10）と、検証の数字（費用行の金額、価格・営業日数・目標利益率・4シナリオの1日の販売数）。自己分析とプランの回答には付けない。
+対象: 検証の設問への回答（01 / 02 / 04 のパターン / 08 / 10）と、検証の数字（費用行の金額、価格・営業日数・目標利益率・4シナリオの1日の販売数・到達できる顧客数 / 月・1人の月の購入回数）。自己分析とプランの回答には付けない。
 
 | 状態 | 条件 | 表示 |
 |---|---|---|
 | 未入力 | 値がなく、F/A/U も付いていない | 点線の丸と、薄い文字の「Empty」 |
-| 未分類 | 値はあるが、F/A/U が付いていない（AI 取り込みで内容が変わった回答もここに戻る） | 琥珀色の菱形と「Unclassified」 |
+| 未分類 | 値はあるが、F/A/U が付いていない（AI 取り込みで値が変わり、F/A/U を一緒に取り込まなかった回答・費用行・数字もここに戻る。下の「AI 取り込みの F/A/U と根拠」） | 琥珀色の菱形と「Unclassified」 |
 | Fact | 値があり、根拠が1件以上ある | 満月と「Fact · 2 sources」（根拠の件数。1件なら「1 source」）。根拠のチップ（1件につき1つ。調査ログは日付とトピック、URL は URL）は、入力中の設問の「関連する調査ログ」と M2 にだけ出す |
 | Assumption | 値があり、確信度（Low / Medium / High）が付いている | 半月と「Assumption · Medium」 |
 | Unknown | 分からないと分かっている。文章の回答は、何が分からないかを書いてもよい。**数字は値を持たない** | 新月と「Unknown」 |
@@ -624,6 +629,14 @@ Admin:     26 テンプレート一覧 →（ファイルから取り込み）�
 - **Unknown** を押すと Unknown になる。数字に値が入っているときは「値を消して Unknown にしますか？ 値を残すなら Assumption（確信度 Low）を選んでください」と確認する。
 - もう一度同じボタンを押すと外れる（値があれば 未分類、なければ 未入力 に戻る）。
 - 値を消すと F/A/U も外れて 未入力 に戻る（Unknown は除く）。
+
+**AI 取り込みの F/A/U と根拠**（25。画面の細部は 6.7 ③）:
+
+- 外部の AI が返信に書いた F/A/U・確信度・根拠を、検証の回答・費用行・数字に取り込める。25 の ③ は AI の F/A/U を選んだ状態で出し、利用者は直したいものだけを直して反映する（1件ずつの確定は求めない）。F/A/U を持たない対象（競合・調査ログ・前提・リスク・プラン）に付いた F/A/U は取り込まない。
+- 根拠を取り込めるのは、根拠を付けられる5種類（検証の回答・費用行・数字・競合・前提）だけ。根拠は調査ログ（既存の行か、同じ返信で足す新しい行）か URL で、取り込みは根拠を足すだけ。既に付いているもの（同じ調査ログ・同じ URL）は足さず、変更にも数えない。根拠を外すのは M2。
+- Fact として反映するのは、数える根拠（既に付いている有効な根拠と、この取り込みで足す根拠。チェックを外した新しい調査ログは数えない）が1件以上あるときだけ。無ければ未分類にして理由を出す。反映は止めず、Assumption に自動で下げることもしない（AI の主張を黙って変えないため）。取り込みが「Fact（根拠なし）」を作ることは無い。
+- 確信度の無い Assumption、値のある数字・費用行の Unknown（値は残す）、読めない表記、値が変わったのに F/A/U の無いものも未分類にして理由を出す。文章の回答の Unknown は、何が分からないかを書いた本文を残せる。値が変わらず F/A/U も無いものは、今の F/A/U のままにする。
+- 25 の ③ で Fact を選んだときの決まりは、上の Fact の決まりと同じ（根拠のない Fact を作らない）。
 
 **M2 根拠シート**:
 
@@ -673,7 +686,7 @@ Admin:     26 テンプレート一覧 →（ファイルから取り込み）�
 
 - 対象: 10・11・13〜18・20〜22 の各項目と、画面全体（その画面の全項目の履歴をまとめて表示）。10 と 13 は画面全体だけ（下の項目の 🕘）。出し方はコメントパネルと同じ（Web は右のパネル、スマホはボトムシート）。
 - 記録する変更: 回答の本文・数字・F/A/U・確信度・根拠の付け外し・行の追加と削除・アイデアの概要・プランのヘッダ・実行管理の項目。コメント・設定・テンプレートの編集は対象外（テンプレートは版で管理する）。ただしテンプレートの移行は、自己分析・プランの履歴と、13 ではアイデアの履歴に1行（版の更新）で出す。
-- 続けて直した変更をまとめる: 同じ人が続けて手で直した変更は、その項目の最新の1件を更新し、件数を増やさない（自動保存は入力が止まるたびに保存するため。2026-10-29 のユーザーの決定）。まとめるのは、手入力の更新（Changed）で、その項目の最新の1件が同じ人の手入力の追加（Added。回答や数字の最初の保存と、リストの行の追加）か更新（Changed）で、その1件の時刻から10分（SDD ADR-020 の `HISTORY_MERGE_WINDOW_MS`）以内のとき（新しい回答を、途中で手を止めて自動保存させながら打ち続けると、最後に保存した文を変更後とする Added の1件になる）。最新の1件が、ほかの人の変更・元に戻す・AI 取り込み・テンプレートの移行・複製・下書き作成・作成の取り消しなら、まとめずに新しい1件にする。削除・削除の取り消しはまとめない（それ自体が新しい1件になり、その後の変更もそこにはまとめない）。衝突の確認で「Overwrite with mine」を選んだ保存もまとめない（上書きされた内容を履歴に残して戻せるようにする。6.0.2）。まとめた1件は、操作の種類を最初の1件のまま（Added か Changed）にし、変更前を最初の変更の前（Added には無い）、変更後を最新、時刻を最新の変更の時刻にする。Changed の1件の変えた欄はまとめた変更のどれかで変わった欄（最初の前と最新の後が等しくなった欄は出さない）で、すべての欄が元に戻ったら、その1件を消す（値を変えない保存が履歴を残さないのと同じ）。Added の1件は、値が空に戻っても、追加したときの値に戻っても消さない（行を作ったことを残す。リストの行は空でも一覧に残っているため）。「この時点に戻す」は、まとめた1件（Added も Changed も）では最新の値へ戻す（まとめた途中の状態には戻せない）。
+- 続けて直した変更をまとめる: 同じ人が続けて手で直した変更は、その項目の最新の1件を更新し、件数を増やさない（自動保存は入力が止まるたびに保存するため。2026-10-29 のユーザーの決定）。まとめるのは、手入力の更新（Changed）で、その項目の最新の1件が同じ人の手入力の追加（Added。回答や数字の最初の保存と、リストの行の追加）か更新（Changed）で、その1件の時刻から10分（SDD ADR-020 の `HISTORY_MERGE_WINDOW_MS`）以内のとき（新しい回答を、途中で手を止めて自動保存させながら打ち続けると、最後に保存した文を変更後とする Added の1件になる）。最新の1件が、ほかの人の変更・元に戻す・AI 取り込み・テンプレートの移行・複製・下書き作成・作成の取り消しなら、まとめずに新しい1件にする。削除・削除の取り消しはまとめない（それ自体が新しい1件になり、その後の変更もそこにはまとめない）。衝突の確認で「Overwrite with mine」を選んだ保存もまとめない（上書きされた内容を履歴に残して戻せるようにする。6.0.2）。検証の数字（18）と費用の行（17）は、前の1件の後に、主要指標を参照する設問の回答を書いたか「Mark as reviewed」を押したときもまとめない（回答が見た値を履歴に残し、6.2 の「Numbers changed after this answer」がその後の変更を数えられるようにする）。まとめた1件は、操作の種類を最初の1件のまま（Added か Changed）にし、変更前を最初の変更の前（Added には無い）、変更後を最新、時刻を最新の変更の時刻にする。Changed の1件の変えた欄はまとめた変更のどれかで変わった欄（最初の前と最新の後が等しくなった欄は出さない）で、すべての欄が元に戻ったら、その1件を消す（値を変えない保存が履歴を残さないのと同じ）。Added の1件は、値が空に戻っても、追加したときの値に戻っても消さない（行を作ったことを残す。リストの行は空でも一覧に残っているため）。「この時点に戻す」は、まとめた1件（Added も Changed も）では最新の値へ戻す（まとめた途中の状態には戻せない）。
 - 1件ごとに、誰が・いつ・どの項目・変更前と変更後の差分（語の単位の強調。4.5 の DiffText）・変更の種類（手入力 / AI 取り込み / 元に戻す / テンプレートの移行 / 複製 / 下書き作成 / 作成の取り消し）を出す。
 - 行には、変更の種類（手入力など）の隣に、操作の種類のラベル（Added / Changed / Deleted / Restored）を出す。
 - 「この時点に戻す」で、その項目の本文・数字・F/A/U・確信度・根拠の紐づけをその時点の状態に戻す。戻すこと自体も新しい変更として履歴に残る。削除した行は「削除を取り消す」で戻せる。AI 取り込み・テンプレートの移行・元に戻すの一括の操作は、その操作の先頭の行に「Undo the whole operation」を出し、操作全体を1回で取り消せる（SDD 5.11 の H3）。複製（6.8）とプラン下書きの作成（M5）の先頭の行にも同じボタンを出す。これは戻すのではなく作ったものを消す「作成の取り消し」で、確認のダイアログ（複製は「Delete the copied idea?」、下書きは「Delete this plan draft?」。消えるものと、元に戻せないことを書く）を挟む。作ったあとに変更・コメント・判定・プランなどが足されていると取り消せず、「Something was added after this was created, so it cannot be undone」と出す。すでに取り消した操作をもう一度取り消そうとしたとき（別の画面で先に取り消したときなど）は「This was already undone」と出して履歴を読み直す。対象をほかの保存が書き込んでいる最中で取り消せないときは「Something is being changed right now. Try again.」と出す（SDD 8.1 の `ALREADY_REVERTED`・`UNDO_BLOCKED`・`BUSY`）。
@@ -822,6 +835,8 @@ Retry を置かないのは、同じ入力を送り直しても同じく断ら�
 | 18 | 営業日数 / 月 | 任意（空なら30で計算） | 整数 1〜31 |
 | 18 | 目標営業利益率 | 任意（空なら15%で計算） | 0〜99%。小数第2位まで |
 | 18 | 4シナリオの1日の販売数 | 任意 | 0 以上 10億（1,000,000,000）以下。小数第2位まで。10億は桁あふれを防ぐための値 |
+| 18 | 到達できる顧客数 / 月（Reachable customers / month） | 任意 | 整数 0 以上 10億以下。10億は桁あふれを防ぐための値（販売数と同じ） |
+| 18 | 1人の月の購入回数（Purchases per customer / month） | 任意 | 0 より大きく 10億以下。小数第2位まで（販売数と同じ桁） |
 | 19 | 判定 | 必須 | Proceed / Hold / Drop |
 | 19・M4 | 理由 | 必須 | 1〜5,000文字 |
 | M4 | Go / No-Go | 必須 | Launch / Delay / Stop |
@@ -847,7 +862,7 @@ Retry を置かないのは、同じ入力を送り直しても同じく断ら�
 | 27 | 設問の問い | 必須 | 長文 |
 | 27 | テンプレートの名前 | 必須 | 短文 |
 | 27 | EXAMPLE | 任意 | 長文 |
-| 27 | AI 用プロンプト（自己分析のテンプレートだけ） | 任意 | 長文 |
+| 27 | AI 用プロンプト | 任意 | 長文 |
 | 27 | 選択肢（選択の型）・表の列名（表の型） | 必須 | 短文。選択肢は設問の中で重ならない |
 | 27 | 表示する主要指標（検証の数字の型） | 必須（1つ以上） | 6.4 の主要指標のうち 21 が出せるもの（1つの値・`scenario:*` のシナリオの列・公開済みの検証のテンプレートの費用行の初期値の `cost_row:*`）から選ぶ（ほかのキーは SDD 5.13 AD6 の `unknown_metric_key` が公開をふさぐ）。設問の中で重ならない（AD4・AD10 が断る。27 の Picker はほかの行で選んだキーを出さない） |
 | 27 | 表示条件 | 任意 | 6.6 の形式の設問 ID と、出すときの答えの値の一覧（値は短文。1つ以上。値の無い条件の設問は出ることがないため） |
@@ -886,7 +901,7 @@ Web（パターン A ハブ: 上に主要指標、その下の左に状態、右
 │  3 Check permits                  › │   03 Research Log        7 entries›│
 │ Checks        ● done ◐ partial ○ not │   04 Competitors         4 (3–5) › │
 │ ● Competitors (3–5)       Done (4) › │ ◕ 05 Costs               22/24 rows›│
-│ ● Local price range       Done     › │ ◑ 06–08 Unit Economics   5/7 inputs›│
+│ ● Local price range       Done     › │ ◑ 06–08 Unit Economics   5/9 inputs›│
 │ ◐ Startup & monthly costs Partial  › │   09 Assumptions & Risks 3 · 2   › │
 │   2 rows are Empty                  │ ◔ 10 Final Assessment    2/6     › │
 │ ● Break-even volume       Done     › │                                    │
@@ -926,7 +941,7 @@ Web（パターン A ハブ: 上に主要指標、その下の左に状態、右
 | 01 / 02 / 10 | 表示中の設問の数 / 回答（または Unknown）がある数。02 は OCEAN の回答で出し分けた後の数（未回答なら8、Red なら12、Blue なら11、Mixed なら15） |
 | 03 / 04 / 09 | 件数（分母なし）。04 は確認項目1と同じ目安（既定は「3–5」）を添える |
 | 05 | 費用行の数 / 金額（または Unknown）がある行の数 |
-| 06〜08 | 7つの入力（価格・営業日数・目標利益率・4シナリオ）/ 入力済みの数。営業日数と目標利益率は、既定値のままなら未入力と数える |
+| 06〜08 | 9つの入力（価格・営業日数・目標利益率・4シナリオ・到達できる顧客数・1人の月の購入回数）/ 入力済みの数。営業日数と目標利益率は、既定値のままなら未入力と数える |
 
 #### 確認項目の自動判定ルール
 
@@ -947,11 +962,12 @@ Web（パターン A ハブ: 上に主要指標、その下の左に状態、右
 |---|---|---|---|---|
 | 1 | Fact（根拠なし）がある | 「Add evidence (n)」 | 該当する最初の項目がある画面を開き、その項目にフォーカスする | 「A Fact in {セクション名} lost its research log.」（2件以上は「{n} Facts have no evidence.」） |
 | 2 | 未分類がある | 「Classify answers (n)」 | 同上（セクションの順: 01 → 02 → 04 → 05 → 06〜08 → 10） | 「{n} answers have content but no Fact, Assumption or Unknown.」 |
-| 3 | どのセクションにも入力がない | 「Start with {01 のセクション名}」（名前はセクションの一覧と同じ出どころ） | 11（01） | 「Nothing is filled in yet.」 |
-| 4 | 達成していない（未着手か途中の）確認項目 | 確認項目の番号順に「Find 3 competitors」「Add local prices」「Fill or mark 2 empty cost rows」（未入力の行がなく、金額の行がない表があるときは「Add startup and monthly costs」）、確認項目4は「Add price and monthly costs」（価格と月額固定費があり、粗利が0以下のときは「Review price or variable costs」）、「Check permits」「Find a demand or problem signal」 | 1 → 15、2 → 15、3 → 17、4 → 18（価格がない）か 17（価格があり、月額がない）、価格と月額固定費があり粗利が0以下なら 18、5 → 17 の Permits 行（Permits の初期行が無いときは 14 の新しい調査ログの入力を「許認可」のタグを付けた状態で開く）、6 → 14（新しい調査ログの入力） | その確認項目の不足の理由（確認項目の一覧と同じ文。例: 「1 row is Empty」） |
-| 5 | 未着手のセクション | 01 から順に「Start 02 Market」 | そのセクション | 「{セクション名} has no answers yet.」 |
-| 6 | Unknown がある | 「Check unknowns (n)」 | 優先1と同じ開き方 | 「{n} items are marked Unknown.」 |
-| 7 | 上のどれもない | 「Ready to record a decision」 | 19 | 「All checks are done and every item is classified.」 |
+| 3 | 参照する数字が回答の後に変わった回答がある（6.2 の「Numbers changed after this answer」） | 「Review answers after number changes (n)」 | 優先1と同じ開き方（テンプレートの順で最初の回答） | 「{n} answers may use old numbers.」（1件は「1 answer may use old numbers.」） |
+| 4 | どのセクションにも入力がない | 「Start with {01 のセクション名}」（名前はセクションの一覧と同じ出どころ） | 11（01） | 「Nothing is filled in yet.」 |
+| 5 | 達成していない（未着手か途中の）確認項目 | 確認項目の番号順に「Find 3 competitors」「Add local prices」「Fill or mark 2 empty cost rows」（未入力の行がなく、金額の行がない表があるときは「Add startup and monthly costs」）、確認項目4は「Add price and monthly costs」（価格と月額固定費があり、粗利が0以下のときは「Review price or variable costs」）、「Check permits」「Find a demand or problem signal」 | 1 → 15、2 → 15、3 → 17、4 → 18（価格がない）か 17（価格があり、月額がない）、価格と月額固定費があり粗利が0以下なら 18、5 → 17 の Permits 行（Permits の初期行が無いときは 14 の新しい調査ログの入力を「許認可」のタグを付けた状態で開く）、6 → 14（新しい調査ログの入力） | その確認項目の不足の理由（確認項目の一覧と同じ文。例: 「1 row is Empty」） |
+| 6 | 未着手のセクション | 01 から順に「Start 02 Market」 | そのセクション | 「{セクション名} has no answers yet.」 |
+| 7 | Unknown がある | 「Check unknowns (n)」 | 優先1と同じ開き方 | 「{n} items are marked Unknown.」 |
+| 8 | 上のどれもない | 「Ready to record a decision」 | 19 | 「All checks are done and every item is classified.」 |
 
 アイデアの良し悪しは言わない。おすすめは「何が足りないか」だけを示す。
 
@@ -964,7 +980,7 @@ Viewer にも同じ Next steps を出す。ただし Viewer が入れない行�
 | セクションを開く | 01 / 02 / 10 → 11（最初の未回答の設問にフォーカス）。03 → 14、04 → 15、05 → 17、06〜08 → 18、09 → 16 | 全ロール（Viewer は読み取り表示） |
 | 確認項目・Next steps のリンク | 該当の画面へ | 全ロール（Viewer は上の決まりのとおり） |
 | Edit summary | アイデア名・一行コンセプト・提案する解決策をその場で編集（シート）。保存ボタンは置かず、6.0.2 の自動保存で保存する（名前と一行コンセプトは空にできない。規則は 6.0.8。検査に通らない欄は送らず、欄の下に理由を出す）。先に別の人が保存していたときは 6.0.2 の衝突の選択を出し、「Load theirs」の前に自分の入力を「Copy my input」でコピーできる | Owner / Member |
-| AI ▼ Export for AI / Import from AI | 24 へ（範囲の初期値は「この検証の設問型の全セクション」）/ 25 へ（取り込み先はこの検証）。どちらも反映や戻る先は 13。アーカイブ済みのアイデアでは出さない（6.8 の表。AI 往復はできない） | Owner / Member |
+| AI ▼ Export for AI / Import from AI | 24 へ（範囲の初期値はこの検証の全セクション）/ 25 へ（取り込み先はこの検証）。どちらも反映や戻る先は 13。アーカイブ済みのアイデアでは出さない（6.8 の表。AI 往復はできない） | Owner / Member |
 | Record decision | 19 へ | Owner / Member |
 | Add plan | M5（最新の判定が Proceed のときだけ出す） | Owner / Member |
 | ⋯ メニュー | アイデアを複製（6.8）/ アーカイブ / テンプレートの移行（M8。新しい版があるときだけ。6.0.7） | Owner / Member |
@@ -976,7 +992,7 @@ Viewer にも同じ Next steps を出す。ただし Viewer が入れない行�
 - ヘッダー: 判定の札の横に「Latest decision {日付} · Stage: {工程}」（未判定は「Stage: {工程}」だけ）。一行コンセプトの後ろに、ダッシュ（U+2014）と空白に続けて提案者の名前（tertiary の文字。d1-moon.html の .by）。複製したアイデアは、その下に単独のリンク「Duplicated from {元のアイデア名}」を置き、元のアイデアの 13 を開く。アーカイブ済みの「This idea is archived」は InlineAlert でヘッダーの先頭に置き、Owner / Member には Restore のボタンを添える。アーカイブ済みでは Edit summary を出さず、⋯ は Duplicate だけにする。
 - Edit summary は M1 と同じ大きさのシート（medium。スマホは下からのトレイ）で、閉じるボタン・外側のタップ・Esc で閉じる。閉じると待っている入力を送る。Summary の Solution が空のとき、Owner / Member には「Empty」の下に Edit summary を開くリンクを置く。
 - 確認項目の行の右端は状態のラベルで、件数を持つもの（競合・需要・課題シグナル）は「Done (4)」のように件数を添える（0 件は添えない）。不足の理由の文言: 競合「None found yet」「{n} of {基準値} found」、地元の価格帯「Needs {基準値} priced competitors or {基準値} local price logs」、費用「{n} rows are Empty」（1 行は「1 row is Empty」）と「No startup or monthly cost amounts yet」「No startup cost amounts yet」「No monthly cost amounts yet」（未入力の行と金額の無い表が両方あるときは「 · 」でつなぐ）、損益分岐「Needs price」「Needs monthly costs」「Needs price and monthly costs」「Contribution margin is zero or negative」、許認可「Fill the Permits cost row, or log what you found」（Permits の初期行が無いときは「Log what you found about permits」）、需要・課題シグナル「None logged yet」「{n} of {基準値} logged」。
-- セクションの行の右端: 01・02・10 は「7/10」、03 は「5 entries」、04 は「4 (3–5)」（確認項目1の目安。基準値が 5 以上なら「4 (7+)」）、05 は「20/24 rows」、06〜08 は「5/7 inputs」、09 は「{前提の数} · {リスクの数}」。
+- セクションの行の右端: 01・02・10 は「7/10」、03 は「5 entries」、04 は「4 (3–5)」（確認項目1の目安。基準値が 5 以上なら「4 (7+)」）、05 は「20/24 rows」、06〜08 は「5/9 inputs」、09 は「{前提の数} · {リスクの数}」。
 - Decisions の行は「{判定} · {日付} · {記録者}」と、理由の冒頭（「“…”」）。Plans が無いときは、判定がまだ無ければ下の「状態」のとおり「No decisions yet」、判定があれば「No plans yet. A plan can start after a Proceed decision.」（d1-moon.html）。アーカイブした案は「Show」の後に「Archived」の札を付けて並べる。
 - F/A/U の凡例は件数が 0 の区分を出さない（作ったばかりは「Empty」だけ）。確信度の内訳は「L{n} M{n} H{n}」。Fact（根拠なし。6.0.3）は Fact の件数に含め、1件以上あれば Fact の件数の後ろに警告の件数「({n} without evidence)」を添える（Meter の区間の補足。確信度の内訳と同じ等幅の secondary）。0件なら添えない。
 
@@ -985,7 +1001,7 @@ Viewer にも同じ Next steps を出す。ただし Viewer が入れない行�
 | 状態 | 表示 |
 |---|---|
 | ローディング | 主要指標・確認項目・セクションの骨組み |
-| 作ったばかり（空） | 主要指標はすべて「Empty」。確認項目はすべて未着手。F/A/U は「Empty」のみ。Next steps の1件目は「Start with 01 Customer & Problem」（優先3。01 の名前はテンプレートの題）。判定・プランは「No decisions yet」 |
+| 作ったばかり（空） | 主要指標はすべて「Empty」。確認項目はすべて未着手。F/A/U は「Empty」のみ。Next steps の1件目は「Start with 01 Customer & Problem」（優先4。01 の名前はテンプレートの題）。判定・プランは「No decisions yet」 |
 | 粗利が0以下 | 主要指標の損益分岐に警告「Contribution margin is zero or negative」と 18 へのリンク |
 | Drop | ヘッダーに Drop のバッジ。編集と再判定はできる |
 | アーカイブ済み | 上部に「This idea is archived」と「Restore」（Owner / Member）。読み取り専用（6.8 のアーカイブ） |
@@ -1072,6 +1088,9 @@ Web（パターン C 設問フォーム）
 - 検証のときだけ、各回答に F/A/U（6.0.3）。自己分析には出さない。
 - フォーカス中の設問だけに出すもの: EXAMPLE（テンプレートの例。最初は開いた状態）、ヒント、検証のときは「関連する調査ログ」（この設問の根拠に付いているもの。Disclosure の「Related research」）。関連する調査ログが無いときは、中に「No research linked to this answer. Mark it Fact to attach a source.」と、その下の単独の行に「Log research」のリンクを出す。押すと 14 を開いて新しい調査ログの入力を開く（SDD のルーティングの `new=1`。14 の「+ Add entry」と同じ。根拠に付けるのは、Fact を選んで開く M2）。s11-form.html はこのリンクを文の中に置くが、文中のリンクは読み物だけに置く決まり（4.5 の Link）に合わせて単独の行にする。Viewer とアーカイブ中のアイデアでは、新しい調査ログも F/A/U の変更も入れられないので、空のときは「No research linked to this answer.」だけを出す（6.1 の Next steps と同じく、入れない行き先をリンクにしない）。根拠が付いているときは、題を「Related research ({件数})」（数える根拠の数）にし、中に根拠のチップ（6.0.3。調査ログは「{日付} {トピック}」、URL は URL）を付けた順に並べる。Owner / Member には（アーカイブ中は出さない）、その下に「Add evidence」のリンクを置き、M2 を開く（Fact のボタンはもう一度押すと外れるので、Fact のまま根拠を足し外しする入口。4.5 の FauPicker の「Add evidence」と同じ）。「Fact · No evidence」（6.0.3。根拠の調査ログが削除された Fact）では数える根拠が無いので、題は「Related research」のまま、中に「No research linked to this answer.」（もう Fact なので「Mark it Fact」の案内は付けない）を出し、Owner / Member には（アーカイブ中は出さない）その下に「Log research」と「Add evidence」を置く（「Add evidence」は根拠を付け直す入口。M2 では削除した調査ログを指す根拠が「(deleted)」で並び、外せる）。カードの状態のラベル「Fact · No evidence」には警告の印を添える（4.5 の QuestionCard）。EXAMPLE とヒントは、テンプレートの設問が持つときだけ出す。
 - 回答の欄の名前は「Answer to {タイトル}」、F/A/U のボタンの組の名前は「Fact, Assumption or Unknown for {タイトル}」（読み上げ用。見た目の題はカードのタイトルと問い）。
+- 参照する主要指標（検証のときだけ）: テンプレートの版の設問が参照（`reference` の `metrics`。運営者がテンプレートのファイルで決める。6.17）で 6.4 の主要指標を持つとき、開いたカード（入力中・全設問を開いた表示・Viewer）の問いの下、回答の欄の上に「Uses: {指標の名前} {値} · {指標の名前} {値}」を `caption` の secondary の文字で出す（名前は 6.4 のキーごとの表示名、値は 6.4 の書式で、計算できない値は 6.4 の理由）。参照する指標のどれにも値が無いときは、代わりに「Fill 05–08 first」（17 を開くリンク）を出す。控えめな表示には出さない。数字に依存する設問（BCDX は `V.02.REACHABLE`・`V.02.SHARE`・`V.08.WORTH`。8.4）を、セクションの順番を変えずに今の数字を見ながら答えられるようにするため。15 のパターンの設問と 18 の `V.08.WORTH` も同じ（6.10・6.4）。
+- 数字が変わったときの知らせ（検証のときだけ）: 本文のある回答で、参照する主要指標の材料（6.4 の計算が読む 18 の入力と 17 の費用の行）の値に効く変更が、その回答が数字を見た後にあれば、「Numbers changed after this answer」を出す。F/A/U だけの変更は数えない。数える変更と「数字を見た時刻」の決まりは SDD 5.7「数字が変わった」。控えめな表示では回答の冒頭の下に琥珀色の `caption` の文（QuestionCard の `notice`）、開いた表示では「Uses: …」の行の下に琥珀色の文と「Mark as reviewed」（secondary の S の Button。Owner / Member で、アイデアがアーカイブされていないときだけ）を出す。13 の Next steps にも「Review answers after number changes (n)」として出す（6.1）。
+- 数字と回答を同じ AI 取り込みで変えたときは、回答が同じ時刻に数字を見たことになるので、知らせは出ない。
 - スマホの問いのドット（MoonGlyph）: 回答済み（●）・未回答（点線の丸 ◌）・今の問い（輪で囲む ◉）。押すとその問いへ移る。各ドットはボタンで、名前は「Question {n} of {N}」、回答済みは「Question {n} of {N}, answered」（印は読み上げない。今の問いは `aria-current` で伝える）。押せるドットはどれもタップ領域の下限（4.3）を持つ。← と → の間に入らないとき（検証の 02 は15問）は、ドットの列だけを横にスクロールし、今の問いのドットを見える所に保つ（ページは横にスクロールさせない。4.5 の Tabs と同じ）。
 
 #### 操作と状態遷移
@@ -1079,8 +1098,9 @@ Web（パターン C 設問フォーム）
 | 操作 | 結果 |
 |---|---|
 | 設問の入力欄に入る（Web） | その設問が画面の中央へスクロールし、EXAMPLE・ヒント・F/A/U を開く。前にフォーカスしていた設問は控えめな表示に戻る（4.1 パターン C の補足） |
-| 回答を書く | 自動保存（6.0.2）。手で内容を変えても F/A/U はそのまま（AI 取り込みのときだけ未分類に戻す） |
+| 回答を書く | 自動保存（6.0.2）。手で内容を変えても F/A/U はそのまま（AI 取り込みで内容が変わり、F/A/U を一緒に取り込まなかったときだけ未分類に戻す。6.7） |
 | F/A/U を付ける | 6.0.3 |
+| Mark as reviewed | 知らせに使った材料の変更のうち最も新しい時刻までを見たことにし、知らせを消す（画面を開いた後のほかの人の変更の知らせは残る）。値を変えない操作なので、回答の版・更新日時を変えず、変更履歴にも残さない（SDD 5.7 の V3）。送れなかったとき（ほかの人が先に回答を保存していた 409 など）は回答を読み直し、知らせは読み直した状態のまま出す |
 | Next / Previous（スマホ） | 前後の問いへ。セクションの最後の問いで Next を押すと、セクションの完了カード（見出し「01: 8/10 answered」と、次のセクションへ「Next: 02 Market」/ ホームへ戻る「Back to Validation」）を問いの位置に出し、フォーカスをカードへ移す。完了カードで ← を押すと最後の問いへ戻る |
 | 前後のセクション（Web） | 隣のセクションへ。検証の順番は 01 → 02 → 03（14）→ 04（15）→ 05（17）→ 06〜08（18）→ 09（16）→ 10、自己分析は WHY → … → ONE-SENTENCE |
 | AI ▼ Export for AI / Import from AI | 24 へ（範囲の初期値は今のセクション）/ 25 へ（取り込み先は今の自己分析か検証）。どちらも反映や戻る先は今の 11 のセクション。Owner / Member（自己分析は本人）だけで、アーカイブ済みのアイデアでは出さない（6.8 の表）。Web は下に留めたフッターの中央、スマホは1問のカードの下（4.1 パターン C の補足） |
@@ -1200,7 +1220,7 @@ Empty の行の F/A/U の欄は U+2014 のダッシュ1文字にする（読み�
 
 #### 目的
 
-価格・営業日数・目標利益率・4シナリオの1日の販売数を入れ、損益分岐・シナリオ表・投資回収・ROI をその場で出す（原本 06 / 07 / 08）。原本の問題（空のシナリオが 0 や赤字に見える、粗利のマイナスが `IFERROR` で隠れる）を起こさない。
+価格・営業日数・目標利益率・4シナリオの1日の販売数と、到達できる顧客数・1人の月の購入回数を入れ、損益分岐・シナリオ表・投資回収・ROI と、到達できる販売数・損益分岐に要る顧客数をその場で出す（原本 06 / 07 / 08）。原本の問題（空のシナリオが 0 や赤字に見える、粗利のマイナスが `IFERROR` で隠れる）を起こさない。
 
 #### レイアウト構造
 
@@ -1214,11 +1234,15 @@ Web（パターン F ワークシート）
 │ ◐ Operating days 26    Assm·H     │  Contribution / sale    ₱231.50 (51.4%) │
 │ ◌ Target margin  15%   (default)  │  Break-even  6.9 / day                  │
 │                                   │   180.1 / month · ₱81,058 / month       │
-│ Daily sales (units/day)           │  Units for target margin  9.8 / day     │
-│ ◐ Conservative   6     Assm·L     │  Expected profit  ₱18,490 / mo          │
-│ ◐ Expected       10    Assm·M     │  Payback 9.2 months · ROI 130.9% / year │
-│ ◐ Strong         15    Assm·L     │                                         │
-│ ● Capacity limit 25    Fact·1 src │                                         │
+│ Daily sales (units/day)           │  Reachable sales / month  840 / mo      │
+│ ◐ Conservative   6     Assm·L     │  Customers needed / month  91 / mo      │
+│ ◐ Expected       10    Assm·M     │  Units for target margin  9.8 / day     │
+│ ◐ Strong         15    Assm·L     │  Expected profit  ₱18,490 / mo          │
+│ ● Capacity limit 25    Fact·1 src │  Payback 9.2 months · ROI 130.9% / year │
+│                                   │                                         │
+│ Reach (a month)                   │                                         │
+│ ◐ Reachable customers 420 Assm·M  │                                         │
+│ ◐ Purchases / customer 2 Assm·L   │                                         │
 │                                   │                                         │
 │ Costs from 05: Startup ₱169,500   │                                         │
 │  Monthly ₱41,700 → Costs          │                                         │
@@ -1250,13 +1274,15 @@ Web（パターン F ワークシート）
 | 営業日数 / 月（Operating Days） | 整数 | 30 | 付ける |
 | 目標営業利益率（Target Operating Margin） | % | 15% | 付ける |
 | Conservative / Expected / Strong / Capacity Limit の1日の販売数 | 数（小数可） | なし | それぞれ付ける |
+| 到達できる顧客数 / 月（Reachable customers / month） | 整数 | なし | 付ける |
+| 1人の月の購入回数（Purchases per customer / month） | 数（小数可） | なし | 付ける |
 | 「Is the return worth the capital and effort?」 | 長文（設問 `V.08.WORTH`） | — | 付ける |
 
 - 入力の範囲は 6.0.8。
-- 「Is the return worth the capital and effort?」の見出し・問い・EXAMPLE・ヒントは、15 の Survivor Patterns / Failure Patterns と同じく、検証のテンプレートの版にある設問 `V.08.WORTH` のものを、11 と同じ QuestionCard で出す（27 で編集した内容が反映される）。
+- 「Is the return worth the capital and effort?」の見出し・問い・EXAMPLE・ヒントは、15 の Survivor Patterns / Failure Patterns と同じく、検証のテンプレートの版にある設問 `V.08.WORTH` のものを、11 と同じ QuestionCard で出す（27 で編集した内容が反映される）。設問が参照する主要指標（BCDX は初期費用・Expected の営業利益・回収期間・ROI。8.4）の「Uses: …」の行と、参照する数字が回答の後に変わったときの「Numbers changed after this answer」と「Mark as reviewed」も 11 と同じ（6.2）。
 - 営業日数と目標利益率は、入力欄に既定値を薄く表示し、値が空（未入力、または Unknown）のあいだは既定値で計算する。結果には「using default 30 days」と添える。「既定値のまま」とは値が空のことで、自分で 30 や 15% を入れたら入力済みとして扱う。
 - 費用（17 の合計）はこの画面では直さず、要約と 17 へのリンクを出す。
-- Web の並び（モックアップが無いので、パターン F の s17-costs.html にそろえる）: 題は UI 表示名の「06–08 Unit Economics & Scenarios」（3章。セクションの一覧と ▼ の切替は短い名前）、その横に「What each sale earns, how many sales break even, and what each scenario makes.」。左の列に Inputs の表（価格・営業日数・目標利益率）、Daily sales の表（4シナリオの1日の販売数。表の題の横に「units / day」）、Costs from 05 の要約（「Startup ₱169,500 · Monthly ₱41,700 · Variable ₱218.50 / sale」と「Costs →」）、「Is the return worth the capital and effort?」の設問。右の結果のカード（「Results」。4.1 F）に、警告（下の計算仕様の警告と注意書き。題「Warnings」の琥珀色の InlineAlert にまとめる）、変動費/件、粗利/件（「{粗利率} of the price」を添える）、損益分岐（件/日。「{件/月} / month · {売上/月} / month」を添える）、目標利益率の件数（件/日。「{件/月} / month at {率}」を添える）、Expected の営業利益（/ mo）、回収期間、ROI（/ year）、既定値を使っているときの「using default 30 days」「using default 15%」。シナリオは結果のカードに入れず、入力の列と結果のカードの2列の下に全幅で置く。題「Scenarios」（入力の表と同じ大きさの見出し）の下の表（TableView）で、損益分岐と4シナリオ（Break-even・Conservative・Expected・Strong・Capacity limit）を列に、件数/日・件数/月・売上・変動費合計・営業利益・営業利益率を行にする（1列目の題は「Metric」。2026-10-22 のユーザーの決定）。空のシナリオの列は「Empty」、赤字はそのまま見せる（下の「状態」）。2列の下との間は入力の表どうしの間と同じにする。タブレットと、パネルで本文が狭いデスクトップ（4.1 F のタブレットの並び）も、入力の表の下に同じ表を全幅で置き、表の形は TableView の layout auto が幅で選ぶ。スマホは上の図の下の説明のとおり、開いた結果の中にシナリオごとの行を並べる。結果のカードが窓より高いときは、カードの中がスクロールし、キーボードでもカードへ移ってスクロールできる。要約バーは「BE 6.9/day · Exp ₱18,490/mo」。
+- Web の並び（モックアップが無いので、パターン F の s17-costs.html にそろえる）: 題は UI 表示名の「06–08 Unit Economics & Scenarios」（3章。セクションの一覧と ▼ の切替は短い名前）、その横に「What each sale earns, how many sales break even, and what each scenario makes.」。左の列に Inputs の表（価格・営業日数・目標利益率）、Daily sales の表（4シナリオの1日の販売数。表の題の横に「units / day」）、Reach の表（到達できる顧客数と1人の月の購入回数。表の題の横に「a month」。F/A/U と根拠はほかの数字と同じ）、Costs from 05 の要約（「Startup ₱169,500 · Monthly ₱41,700 · Variable ₱218.50 / sale」と「Costs →」）、「Is the return worth the capital and effort?」の設問。右の結果のカード（「Results」。4.1 F）に、警告（下の計算仕様の警告と注意書き。題「Warnings」の琥珀色の InlineAlert にまとめる）、変動費/件、粗利/件（「{粗利率} of the price」を添える）、損益分岐（件/日。「{件/月} / month · {売上/月} / month」を添える）、到達できる販売数（「Reachable sales / month」。件/月）と損益分岐に要る顧客数（「Customers needed / month」。人/月）、目標利益率の件数（件/日。「{件/月} / month at {率}」を添える）、Expected の営業利益（/ mo）、回収期間、ROI（/ year）、既定値を使っているときの「using default 30 days」「using default 15%」。シナリオは結果のカードに入れず、入力の列と結果のカードの2列の下に全幅で置く。題「Scenarios」（入力の表と同じ大きさの見出し）の下の表（TableView）で、損益分岐と4シナリオ（Break-even・Conservative・Expected・Strong・Capacity limit）を列に、件数/日・件数/月・売上・変動費合計・営業利益・営業利益率を行にする（1列目の題は「Metric」。2026-10-22 のユーザーの決定）。空のシナリオの列は「Empty」、赤字はそのまま見せる（下の「状態」）。2列の下との間は入力の表どうしの間と同じにする。タブレットと、パネルで本文が狭いデスクトップ（4.1 F のタブレットの並び）も、入力の表の下に同じ表を全幅で置き、表の形は TableView の layout auto が幅で選ぶ。スマホは上の図の下の説明のとおり、開いた結果の中にシナリオごとの行を並べる。結果のカードが窓より高いときは、カードの中がスクロールし、キーボードでもカードへ移ってスクロールできる。要約バーは「BE 6.9/day · Exp ₱18,490/mo」。
 
 #### 計算仕様
 
@@ -1280,25 +1306,31 @@ Web（パターン F ワークシート）
 | 損益分岐の列 | u = BE_m ÷ D で同じ表を作る。営業利益は 0 | |
 | 回収期間（月） | IC ÷ Expected の営業利益 | IC がない・0 → 「Needs startup costs」。Expected がない → 「Needs Expected sales」。Expected の営業利益 ≤ 0 → 「Not recovered: Expected profit is zero or negative」（原本の「空欄にする」に代えて理由を出す） |
 | 単純 ROI（年） | Expected の営業利益 × 12 ÷ IC | IC がない・0 → 「Needs startup costs」。Expected がない → 「Needs Expected sales」 |
+| 到達できる販売数/月 | C × f（C = 到達できる顧客数、f = 1人の月の購入回数） | C がない → 「Needs reachable customers」。f がない → 「Needs purchases per customer」 |
+| 損益分岐に要る顧客数/月 | BE_m ÷ f（切り上げて整数） | BE_m が計算できない → 損益分岐と同じ理由。f がない → 「Needs purchases per customer」 |
 
 - 計算できない理由の優先順は、価格がない（Needs price）、粗利が 0 以下（警告）、月額固定費がない（Needs monthly costs）の順。回収期間と ROI は、その後に表の順（IC、Expected、Expected の営業利益）で判定する。「IC がない」は、初期費用の表に金額の入った行が1行も無いこと。粗利が 0 以下のあいだは、目標利益率の件数も同じ理由（警告）にし、「This margin is not reachable」は粗利がプラスのときだけ出す。目標利益率の件数は、この3つの後に「This margin is not reachable」を見る（回収期間と ROI と同じく、その指標の行の理由は共通の理由の後）。目標に届かないことは月額固定費によらないので、計算結果の警告（System Design Doc 5.2 の `EconomicsResult.warnings` の `target_margin_unreachable`）は、粗利がプラスで CP − P × m ≤ 0 なら、月額固定費が無く件数の欄が「Needs monthly costs」のときも出す。
 - 変動費の表に金額（または価格の%）の入った行が1行も無いとき、変動費/件は 17 の合計と同じく「Empty」と出し、粗利/件から先は変動費を 0 として計算する。未入力か Unknown の行が残っていれば、その 0 は下限なので、粗利/件は「≤」になる（下の「下限の伝播」）。
 - 価格と費用は全シナリオ共通で、変わるのは販売数だけ。立ち上がり期間・税・割引は考えない（原本どおり）。
+- 到達できる数は、損益分岐と単位をそろえて並べる: 到達できる販売数（顧客数 × 回数）は損益分岐の販売数と、損益分岐に要る顧客数（損益分岐の販売数 ÷ 回数）は到達できる顧客数と比べて読む。損益分岐は月の販売数（件）なので、顧客数（人）だけでは比べられないため。比率や「届く・届かない」の判定は出さない（点数を付けない。1.3）。
 - **Capacity 警告**: Conservative / Expected / Strong のいずれかが Capacity Limit を超えたら「{Scenario} exceeds capacity limit」（例: 「Strong exceeds capacity limit」）。損益分岐の件数/日が Capacity Limit を超えたら「Break-even is above capacity」。
 - **下限の伝播**: 費用の表に未入力・Unknown の行があると、その合計は下限（実際はもっと大きいかもしれない）になる。そのとき結果を次のように示し、結果の上に「Some cost rows are Empty or Unknown, so results may look better than reality.」と添える。
   - IC が下限: 回収期間は「9.2+ months」、ROI は「≤ 130.9%」
   - FC か VC が下限: 損益分岐と目標利益率の件数・売上は「6.9+」、各シナリオの営業利益と営業利益率は「≤ ₱18,490」、回収期間は「+」、ROI は「≤」
   - Expected の営業利益が負のときの ROI: 初期費用が大きいほど 0 に近づくので、IC だけが下限なら「+」（例: 「−24.0%+」）。FC か VC だけが下限なら「≤」。IC と、FC か VC の両方が下限なら、実際の値がどちらにずれるか決まらないので「≈」を付ける（例: 「≈ −24.0%」。結果の上の注意書きを出さない画面とスナップショットでも、正確な値に見せない）
 - **端数（原本どおり小数第1位）**: 計算の途中では丸めない。表示のときだけ四捨五入する。
-  - 件数（損益分岐・目標利益率・シナリオの件数/月・件数/日）: 小数第1位（例: 6.9件/日）。末尾の .0 は省く（13.0 → 13、156.0 → 156）。入力した販売数（Capacity Limit を含む）は丸めず、入力どおりに出す（6.25 → 6.25）
+  - 件数（損益分岐・目標利益率・シナリオの件数/月・件数/日・到達できる販売数）: 小数第1位（例: 6.9件/日）。末尾の .0 は省く（13.0 → 13、156.0 → 156）。入力した販売数（Capacity Limit を含む）は丸めず、入力どおりに出す（6.25 → 6.25）
   - 金額: 整数。ただし変動費/件と粗利/件は小数2桁
   - 打った金額（価格と、費用行に金額で入れた値と、競合の Typical Price と、プランの表の金額の列・自己分析の金額＋理由の金額）: 丸めない（丸めると打った値と違う値に見えるため）。小数が無ければ整数（₱150）、あれば小数2桁（₱149.50・₱77.25）。費用行に価格の%で入れたときの1件あたりの金額（価格 × 率）も同じ形にする（小数2桁に四捨五入して、端数が無ければ整数。₱15・₱52.33）。17・18 の表、15 のカード、21 の参照と表の小項目、11・12 の自己分析の金額、23 と PDF の Competition の表、入力をそのまま出す主要指標（`selling_price`・`cost_row:*`）を出す 13・19〜21・23・PDF、AI 書き出しのすべてで同じ
   - 率（粗利率・営業利益率・ROI）: 小数第1位の %。50.0%、9.0 のように末尾の .0 も出す
   - 回収期間: 小数第1位の月（9.0 のように .0 も出す）
+  - 損益分岐に要る顧客数: 整数（計算で切り上げる）。到達できる顧客数と1人の月の購入回数は入力どおり
   - 入力欄とその確認の表示（目標利益率・費用の%・持ち分）は入力どおり（15%）
 - 計算結果は開くたびに計算し直す。決定ログと版のスナップショットにだけ、その時点の値を残す（保存の仕方は System Design Doc 6章）。
 
 #### 主要指標（13・19・20・21・23 で共通に使う）
+
+11・15・18 の設問の横の参照（6.2）・24 の書き出し・25 の ④ も同じ値を使う。
 
 | キー | 表示名 | 値 | 直す画面 |
 |---|---|---|---|
@@ -1315,14 +1347,19 @@ Web（パターン F ワークシート）
 | `payback_months` / `simple_roi` | Payback, ROI | 回収期間、単純 ROI | 18 |
 | `capacity_units_day` | Capacity limit | Capacity Limit の1日の販売数 | 18 |
 | `operating_days` | Operating days | D | 18 |
+| `reachable_customers_month` / `purchases_per_customer_month` | Reachable customers / month, Purchases per customer / month | C、f（入力どおり） | 18 |
+| `reachable_units_month` | Reachable sales / month | C × f | 18 |
+| `break_even_customers_month` | Customers needed / month | BE_m ÷ f（切り上げて整数） | 18 |
 | `cost_row:{テンプレートのキー}` | 各費用行 | 金額。例: `cost_row:monthly.rent`。価格の%の行は、価格 × 率の1件あたりの金額（価格がなければ「Needs price」） | 17 |
 
 - 1つの行に複数のキーをまとめた表示名は、キーごとに並べるとき（AI 書き出しの Key numbers。6.6）は次の名前にする: `contribution_margin` Contribution / sale、`contribution_margin_rate` Contribution margin rate、`break_even_units_month` Break-even units / month、`break_even_units_day` Break-even units / day、`break_even_revenue` Break-even revenue / month、`expected_revenue` Expected revenue per month、`expected_operating_profit` Expected profit per month、`payback_months` Payback、`simple_roi` ROI。ほかのキーは表の表示名のまま。
 - 計算できない主要指標の表示（13・19・20・21・23 と、決定ログ・版のスナップショットで同じ）:
-  - 入力をそのまま出す指標（`selling_price`・`capacity_units_day`・`cost_row:*`）: 値が無ければ「Empty」、Unknown なら「Unknown」。`cost_row:*` は、検証にその行があって値が無ければ「Empty」、検証にその行が無ければ（テンプレートの初期行を削除した、固定している版にそのキーの初期行が無い）「Not in validation」（6.0.7。名前はテンプレートの初期行の名前。6.12）
+  - 入力をそのまま出す指標（`selling_price`・`capacity_units_day`・`reachable_customers_month`・`purchases_per_customer_month`・`cost_row:*`）: 値が無ければ「Empty」、Unknown なら「Unknown」。`cost_row:*` は、検証にその行があって値が無ければ「Empty」、検証にその行が無ければ（テンプレートの初期行を削除した、固定している版にそのキーの初期行が無い）「Not in validation」（6.0.7。名前はテンプレートの初期行の名前。6.12）
   - 費用の合計と変動費/件（`initial_cost_total`・`monthly_fixed_total`・`variable_cost_per_unit`）: 17 の合計と同じ。金額の入った行が無ければ「Empty」（価格の%の行があって価格が無いときの変動費/件は「Needs price」）
   - Expected の売上・営業利益: 上のシナリオの Expected の列と同じ（Expected の販売数に値が無ければ「Empty」）
   - `operating_days`: D。値が空（未入力・Unknown）なら既定の 30 で、計算できないことは無い
+  - `reachable_units_month`: 到達できる顧客数と購入回数のどちらにも値が無く Unknown でもなければ「Empty」、それ以外は上の計算仕様の理由
+  - `break_even_customers_month`: 損益分岐が計算できなければ、損益分岐の材料（価格・費用の行）か到達できる数の入力のどれかが入っているときは損益分岐の理由、どれも無ければ「Empty」。損益分岐が出て購入回数が無いときは、到達できる数の入力のどちらかが入っていれば「Needs purchases per customer」、どちらも無ければ「Empty」
   - それ以外: その指標の計算に使う入力（価格・費用の行・Expected の販売数。Unknown も入力として数える）がどれも入っていなければ「Empty」、どれかが入っていれば上の計算仕様の理由（例: 「Needs price」）
   - 作ったばかりのアイデアでは、`operating_days` を除く主要指標がすべて「Empty」になる（13 の4つも。6.1）
 - 「直す画面」は、20・21 の「Edit in validation」が移る先。1つの小項目やブロックが複数の指標を出すとき（20 の Key numbers、21 の §1 Key numbers・§20 など）は 18 へ移る（18 から 17 へ移れる）。23 の各スライドの移動先は 6.14。
@@ -1424,7 +1461,7 @@ Summary は DescriptionList、判定は RadioGroup の cards。s19-decision.html
 
 #### 目的
 
-範囲を選び、設問・これまでの回答を、外部の AI にそのまま渡せる形で書き出す。自己分析は、テンプレートの版の対話用プロンプトも先頭に付ける。
+範囲を選び、外部の AI にそのまま渡せる形で書き出す。検証とプランは、アプリが作る指示（調べ方・F/A/U と根拠の決まり・返す形・欄ごとの決まり・計算式・完成の条件・言語・返信の長さの上限）と、運営者がテンプレートの版に足す指針（AI 用プロンプト。6.17）と、範囲のすべての入力を1つのファイルにする（`moonx-export` v2）。外部の AI にはこのファイル1つを渡せば足り、AI と一緒に調べて書いた返信を 25 で1回取り込めば、検証は確認項目と F/A/U まで、プランは表と実行管理まで埋まる。自己分析は、設問・これまでの回答と、テンプレートの版の対話用プロンプトを書き出す（`moonx-export` v1）。
 
 #### レイアウト構造
 
@@ -1434,12 +1471,14 @@ Web（パターン G ステップ。スマホはパンくずの代わりに ← 
 │ Ideas / Piaya Gift Box / Export for AI  ① Scope ② Review ③ Export │
 ├───────────────────────────────────────────────────────────┤
 │ ① Scope                                                     │
-│  Validation: Piaya Gift Box Delivery                        │
-│   ☑ 01 Customer & Problem   ☐ 02 Market   ☐ 10 Final …       │
-│   ☐ 04 Patterns  ☐ 08 Worth                                 │
+│  Sections                                                   │
+│   ☑ 01 Customer & Problem  ☑ 02 Market  ☑ 03 Research Log    │
+│   ☑ 04 Competitors  ☑ 05 Costs                               │
+│   ☑ 06–08 Unit Economics  ☑ 09 Assumptions & Risks           │
+│   ☑ 10 Final Assessment                                      │
 │  Options                                                    │
 │   ☑ Include empty questions  ☑ Include examples             │
-│   ☑ Include reference (key numbers, competitors, research)   │
+│   ☑ Include reference (key numbers and checks)               │
 │                                              [Next →]       │
 │ ② Review   [Markdown | JSON]  (プレビュー)                    │
 │ ③ Export   [Copy Markdown] [Download .md]                    │
@@ -1450,23 +1489,27 @@ Web（パターン G ステップ。スマホはパンくずの代わりに ← 
 
 #### 範囲
 
-| 書き出し元 | 選べる範囲 | 取り込める項目 |
-|---|---|---|
-| 自己分析（10 / 11） | 全体、またはセクション（WHY〜ONE-SENTENCE）を複数 | 全設問 |
-| 検証（13 / 11） | 設問型のセクション（01 / 02 / 04 のパターン / 08 / 10）を複数 | 設問への回答だけ |
-| プラン（20 / 21） | 全体、Part A、Part B、または項目を複数 | 文章の小項目（長文） |
+| 書き出し元 | 選べる範囲 | 書き出す物 | 取り込める物（25） |
+|---|---|---|---|
+| 自己分析（10 / 11） | 全体、またはセクション（WHY〜ONE-SENTENCE）を複数 | 設問と回答、版の対話用プロンプト | 設問への回答 |
+| 検証（13 / 11） | 13 のセクション（01・02・03・04・05・06〜08・09・10）を複数 | 設問（出し分けで隠れる設問も、出る条件を添えて）・調査ログ・競合・前提・リスク・費用の行・18 の数字の入力。読み取り専用で、主要指標と確認項目の状態 | 設問の回答と F/A/U・確信度・根拠。調査ログ（裏付ける確認項目を含む）・競合・前提・リスクの追加と更新。費用の行の金額と F/A/U と根拠（行の追加を含む）。数字の入力と F/A/U と根拠 |
+| プラン（20 / 21） | 全体、Part A、Part B、または項目を複数 | 文章の小項目・表の小項目（§11・§13・§21・§22）・実行管理（§23・§25・§26・§28・§29）。読み取り専用で、検証の数字と、21 が参照として出す検証の内容 | 文章の小項目。表の今の行の更新と行の追加。実行管理の行の追加と更新（中身と期限） |
 
-- 範囲の初期値は、書き出し元の画面（今のセクション、今の項目）。
-- 「参考情報を含める」をオンにすると、取り込みの対象にならない情報（主要指標、確認項目の状態、競合の一覧、調査ログの要約、前提・リスク、プランなら検証の数字と表の小項目）を「Reference (read-only)」として末尾に付ける。表・数字・リストは書き出せるが、取り込みはしない。
-- Reference の中身（値は画面と同じ書式の文字列で、日付は 1.2 の書き出しの書式（ISO 8601）。空の一覧と、行の無い表の小項目は、Markdown に節を出さない。JSON には空の配列で入れる）:
-  - 検証: Key numbers（6.4 の1つの値の主要指標16個を、6.4 の順に「表示名: 値」。計算できない値は 6.4 の理由）、Checks（6.1 の6つを「名前: 状態」）、Competitors（15 の順に Name・Type・Typical Price と Price note（金額が無ければ Price note だけ）・Strength・Weakness。版のスナップショットの競合と同じ項目）、Research log（14 の順に Date・Source Type・Topic・裏付ける確認項目）、Assumptions（16 の順に Assumption・Confidence）、Risks（16 の順に Risk・Probability・Impact）。
-  - プラン: Key numbers（検証と同じ）と、範囲の項目にある表の小項目（`## {ID} {タイトル}` の見出しと Markdown の表。セルは 21 と同じ書式）。
+- 範囲の初期値は、書き出し元の画面（11 は今のセクション、21 は今の項目）。ホーム（10・13・20）から開いたときは全体。
+- 検証のセクションが持つ物: 01・02・10 は設問、03 は調査ログ、04 は競合と2つのパターンの設問（`V.04.SURVIVOR_PATTERNS`・`V.04.FAILURE_PATTERNS`）、05 は費用の行、06〜08 は 18 の数字の入力9つと `V.08.WORTH`、09 は前提とリスク。
+- 一部の範囲では、その範囲の入力だけを書き出す（行き詰まったセクションだけを渡す使い方のため）。新しい調査ログ（`RL.NEW_n`）は根拠に使うので、どの範囲でも返信に書いてよく、25 も取り込む。範囲の外の既存の行・数字・設問のブロックは、25 の ② で未振り分けになる。
+- 行は、範囲のセクションの削除していない行を、それぞれの画面の並びで書く。プランの実行管理は、範囲の項目が一覧を見せる種類の行だけを書く。
+- 人の名前は外部の AI に渡さない。実行管理の担当は書き出さない。プランの §11・§13 の表の Name の列は、行の順に「Founder 1」「Founder 2」…と伏せて書く。共有された自己分析は人の個人的な内容なので、プランの Reference にも入れない。
+- 「Include reference」をオンにすると、取り込みの対象にならない今の値を `# Reference (read-only)` として付ける。中身（値は画面と同じ書式の文字列で、日付は 1.2 の書き出しの書式（ISO 8601）。空の一覧は、Markdown に節を出さない）:
+  - 検証: Key numbers（6.4 の1つの値の主要指標20個を、6.4 の順に「表示名: 値」。計算できない値は 6.4 の理由）と Checks（6.1 の6つを「名前: 状態」）。競合・調査ログ・前提・リスクは Current state に入るので、Reference には入れない。
+  - プラン: Key numbers（検証と同じ）と、プランが元にする検証の内容（21 が参照として出す物）。Answers（回答のある検証の設問を `### {ID} {タイトル}` の見出しと引用で）・Competitors・Research log・Cost rows・Assumptions・Risks（どれも1件を1行に）。
   - 自己分析: 参考情報を持たない（オンでも Reference を出さない）。
+- 計算式と確認項目の達成の条件は `# Instructions` に入るので、「Include reference」をオフにしても外れない。取り込める行と数字も、このオプションにかかわらず書き出す。
 - 書き出しは記録しない（変更履歴にも決定ログにも残らない）。
 
-#### 設問 ID の付け方
+#### 設問 ID と行の ID の付け方
 
-- 形式: `{種類}.{セクション}.{キー}`。英大文字・数字・`_` だけを使う。
+- 設問 ID の形式: `{種類}.{セクション}.{キー}`。英大文字・数字・`_` だけを使う。
 - 設問 ID はテンプレートの版をまたいで同じ問いを指す。運営者が版を公開した後は変えられない。版の移行（6.0.7）と AI 取り込みの照合に使う。
 
 | 種類 | 形式 | 一覧 |
@@ -1477,44 +1520,251 @@ Web（パターン G ステップ。スマホはパンくずの代わりに ← 
 | 検証 04 | `V.04.{キー}` | `SURVIVOR_PATTERNS` `FAILURE_PATTERNS` |
 | 検証 08 | `V.08.WORTH` | 「Is the return worth the capital and effort?」 |
 | 検証 10 | `V.10.{キー}` | `WHY_WORK` `WHY_FAIL` `MUST_BE_TRUE` `BIGGEST_UNKNOWN` `BIGGEST_RISK` `BIGGEST_OPPORTUNITY` |
-| プラン | `P.{2桁の項目番号}.{連番}` | 項目の中の小項目ごと。例: `P.01.1`（What is the business?）、`P.24.1`〜`P.24.3`（We proceed to launch if / We delay if / We stop / abandon if）、`P.30.1`（One-minute explanation）、`P.30.2`（Five-minute explanation）。小項目の一覧は 6.12。表・数字・実行管理の小項目も ID を持つが、取り込みはできない |
+| プラン | `P.{2桁の項目番号}.{連番}` | 項目の中の小項目ごと。例: `P.01.1`（What is the business?）、`P.11.1`（§11 の表）、`P.24.1`〜`P.24.3`（We proceed to launch if / We delay if / We stop / abandon if）、`P.30.1`（One-minute explanation）、`P.30.2`（Five-minute explanation）。小項目の一覧は 6.12。表の小項目は、表1つを1つのブロックとして取り込む。数字の小項目と実行管理の小項目も ID を持つが、そのブロックは取り込まない（実行管理の項目は下の行の ID で取り込む） |
 
-設問 ID とは別に、プランの「下書きでコピー」の元を指す疑似キーを使う（テンプレートの「下書きでコピーする元」の指定だけで使い、書き出しには出さない）: `IDEA.ONE_LINE_CONCEPT`、`IDEA.PROPOSED_SOLUTION`、`LIST.ASSUMPTIONS`（16 の前提の全行）、`LIST.RISKS`（16 のリスクの全行）。調査ログ・競合・費用などのリストの行には ID を振らない（Reference に出すだけ）。
+設問 ID とは別に、プランの「下書きでコピー」の元を指す疑似キーを使う（テンプレートの「下書きでコピーする元」の指定だけで使い、書き出しには出さない）: `IDEA.ONE_LINE_CONCEPT`、`IDEA.PROPOSED_SOLUTION`、`LIST.ASSUMPTIONS`（16 の前提の全行）、`LIST.RISKS`（16 のリスクの全行）。
 
-#### Markdown の書式
+検証とプランの書き出しでは、リストの行と 18 の数字の入力にも ID を振る。外部の AI はこの ID を返信に書き写す。行の ID は書き出しと 25 の ② の振り分けでだけ使い、25 は UUID に直して反映する（SDD 5.10）。
+
+| 対象 | 形式 | 例 |
+|---|---|---|
+| 既存の行 | `{種類}.{UUID の先頭8桁を大文字にした物}`。種類は `RL`（調査ログ）・`CP`（競合）・`AS`（前提）・`RK`（リスク）・`CO`（費用の行）・`EX`（実行管理） | `RL.A1B2C3D4` |
+| テンプレートの初期行の費用 | `CO.` とテンプレートのキーを大文字にした物 | `CO.INITIAL.PERMITS` |
+| 18 の数字の入力 | `NU.` と入力のキーを大文字にした物 | `NU.SELLING_PRICE` |
+| 新しい行（返信で足す行） | `{種類}.NEW_{連番}`。連番は種類ごとに一意 | `RL.NEW_1`・`EX.NEW_2` |
+
+- 取り込み先（範囲によらず、その検証かプランの全行）の同じ種類に、UUID の先頭8桁が同じ行が2つ以上あれば、その種類はすべて先頭12桁にする。同じキーの初期行の費用が2つ以上あれば（テンプレートの移行の後に戻したときなど）、その行は UUID の形にする。書き出し（X1）と 25 の読み込み（X2）は同じ決め方で ID を作る。
+- 書き出しごとの連番にしないのは、書き出してから取り込むまでに行が増減するとずれるため。UUID 全体にしないのは、長くて AI が書き写し損ねやすいため。
+- 新しい行は、費用の行なら `**Category:**`（Startup / Monthly fixed / Variable）、実行管理なら `**Type:**`（Milestone / Launch / KPI / Open question / Next action）を必ず書く。実行管理の新しい行が入る項目は Type で決まる（Milestone は §23、Launch は §25、KPI は §26、Open question は §28、Next action は §29）。
+
+#### 検証とプランの書式（`moonx-export` v2）
 
 ```markdown
-<!-- moonx-export v1 | kind: validation | scope: 01 | idea: Piaya Gift Box Delivery | exported: 2026-10-01T10:00+08:00 -->
+<!-- moonx-export v2 | kind: validation | scope: all | idea: Piaya Gift Box Delivery | exported: 2026-10-01T10:00+08:00 -->
 
-# Questions
+# Instructions
 
-## [V.01.WHO] WHO
+You are helping a founder research and complete the validation of the business idea "Piaya Gift Box Delivery" in moonx, …
 
-**Question:** Who exactly is the customer?
+## What complete means
 
+- All six checks below are Done.
+…
+
+# Prompt
+
+（テンプレートの版の AI 用プロンプト。空なら節を出さない）
+
+# Current state
+
+## 01 Customer & Problem
+
+### [V.01.WHO] WHO
+**Question:** Who is the primary paying customer?
 **Example:** Office workers in Bacolod who …
-
+**Max length:** 20,000
 **Current answer:**
-
 > HR teams of BPO companies in Bacolod that buy gifts for clients …
+**F/A/U:** Assumption (Medium)
+**Evidence:** RL.A1B2C3D4; https://psa.gov.ph/… (2020 census)
 
+## 02 Market
+
+### [V.02.RED_1] RED_1
+**Question:** …
+**Shown when:** V.02.OCEAN is Red or Mixed
+…
+
+### [V.02.SHARE] SHARE
+**Question:** …
+**Uses numbers:** Break-even units / month 180.1, Customers needed / month 90, Reachable customers / month 420
+…
+
+## 03 Research Log
+
+### [RL.A1B2C3D4] Store observation: SM City Bacolod
+**Date:** 2026-09-12
+**Topic:** Store observation: SM City Bacolod
+**Source Type:** Store Observation
+**Supports check:** Local price
+**Observation:**
+> …
+
+## 05 Costs
+
+### [CO.INITIAL.PERMITS] Permits / Registration
+**Category:** Startup
+**Name:** Permits / Registration
+**Amount:** ₱8,500
+**Rule:** PHP, two decimal places
 **F/A/U:** Assumption (Medium)
 
-**Evidence:** Research log 2026-09-12 "Store observation: …"; https://…
+## 06–08 Unit Economics
 
-## [V.01.WHY_THEM] WHY THEM
-
-（同じ形で続く。Current answer の内容は引用（各行の先頭に `> `）で書き、空の設問は「> (empty)」にする）
+### [NU.SELLING_PRICE] Price
+**Value:** ₱450
+**Rule:** PHP per sale, above 0, two decimal places
+**F/A/U:** Fact
+**Evidence:** RL.A1B2C3D4
 
 # Reference (read-only)
 
-（参考情報。オンのときだけ）
+## Key numbers
+
+- Startup cost: ₱169,500
+…
+
+# How to reply
+
+Reply in Markdown. One block per question, row or number, headed by its ID in square brackets. …
+
+## Fields of each row
+
+…
+```
+
+規則:
+
+- 節の並び: ヘッダーのコメント、`# Instructions`、`# Prompt`、`# Current state`、`# Reference (read-only)`（「Include reference」がオンのときだけ）、`# How to reply`。
+- `# Instructions` はアプリが作る（運営者は編集しない。返信の読み方と一緒にテストする）。中身は下の「指示の中身」。
+- `# Prompt` は、テンプレートの版の AI 用プロンプト（運営者が 27 で編集する指針。地域の調べ先など）。空（空白だけを含む）なら、`# Prompt` の節も JSON の `prompt` も出さない。
+- `# Current state` は、範囲のセクション（プランは項目）ごとに `## {名前}`（検証は 13 のセクションの番号と名前、プランは「{番号} {項目名}」）の見出しを置き、その下に、行（13 の並びの種類ごと）・数字・設問のブロックを並べる。04 は競合の後にパターンの2問、06〜08 は数字の入力9つの後に `V.08.WORTH`。プランは小項目をテンプレートの順に並べ、実行管理の一覧を見せる項目では、その後に行を並べる。書くブロックが1つも無いセクションには「None yet.」と書く。
+- ブロックは `### [ID] {題}` の見出しで始まる。題は、設問はタイトル、行は調査ログのトピック・競合の名前・前提とリスクの文・費用の行の名前・実行管理の Title、数字は 18 の入力の名前。
+- 設問のブロックの欄の順: `**Question:**`、`**Example:**` と `**Hint:**`（「Include examples」がオンで、テンプレートの設問が持つときだけ）、`**Choices:**`（選択の設問。選択肢を「 / 」でつなぐ）、`**Shown when:**`（表示条件のある設問。「V.02.OCEAN is Red or Mixed」の形）、`**Uses numbers:**`（参照する主要指標を持つ設問。「{6.4 の表示名} {今の値}」を「, 」でつなぐ。6.2）。文章と選択の設問はその後に `**Max length:**`（6.0.8 の上限。短文と選択は 200、長文は 20,000）、`**Current answer:**` と引用の回答（空なら「> (empty)」）、検証の F/A/U を持つ設問は `**F/A/U:**`（状態が Empty なら出さない）と `**Evidence:**`（根拠があるときだけ）。プランの表の小項目は、その後に `**Columns:**`（列名を「, 」でつなぐ）と Markdown の表（セルは 21 と同じ書式。行が無ければ「> (empty)」）。
+- 出し分けで隠れる設問も `**Shown when:**` を添えて書き出す（AI が OCEAN と RED・BLUE の問いを1回で埋められるようにするため）。テンプレートの移行で隠れた設問は書き出さない。
+- 行のブロックは、取り込める欄を種類ごとの順に `**{欄}:**` の行で書く（欄の名前は 14〜16・22 の入力欄の表示名。費用の行は Category・Name・Amount、実行管理は Type・Title と種類ごとの欄で、担当・状態・KPI の Actual は書かない）。長文の欄は `**{欄}:**` の次の行から引用で書く。値の無い欄は、「Include empty questions」がオンなら「(empty)」と書き、オフなら書かない（新しい行に必須の欄は常に書く）。費用の行は続けて `**Rule:**`（金額の書き方。変動費は「{通貨} per sale, or a % of the price like 6%」）と `**F/A/U:**`、根拠を持てる行（費用の行・競合・前提）は根拠があるとき `**Evidence:**` を書く。
+- 数字のブロックは `**Value:**`（価格は打った金額の書式、目標利益率は「15%」、ほかは入力どおりの数。値が無ければ「(empty)」）、`**Rule:**`（単位と範囲。6.0.8）、`**F/A/U:**`、`**Evidence:**`。
+- `**F/A/U:**` は 6.0.3 の状態の表示名（Assumption は「Assumption (Medium)」のように確信度を括弧で添える）。`**Evidence:**` は付けた順に、調査ログの ID（`RL.…`）か URL（メモ付きは「{URL} ({メモ})」）を「; 」でつなぐ。削除した調査ログの根拠は書かない。
+- 「Include empty questions」は、設問に加えて、行の空の欄と値の無い数字にも効く。オフのときは、回答の無い設問・行の無い表の小項目・欄がすべて空の行・値の無い数字（Unknown は値が無くても書く）を書かない。
+- 「Include examples」は、EXAMPLE とヒントを Markdown と JSON の両方に入れる。
+- `# How to reply` は、Markdown で返す書き方（1つの設問・行・数字に1つのブロックで、角括弧の ID の見出しで始める。欄は `**Field:** value` を1行ずつ先に書き、設問の回答は空の行の後に書く）と、返信の例（検証は回答と F/A/U と根拠・新しい調査ログ・新しい費用の行・価格、プランは Name の列を書かない表・新しいマイルストーン）と、JSON で返すときの書き方を書く。その後に `## Fields of each row` を置き、範囲が持つ行の種類ごとに、欄の名前と書き方（文章は字数の上限、日付は `YYYY-MM-DD`、リンクは `https://` で始まる、金額は通貨と小数第2位まで、選択は選べる値を引用符で囲んで並べる、新しい行に必須の欄は「required」）を並べる。検証の調査ログはどの範囲でも並べ、ほかの種類は範囲にそのセクションがあるとき、プランの実行管理は範囲の項目が見せる種類だけを並べる。行がまだ無い種類は Current state に欄が出ないので、AI が欄の名前を知るためにこの一覧を置く。選べる値を引用符で囲むのは、値の名前に「/」を含む物（「Google Maps / Reviews」）があるため。
+- 書き出しをそのまま貼って取り込むと、どの値も今のまま読み戻され、何も変わらない（25 の ③ は「No changes found」）。
+
+指示の中身（`# Instructions` の小見出しの順）:
+
+- 検証:
+  - 役割: 利用者と一緒にこのアイデアの検証を調べて完成させ、How to reply の形の返信1つにまとめる。返信は 25 が1回で取り込む。
+  - What complete means: 下の6つの確認項目がすべて Done。Current state の表示中の設問・費用の行・数字が、どれも値を持つか Unknown で、F/A/U が付いている。Fact はどれも根拠を持つ。
+  - Where it stands now: 範囲の空の物・F/A/U の無い物・根拠の無い Fact の数と、6つの確認項目の今の状態。
+  - How to research: 価格・家賃・賃金・許認可・人口・競合など、調べれば分かることは調べて出典を付ける。出典は新しい調査ログ（`RL.NEW_n`。日付・出典の種類・URL・観察と、裏付ける確認項目のタグ）に書き、それが裏付ける回答・費用の行・数字・競合・前提の Evidence から引く。調べても分からないことはそう書き、Assumption（確信度付き）か Unknown にする。推測を Fact にしない。
+  - F/A/U and evidence: Fact は根拠が1件以上あるときだけ。Assumption は確信度（Low / Medium / High）を付ける。Unknown は分かっていないこと（数字と費用の行の Unknown は値を持たない）。F/A/U を付けるのは設問・費用の行・数字だけで、競合・調査ログ・前提・リスクには付けない。Evidence の書き方。
+  - Order: 05 と 06〜08 を先に埋め、「Uses numbers」の付いた設問は計算式で出した値で答え、文章の中の数字をその値と一致させる。
+  - Formulas: 6.4 の計算式（変動費/件・粗利/件・損益分岐・目標利益率の件数・シナリオの売上・Expected の営業利益・回収期間・ROI・到達できる販売数・損益分岐に要る顧客数。営業日数と目標利益率の既定値を含む）。
+  - The six checks: 6.1 の6つの確認項目の達成の条件。基準値はその版の物で、調査ログの裏付ける確認項目のタグが数えられることも書く。
+  - What you may change: 設問・行・数字は ID のブロックで直し、変わる欄だけを書く（`(empty)` で空にする）。行を足すときは新しい ID（`RL.NEW_1`・`CP.NEW_1`・`AS.NEW_1`・`RK.NEW_1`・`CO.NEW_1`。費用の行は Category も）。行を消さない。判定を書かない。
+- プラン:
+  - 役割: 利用者と一緒にこのプランを完成させ、How to reply の形の返信1つにまとめる。
+  - What complete means: すべての項目の小項目が埋まる（文章と表に中身があり、実行管理の一覧（マイルストーン・ローンチ・KPI・Open question・Next action）がそれぞれ1件以上ある。20 は行の無い実行管理の小項目を未記入と数えるため）。マイルストーンは Goal・Exit condition・期限、ローンチは Actions・Completion criteria・期限、KPI は Target・Review frequency を持つ。Go / No-Go・担当・状態は利用者が決める。
+  - Where it stands now: 範囲の小項目のうち記入済みの数と、中身か期限の足りない実行管理の行の数。
+  - What you may change: 小項目・表・実行管理の項目は ID のブロックで直し、変わる欄だけを書く。表は今の行を消さず、並べ替えず、今の位置のまま直し、足す行は末尾に書く。Name の列は書かない（名前は利用者が持つ）。実行管理の項目は `EX.NEW_n` と Type で足し、中身と期限（`YYYY-MM-DD`。KPI は期限を持たない）を書く。担当・状態・KPI の Actual・判定・版は書かない。数字は検証の物でプランからは変えないので（Reference）、文章の中の数字をその値と一致させる。
+- 共通:
+  - Language: 利用者とはどの言語で話してもよい。返信の中身はテンプレートの言語（BCDX は English）で書き、ID はそのまま書く。書き出しに言語の選択は置かない。
+  - Your reply: 変える物だけを How to reply の形で返す。全体を 6.0.8 の 25 の貼り付けの上限（200,000文字）に収め、超えそうならセクションごとに分けて返す。
+
+JSON（`moonx-export` の `version: 2`）は、Markdown の各節を次の名前で持つ（型は SDD 5.10）: `instructions`、`prompt`、`questions`、`researchLog`、`competitors`、`assumptions`、`risks`、`costRows`、`numbers`、`executionItems`、`reference`、`reply`。設問は ID・セクション（検証は 13 のキー）・タイトル・問い・EXAMPLE・ヒント・型・選択肢・字数の上限・出る条件・参照する数字・表（列名と行）・今の回答（検証は F/A/U と根拠も）を、行と数字は ID・セクション・題・表示名をキーにした欄の今の値・F/A/U・根拠を持つ。F/A/U は 6.0.3 の表示名（「Assumption (Medium)」）。`reply` は JSON の返し方の文と返信の例（下の「返信」）。
+
+返信（25 が読む形）:
+
+```markdown
+## [V.01.WHO]
+**F/A/U:** Fact
+**Evidence:** RL.NEW_1; https://psa.gov.ph/… (2020 census)
+
+Office workers in Bacolod who …
+
+## [RL.NEW_1]
+**Date:** 2026-12-15
+**Topic:** Census of working population, Bacolod
+**Source Type:** Public Data
+**Source URL:** https://psa.gov.ph/…
+**Supports check:** Demand or problem signal
+**Observation:**
+…
+
+## [CO.MONTHLY.RENT]
+**Amount:** 24000
+**F/A/U:** Assumption (Medium)
+**Evidence:** RL.NEW_2
+
+## [CO.NEW_1]
+**Category:** Variable
+**Name:** Packaging
+**Amount:** 6%
+**F/A/U:** Assumption (High)
+
+## [NU.SELLING_PRICE]
+**Value:** 280
+**F/A/U:** Assumption (Medium)
+**Evidence:** RL.NEW_3
+
+## [P.11.1]
+| Role | Responsibilities | Time |
+|---|---|---|
+| Operations lead | … | Full-time |
+| Kitchen lead | … | Part-time |
+
+## [EX.NEW_1]
+**Type:** Milestone
+**Title:** Sign the lease
+**Goal:** …
+**Exit condition:** …
+**Due:** 2027-02-15
+```
+
+```json
+{
+  "format": "moonx-reply",
+  "version": 2,
+  "answers": [{ "id": "V.01.WHO", "text": "…", "fau": "Fact", "evidence": ["RL.NEW_1"] }],
+  "rows": [{ "id": "RL.NEW_1", "fields": { "Topic": "…", "Source URL": "https://…" } }],
+  "numbers": [{ "id": "NU.SELLING_PRICE", "value": 280, "fau": "Assumption", "confidence": "Medium" }],
+  "tables": [{ "id": "P.11.1", "rows": [{ "Role": "Operations lead", "Time": "Full-time" }] }]
+}
+```
+
+- `answers` は設問と文章の小項目、`rows` は調査ログ・競合・前提・リスク・費用の行・実行管理（`fields` のキーは欄の表示名）、`numbers` は 06〜08 の数字、`tables` はプランの表の小項目（行のキーは列名）。どれも `fau`・`confidence`・`evidence`（Markdown の `**Evidence:**` の1件と同じ書き方の配列）を持てる。
+- `version: 1` の返信（`answers` だけ）も読む。
+
+#### 自己分析の書式（`moonx-export` v1）
+
+```markdown
+<!-- moonx-export v1 | kind: self_analysis | scope: WHY,INCOME | exported: 2026-10-01T10:00+08:00 -->
+
+# Prompt
+
+I want to complete the attached Self Analysis template. …
+
+# Questions
+
+## [SA.WHY.1] Q1
+
+**Question:** Why do I want to build a business?
+
+**Example:** …
+
+**Current answer:**
+
+> I want work that keeps me close to my family in Bacolod …
+
+## [SA.INCOME.1] Q15
+
+**Question:** What is my minimum monthly personal income?
+
+**Current answer:**
+
+> ### Amount
+>
+> ₱30,000
+>
+> ### Why this amount?
+>
+> Rent, food and school fees …
 
 # How to reply
 
 Reply in Markdown. For each question you want to update, write one block:
 
-## [V.01.WHO]
+## [SA.WHY.1]
 <the final answer, in the same language I used>
 
 - Use the exact IDs in square brackets.
@@ -1527,89 +1777,72 @@ Reply in Markdown. For each question you want to update, write one block:
 
 - 設問のブロックは `## [ID] タイトル` の見出しで始まり、次の `## [` の見出しか、次の `# ` の見出しまでが1つのブロック。
 - 取り込みは、書き出した Markdown をそのまま貼ったものも読める（`# Prompt`・`# Reference`・`# How to reply` は読み飛ばし、`**Current answer:**` の内容を回答とする。内容は次の `**…:**` の行の前までで、引用の `> ` を1段外してから読む。コードブロックの中の見出しは本文）。空の設問に書き出した「(empty)」は回答なしとして扱う（6.7 ①）。
-- 書き出しに入る設問は、取り込める型（長文・短文・選択・金額＋理由）で、隠れていないものだけ。金額＋理由は自己分析の設問だけが取り込める型にする（検証とプランの回答は金額を持たず、11 と 21 の保存も受け付けない）。「空の設問を含める」がオフで全部空のときは、設問0件で書き出し、「全部空」の注意を出す（範囲そのものに設問が無いときだけ 422 `EMPTY_SCOPE`）。
-- ヘッダーのコメントの `scope:` は `all`・`part:a`・`part:b`・セクションの一覧、`idea:` はプランなら「アイデア名 / 案の名前」で、自己分析では付けない。JSON の `scope` は、プランが `{ planName, items, part }`、自己分析が `{ sections }`。金額＋理由の設問は、`**Current answer:**` の下を返答と同じ `### Amount` と `### Why this amount?` の2つの見出しに分けて書く（JSON の `answer` は `amount` と `reason`）。2つの見出しも引用の中に書く（「> ### Amount」）。金額も理由も空なら見出しを付けず「> (empty)」だけを書き、片方だけ空ならその見出しの下に「> (empty)」と書く。選択の設問は `**Choices:**` の行を付ける。ファイル名の元は `moonx-export-{種類}-{名前}-{日付}`。
-- 対話用プロンプトを持つのは自己分析のテンプレートだけ（6.17。検証とプランに用意しないのは 2026-10-02 のユーザーの決定）。自己分析の書き出しは、版のプロンプトを `# Prompt` の節として `# Questions` の前に置く（運営者が編集する）。検証とプランは版のプロンプトが空なので、`# Prompt` の節も JSON の `prompt` も出さない。自己分析でも、プロンプトが空（空白だけを含む）なら出さない。
-- 最後の「How to reply」はアプリが自動で作る（運営者は編集しない）。取り込みで読める形を AI に指示するため。
-- 範囲: 範囲の指定が無いときは全体（検証は設問型の全セクション）。選んだセクション・項目はテンプレートの順で書く。ヘッダーの `scope:` のセクションの一覧は、セクションのキーを `,` でつなぐ（プランの項目は `01,11` のように2桁のキー）。JSON の `scope` の一覧も同じ順で、全体のときは `sections` が null、プランは `items` と `part` がどちらも null（Part だけのときは `items` が null）。
-- 各設問の欄の順: `**Question:**`（設問の問い）、`**Example:**`（「例を含める」がオンで EXAMPLE があるときだけ）、`**Choices:**`（選択の設問。選択肢を「 / 」でつなぐ）、`**Current answer:**`、`**F/A/U:**`、`**Evidence:**`。ヒントは Markdown に書かず、JSON の `hint` にだけ入れる（「例を含める」がオフのときは JSON の `example` を null にする）。JSON の選択の設問は `choices` に選択肢を持つ。
-- `**F/A/U:**` は検証の F/A/U を持つ設問だけで、6.0.3 の状態の表示名（Assumption は「Assumption (Medium)」のように確信度を括弧で添える）。状態が Empty なら行を出さない。`**Evidence:**` は検証で根拠があるときだけで、付けた順に「Research log {日付} "{トピック}"」（日付が無ければ「Research log "{トピック}"」）か URL（メモ付きは「{URL} ({メモ})」）を「; 」でつなぐ。削除した調査ログの根拠は書かない（JSON の `evidence` も同じ。URL の根拠は `note` も持つ）。
-- 金額＋理由の金額は、通貨記号付きの金額（6.4「端数」の打った金額の書式。丸めず、小数が無ければ整数、あれば小数2桁）で書く。Reference の Key numbers の価格（`selling_price`）、Competitors の Typical Price、表の小項目の金額のセルも同じ書式にする。見出しと値のあいだに空の引用の行（`>`）を入れる。
-- 引用の外に書くテンプレートの文章（プロンプト・設問の問い・EXAMPLE）は、行頭の `#`・`##`・コードブロックの区切り（` ``` `・`~~~`）の前に `\` を付ける。書き出しをそのまま貼ったときに、取り込みが見出しやコードブロックと読み違えないため。見出し・選択肢・根拠・Reference の一覧と表のセルは、改行と続く空白を1つの空白にして1行に書く。ヘッダーのコメントの値も1行にし、コメントを閉じる `-->` と `--!>`（続く `-` もまとめて）は `->` にする。
-- Current answer の引用は、回答の本文の各行をそのまま引用にする（空の行は `>` だけ）。書き出しをそのまま貼れば、取り込みは本文を保存されているとおりに読み戻す（先頭と末尾の空の行、空白だけの行を含む）。
-- How to reply は、書き出した設問（0件なら範囲の書き出せる設問）から作る。例のブロックは最初の金額でない設問の ID（無ければ最初の設問）。金額の行（`For amount questions (…)`）は金額＋理由の設問があるときだけで、括弧の中はその設問 ID のセクションごとの `SA.INCOME.*` の形。JSON の `reply.example.answers` は、最初の文章の設問の例と、最初の金額の設問の例（`amount` は今の金額。無ければ 0）。
-- ファイル名の元の `{種類}` は `kind` と同じ値、`{名前}` は検証がアイデア名、プランが「アイデア名 / 案の名前」、自己分析が持ち主の表示名、`{日付}` は書き出した人のタイムゾーンの日付。ファイルに使えない文字（`\ / : * ? " < >`、縦線、制御文字）は `-` にし、続く空白は1つにする。ヘッダーの `exported:` と JSON の `exportedAt` も書き出した人のタイムゾーンの時刻（`exported:` は分まで、`exportedAt` は秒まで）。
-- 「空の設問を含める」と「回答が全部空」の空は、本文（金額＋理由は金額と理由の両方）が無い回答のこと（本文の無い Unknown の検証の回答も空）。「回答が全部空」は、範囲の書き出せる設問（取り込める型で、隠れていないもの）の回答がすべて空のとき。
-
-#### JSON の書式
-
-書き出し:
+- 書き出しに入る設問は、取り込める型（長文・短文・選択・金額＋理由）で、隠れていないものだけ。「Include empty questions」がオフで全部空のときは、設問0件で書き出し、「全部空」の注意を出す（範囲そのものに設問が無いときだけ 422 `EMPTY_SCOPE`）。
+- 金額＋理由の設問は、`**Current answer:**` の下を返答と同じ `### Amount` と `### Why this amount?` の2つの見出しに分けて書く（JSON の `answer` は `amount` と `reason`）。2つの見出しも引用の中に書く（「> ### Amount」）。金額も理由も空なら見出しを付けず「> (empty)」だけを書き、片方だけ空ならその見出しの下に「> (empty)」と書く。見出しと値のあいだに空の引用の行（`>`）を入れる。選択の設問は `**Choices:**` の行を付ける。
+- 自己分析の書き出しは、版の対話用プロンプトを `# Prompt` の節として `# Questions` の前に置く（運営者が 27 で編集する）。プロンプトが空（空白だけを含む）なら、`# Prompt` の節も JSON の `prompt` も出さない。
+- 最後の「How to reply」はアプリが自動で作る（運営者は編集しない）。取り込みで読める形を AI に指示するため。例のブロックは最初の金額でない設問の ID（無ければ最初の設問）。金額の行（`For amount questions (…)`）は金額＋理由の設問があるときだけで、括弧の中はその設問 ID のセクションごとの `SA.INCOME.*` の形。How to reply は書き出した設問（0件なら範囲の書き出せる設問）から作る。JSON の `reply.example.answers` は、最初の文章の設問の例と、最初の金額の設問の例（`amount` は今の金額。無ければ 0）。
+- 各設問の欄の順: `**Question:**`（設問の問い）、`**Example:**`（「Include examples」がオンで EXAMPLE があるときだけ）、`**Choices:**`（選択の設問。選択肢を「 / 」でつなぐ）、`**Current answer:**`。ヒントは Markdown に書かず、JSON の `hint` にだけ入れる（「Include examples」がオフのときは JSON の `example` を null にする）。JSON の選択の設問は `choices` に選択肢を持つ。
+- 「空の設問を含める」と「回答が全部空」の空は、本文（金額＋理由は金額と理由の両方）が無い回答のこと。「回答が全部空」は、範囲の書き出せる設問（取り込める型で、隠れていないもの）の回答がすべて空のとき。
 
 ```json
 {
   "format": "moonx-export",
   "version": 1,
   "exportedAt": "2026-10-01T10:00:00+08:00",
-  "kind": "validation",
-  "scope": { "ideaName": "Piaya Gift Box Delivery", "sections": ["01"] },
+  "kind": "self_analysis",
+  "scope": { "sections": ["WHY", "INCOME"] },
   "templateVersion": 1,
   "currency": "PHP",
+  "prompt": "…",
   "questions": [
     {
-      "id": "V.01.WHO",
-      "section": "01",
-      "title": "WHO",
-      "question": "Who exactly is the customer?",
+      "id": "SA.WHY.1",
+      "section": "WHY",
+      "title": "Q1",
+      "question": "Why do I want to build a business?",
       "example": "…",
-      "hint": "…",
+      "hint": null,
       "answerType": "long_text",
-      "answer": {
-        "text": "…",
-        "fau": "assumption",
-        "confidence": "medium",
-        "evidence": [
-          { "type": "research_log", "date": "2026-09-12", "topic": "…" },
-          { "type": "url", "url": "https://…" }
-        ]
-      }
+      "answer": { "text": "…" }
+    },
+    {
+      "id": "SA.INCOME.1",
+      "section": "INCOME",
+      "title": "Q15",
+      "question": "What is my minimum monthly personal income?",
+      "example": null,
+      "hint": null,
+      "answerType": "amount_with_reason",
+      "answer": { "amount": 30000, "reason": "…" }
     }
   ],
-  "reference": { "keyNumbers": {}, "checks": [], "competitors": [] },
   "reply": {
     "instructions": "…",
-    "example": { "format": "moonx-reply", "version": 1, "answers": [ { "id": "V.01.WHO", "text": "…" } ] }
+    "example": { "format": "moonx-reply", "version": 1, "answers": [ { "id": "SA.WHY.1", "text": "…" }, { "id": "SA.INCOME.1", "amount": 30000, "reason": "…" } ] }
   }
 }
 ```
 
-返答（取り込みで受け付ける形）:
-
-```json
-{
-  "format": "moonx-reply",
-  "version": 1,
-  "answers": [
-    { "id": "V.01.WHO", "text": "…" },
-    { "id": "SA.INCOME.1", "amount": 30000, "reason": "…" },
-    { "id": "P.30.1", "text": "…" },
-    { "id": "V.02.OCEAN", "text": "Mixed" }
-  ]
-}
-```
-
-- `fau` は `fact` / `assumption` / `unknown` / `null`（未分類・未入力）。`confidence` は `low` / `medium` / `high` / `null`。
 - 回答が空の設問は、`answer.text` を null にする（金額＋理由の設問は `amount` と `reason` を null）。
-- 自己分析とプランの書き出しには `fau` と `evidence` を入れない。
+
+#### 書式の共通の決まり（v1 と v2）
+
+- ヘッダーのコメントの `scope:` は `all`・`part:a`・`part:b`・セクションの一覧（キーを `,` でつなぐ。プランの項目は `01,11` のように2桁のキー、検証は 13 のセクションのキー（`01,06-08`））。`idea:` は検証がアイデア名、プランが「アイデア名 / 案の名前」で、自己分析では付けない。JSON の `scope` は、検証が `{ ideaName, sections }`、プランが `{ planName, items, part }`、自己分析が `{ sections }`。全体のときは `sections` が null、プランは `items` と `part` がどちらも null（Part だけのときは `items` が null）。
+- 範囲の指定が無いときは全体。選んだセクション・項目はテンプレートの順（検証は 13 の順）で書く。
+- 引用の外に書くテンプレートの文章（プロンプト・設問の問い・EXAMPLE・ヒント）は、行頭の `#`・`##`・コードブロックの区切り（` ``` `・`~~~`）の前に `\` を付ける。書き出しをそのまま貼ったときに、取り込みが見出しやコードブロックと読み違えないため。見出し・選択肢・根拠・Reference の一覧と表のセルは、改行と続く空白を1つの空白にして1行に書く。ヘッダーのコメントの値も1行にし、コメントを閉じる `-->` と `--!>`（続く `-` もまとめて）は `->` にする。
+- Current answer の引用は、回答の本文の各行をそのまま引用にする（空の行は `>` だけ）。書き出しをそのまま貼れば、取り込みは本文を保存されているとおりに読み戻す（先頭と末尾の空の行、空白だけの行を含む）。
+- 金額は、通貨記号付きの金額（6.4「端数」の打った金額の書式。丸めず、小数が無ければ整数、あれば小数2桁）で書く。自己分析の金額＋理由の金額、価格・費用の行の金額・競合の Typical Price、Reference の Key numbers の価格（`selling_price`）、表の小項目の金額のセルが同じ書式。% は「15%」のように百分率で書く（0〜1 の小数への換算は取り込みで行う）。
+- ファイル名の元は `moonx-export-{種類}-{名前}-{日付}`。`{種類}` は `kind` と同じ値、`{名前}` は検証がアイデア名、プランが「アイデア名 / 案の名前」、自己分析が持ち主の表示名、`{日付}` は書き出した人のタイムゾーンの日付。ファイルに使えない文字（`\ / : * ? " < >`、縦線、制御文字）は `-` にし、続く空白は1つにする。ヘッダーの `exported:` と JSON の `exportedAt` も書き出した人のタイムゾーンの時刻（`exported:` は分まで、`exportedAt` は秒まで）。
 
 #### 画面の細部
 
-- 題の上の行: 書き出し元を 25 と同じ secondary の小さな文字で出す（「{アイデア名} · validation questions」「{アイデア名} · {案名}」「Self analysis」。6.7「取り込み先」）。上の図の ① の「Validation: Piaya Gift Box Delivery」の代わりにこの行を出す。
-- ① 範囲: 自己分析と検証は「Sections」の CheckboxGroup（横に並べて折り返す。名前は検証が「{番号} {題}」、自己分析が題）。全部にチェックがあれば全体（ヘッダーの `scope: all`）として書き出す。プランは「Scope」の RadioGroup（Whole plan / Part A / Part B / Choose items）で、Choose items を選ぶと「Items」の CheckboxGroup（「{番号} {題}」）を出す。テンプレートのセクションと項目はすべて出す（表だけの項目（§21・§22 など）も、選べば範囲の表の小項目として Reference に入るため）。
-- ① の Next を押せないとき: 範囲が空なら上の「状態」の文言、選んだ範囲に取り込める型の設問が1つも無い（表・数字・実行管理の項目だけ）なら「Choose at least one section with a question to answer」（プランは「Choose at least one item with a question to answer」）を、範囲の部品（プランで Part を選んだときは Scope）の下に出す。この範囲は X1 が 422 `EMPTY_SCOPE` で断るため、送らない。
-- ① Options: 「Include empty questions」「Include examples」と、検証は「Include reference (key numbers, competitors, research)」、プランは「Include reference (key numbers and tables)」。自己分析は参考情報を持たないので3つ目を出さない。初期値はどれもオン（SDD 5.10 X1 の既定と同じ）。
+- 題の上の行: 書き出し元を 25 と同じ secondary の小さな文字で出す（「{アイデア名} · validation questions」「{アイデア名} · {案名}」「Self analysis」。6.7「取り込み先」）。
+- ① 範囲: 自己分析と検証は「Sections」の CheckboxGroup（横に並べて折り返す。名前は検証が「{番号} {名前}」、自己分析が題）。検証の名前は、01・02・10 はテンプレートの版の題、ほかはアプリの固定の名前（6.1 と同じ）で、06〜08 は「06–08 Unit Economics」。全部にチェックがあれば全体（ヘッダーの `scope: all`）として書き出す。プランは「Scope」の RadioGroup（Whole plan / Part A / Part B / Choose items）で、Choose items を選ぶと「Items」の CheckboxGroup（「{番号} {題}」）を出す。プランはテンプレートの項目をすべて出す。
+- ① の Next を押せないとき: 範囲が空なら下の「状態」の文言、選んだ範囲に取り込める物が1つも無いなら「Choose at least one section with a question to answer」（プランは「Choose at least one item with a question to answer」）を、範囲の部品（プランで Part を選んだときは Scope）の下に出す。この範囲は X1 が 422 `EMPTY_SCOPE` で断るため、送らない。取り込める物は、自己分析は取り込める型の設問、検証はどのセクションも（行か設問を取り込める）、プランは文章と表の小項目と実行管理の一覧。
+- ① Options: 「Include empty questions」「Include examples」と、検証は「Include reference (key numbers and checks)」、プランは「Include reference (key numbers and the validation)」。自己分析は参考情報を持たないので3つ目を出さない。初期値はどれもオン（SDD 5.10 X1 の既定と同じ）。
 - ステップの移り方: 下に留めた操作の行の Next と Back で移る（① は Next、② は Back と Next、③ は Back）。書き出し（X1）は ② に入ったときに送り、範囲と Options が同じあいだは送り直さない（X1 は回数の上限に数えるため。SDD 7.2）。
 - ② 確認: 「Markdown」「JSON」の SegmentedControl と、その下の Well に書き出す文章をそのまま（改行と字下げを保って）出す。JSON は字下げ2で整える。
-- ③ 書き出し: 「Copy Markdown」「Download .md」の行と「Copy JSON」「Download .json」の行。写したらその下に「Copied」を出す（6.0.2 の Copy my input と同じ出し方）。ファイル名はファイル名の元（6.6 規則）に `.md` / `.json` を付ける。その下に「Next: paste into your AI, then」と「Import from AI」（25 へ。書き出した範囲を範囲にし、反映の後に戻る画面は 24 を開いた画面のまま）。
+- ③ 書き出し: 「Copy Markdown」「Download .md」の行と「Copy JSON」「Download .json」の行。写したらその下に「Copied」を出す（6.0.2 の Copy my input と同じ出し方）。ファイル名はファイル名の元（上の「書式の共通の決まり」）に `.md` / `.json` を付ける。その下に「Next: paste into your AI, then」と「Import from AI」（25 へ。書き出した範囲を範囲にし、反映の後に戻る画面は 24 を開いた画面のまま）。
 - 書き出しの失敗: 回数の上限は「Couldn't export」と 6.0.6 の回数の上限の文言と Retry、ほかは 6.0.6 の読み込みの失敗の表示を、プレビューの位置に出す。
 - ヘッダーの ←: 書き出し元のホーム（検証は 13 の「Validation」、プランは 20 の「Plan」、自己分析は 10 の「Self Analysis」）。
 - アーカイブ済みの注意: Restore を添えない（13・20 で戻してから出直す）。
@@ -1619,7 +1852,7 @@ Reply in Markdown. For each question you want to update, write one block:
 | 状態 | 表示 |
 |---|---|
 | 範囲が空 | Next を押せない。「Choose at least one section」（プランは「Choose at least one item」） |
-| 回答が全部空 | 書き出せる（AI に最初から相談する使い方）。注意として「All questions are empty」 |
+| 範囲の入力が全部空 | 書き出せる（AI に最初から相談する使い方）。注意として「All questions are empty」。検証とプランは、回答の無い設問・欄がすべて空の行・値の無い数字（Unknown を除く）・行の無い表がすべてのとき |
 | コピーの失敗（ブラウザの制限） | 「Couldn't copy. Use Download instead.」 |
 | アーカイブ済みのアイデア・プラン | 注意（「This idea is archived」、案だけがアーカイブ済みなら「This plan is archived」）を出し、範囲の選択は出さない。書き出した内容は取り込めないため |
 | URL のワークスペースに無い検証・プラン | 「You don't have access to this」（SDD 4） |
@@ -1632,14 +1865,14 @@ Reply in Markdown. For each question you want to update, write one block:
 
 #### 目的
 
-外部の AI で整理した結果を貼り付け、設問ごとに振り分け、差分を確認してから反映する。
+外部の AI の返信を貼り付け、取り込み先の設問や行に振り分け、差分を確認してから反映する。検証とプランは、設問の回答に加えて、調査ログ・競合・前提・リスク・費用の行・数字・表・実行管理と、F/A/U・確信度・根拠まで1回で取り込み、反映の後に何が変わり何が残ったかを結果（④）で示す。判定（Proceed / Hold / Drop、Go / No-Go）・プランの版の保存・行の削除は取り込みの対象にせず、人が行う。自己分析は設問の回答だけを取り込む。
 
 #### レイアウト構造
 
 ```
-Web（パターン G ステップ。差分確認だけ左右2列）
+自己分析（パターン G ステップ。差分確認だけ左右2列）
 ┌────────────────────────────────────────────────────────────────────────┐
-│ Ideas / Piaya Gift Box / Import from AI   ① Paste ② Match ③ Review ④ Apply │
+│ Self Analysis / Import from AI            ① Paste ② Match ③ Review ④ Apply │
 ├────────────────────────────────────────────────────────────────────────┤
 │ ① Paste                                                                 │
 │  ┌──────────────────────────────────────────────────────────────────┐   │
@@ -1647,100 +1880,224 @@ Web（パターン G ステップ。差分確認だけ左右2列）
 │  └──────────────────────────────────────────────────────────────────┘   │
 │  or [Upload .md / .json]                                     [Next →]   │
 │ ② Match                                                                │
-│  ✓ [V.01.WHO] WHO                     matched                           │
-│  ✓ [V.01.PROBLEM] PROBLEM             matched                           │
-│  ? Unmatched block "Customer segments…"  [Choose question ▼] [Discard]  │
-│  ✕ [P.11.1] not importable (tables and numbers can't be imported) [Discard]│
+│  ✓ [SA.WHY.1] Q1                      matched                           │
+│  ✓ [SA.WHY.2] Q2                      matched                           │
+│  ? Unmatched block "My reasons…"      [Choose question ▼] [Discard]     │
 │ ③ Review                                                               │
-│  2 changes to apply. Changed answers go back to Unclassified so you     │
-│  can check them.                                                        │
-│  ┌ ☑ 01 · WHO  Who is the primary paying customer?  Updated by Kenji just now ┐│
-│  │ Current ◐ Assumption · Medium   │ Imported · you can edit            ││
-│  │ HR teams of BPO companies…      │ ┌ HR and admin teams of BPO …    ┐ ││
-│  │ （消した語に取り消し線）          │ └（足した語に下線。打ちながら直る）  ┘ ││
-│  │                                 │ ◆ Unclassified [Fact][Assm][Unk]   ││
+│  2 changes to apply.                                                    │
+│  ┌ ☑ WHY · Q1  Why do I want to build a business?  Updated by Kenji just now ┐│
+│  │ Current                         │ Imported · you can edit            ││
+│  │ I want work that keeps me…      │ ┌ I want work that keeps me … ┐  ││
+│  │ （消した語に取り消し線）          │ └（足した語に下線。打ちながら直る）┘ ││
 │  └────────────────────────────────────────────────────────────────┘│
-│  ☑ 01 · PROBLEM  …                                                     │
+│  ☑ WHY · Q2  …                                                          │
 │  › 3 unchanged answers                                                  │
 │ ─────────────────────────────────────────────────────────────────────── │
 │ Each change is saved in history as an AI import.  Cancel [Apply 2 changes]│
 └────────────────────────────────────────────────────────────────────────┘
 
-スマホ: 差分は「Current」と「Imported」を上下に並べる。下部に Cancel と [Apply n changes] を固定し、
-注記（Each change is saved…）は内容の最後に出す。「Updated by …」は頭の行の下に出す。s25-import.html の
-スマホは注記と「Updated by …」を省いているが、反映が履歴に残ることと、開いた後に他の人が回答を変えた
-ことが伝わらなくなるので残す。ヘッダーの ← は戻り先の名前（「← Validation」など。6.0.1）。
+検証の ③（セクションごとにまとめる。プランは項目ごと）
+┌────────────────────────────────────────────────────────────────────────┐
+│ Ideas / Piaya Gift Box / Import from AI   ① Paste ② Match ③ Review ④ Apply │
+├────────────────────────────────────────────────────────────────────────┤
+│  18 changes in 6 sections, with the F/A/U your AI chose. Change anything│
+│  you disagree with.                                                     │
+│  ◆ 1 Fact has no evidence. It will stay Unclassified.                   │
+│ ☑ ▾ 01 Customer & Problem 3 changes   2 Fact · 1 Assumption  1 needs evidence │
+│  ┌ ☑ 01 · PROOF  What proof do you have that they will pay?          ┐│
+│  │ Current ◐ Assumption · Low     │ Imported · you can edit            ││
+│  │ Two friends said they would…   │ ┌ 14 posts in a Bacolod food … ┐ ││
+│  │                                │ ◆ Unclassified [Fact][Assm][Unk]   ││
+│  │                                │ ⚠ Your AI marked this Fact, but gave ││
+│  │                                │   no evidence. Choose Fact to …      ││
+│  └────────────────────────────────────────────────────────────────┘│
+│ ☑ ▾ 03 Research Log 2 new · 1 updated     Supports: Local price 1 · Demand 1 │
+│  ┌ ☑ NEW  Lunch prices near Lacson Street                           ┐│
+│  │ Topic          [Lunch prices near Lacson Street              ]   ││
+│  │ Source Type    [Price Check ▾]                                    ││
+│  │ Supports check (Local price) (Permits) (Demand or problem signal) ││
+│  │ Used as evidence by 3 items                                        ││
+│  └────────────────────────────────────────────────────────────────┘│
+│ ☑ ▾ 05 Costs 4 rows                3 Assumption · 1 Unknown  2 left Empty │
+│  Row            Current   Imported    F/A/U              Evidence      │
+│  ☑ Rent         Empty     [₱24,000 ]  Assumption · Medium  [NEW Shop rents…]│
+│    Monthly fixed                                                        │
+│ ☐ ▸ 09 Assumptions & Risks  2 assumptions · 1 risk, all new             │
+│  › 4 unchanged items                                                    │
+│ ─────────────────────────────────────────────────────────────────────── │
+│ Each change is saved in history as one AI import. You can undo it as a │
+│ whole.                                              Cancel [Apply 18 changes]│
+└────────────────────────────────────────────────────────────────────────┘
+
+検証の ④（左右2列。スマホは1列）
+┌────────────────────────────────────────────────────────────────────────┐
+│ Ideas / Piaya Gift Box / Import from AI   ✓ Paste ✓ Match ✓ Review ✓ Applied │
+├────────────────────────────────────────────────────────────────────────┤
+│ 18 changes applied                                                      │
+│ 12 updated · 6 added · 3 still need you                                 │
+│ Checks                              │ Still needs you                    │
+│  Competitors (3–5)                  │ ◆ 1 Fact without evidence        › │
+│   3 of 3 found  ◑ Partial → ● Done  │   01 · PROOF. Left Unclassified.   │
+│  Break-even volume                  │ ◆ 2 cost rows left Empty         › │
+│   180.1 sales / month · 90 customers│   Equipment, Renovation / Fit-out  │
+│   needed, 420 reachable    ● Done   │ ⓘ 1 block not imported             │
+│  …                                  │ By section                         │
+│                                     │  01 Customer & Problem 3 updated › │
+│                                     │  03 Research Log 2 added · 1 updated › │
+│                                     │ 🕘 This import is in History. You can │
+│                                     │    undo it as a whole there.        │
+│ ─────────────────────────────────────────────────────────────────────── │
+│                                                  [Back to validation]   │
+└────────────────────────────────────────────────────────────────────────┘
+
+スマホ: ③ の差分は「Current」と「Imported」を上下に並べ、行のカードの欄はラベルを値の上に置き、費用と数字の表は
+行ごとにチェックを左に置いた縦の並びにする。下部に Cancel と [Apply n changes] を固定する。自己分析は注記
+（Each change is saved…）を内容の最後に出し、検証とプランは注記を出さずに主の操作を幅いっぱいにする。
+「Updated by …」は頭の行の下に出す（s25-import.html のスマホは注記と「Updated by …」を省いているが、反映が
+履歴に残ることと、開いた後に他の人が回答を変えたことが伝わらなくなるので残す）。ヘッダーの ← は戻り先の
+名前（「← Validation」など。6.0.1）。
 ```
 
 #### 取り込み先
 
-取り込み先は、入ってきた画面で決まる（自分の自己分析 / ある検証 / あるプラン）。24 の ③ から入ったときは、書き出したときの範囲を範囲にする。書き出し元と同じ画面（10 / 11 / 13 / 20 / 21）の「Import from AI」から直接入ったときは、その種類の全体（自己分析全体 / 検証の設問型の全セクション / プラン全体）を範囲にする。
+取り込み先は、入ってきた画面で決まる（自分の自己分析 / ある検証 / あるプラン）。24 の ③ から入ったときは、書き出したときの範囲を範囲にする。書き出し元と同じ画面（10 / 11 / 13 / 20 / 21）の「Import from AI」から直接入ったときは、その種類の全体（自己分析全体 / 検証の全セクション / プラン全体）を範囲にする。
 
 題「Import from AI」の上に、取り込み先を secondary の小さな文字で出す（s25-import.html の .eyebrow）: 検証は「{アイデア名} · validation questions」、プランは「{アイデア名} · {案名}」、自己分析は「Self analysis」。
 
 #### ① 貼り付け
 
 - テキスト欄に貼り付けるか、`.md` / `.json` のファイルを選ぶ。上限は 6.0.8、文字コードは UTF-8。超えたら「This is too long. Import fewer questions at a time.」。
-- 形式は自動で見分ける: JSON として読めて `format` が `moonx-reply` か `moonx-export` なら JSON、それ以外は Markdown。`moonx-export` が貼られたときは、各設問の `answer.text`（金額の設問は `answer.amount` と `answer.reason`）を返答として扱う。
-- Markdown は `## [ID]` の見出しでブロックに分ける。見出しの前の文章や、ID のない見出し（`## []`）のブロックは「未振り分け」にする。`[` で始まらない `##` の見出しは、回答の文章の一部として前のブロックに含める。
+- 形式は自動で見分ける: JSON として読めて `format` が `moonx-reply` か `moonx-export` なら JSON、それ以外は Markdown。`moonx-export` が貼られたときは、各項目の今の値を返答として扱う（自己分析は各設問の `answer.text`（金額の設問は `answer.amount` と `answer.reason`）、検証とプランは設問・行・数字・表の今の値と F/A/U・根拠）。
+- Markdown は `## [ID]` の見出しでブロックに分ける（検証とプランは `### [ID]` も）。見出しの前の文章や、ID のない見出し（`## []`）のブロックは「未振り分け」にする。`[` で始まらない `##` の見出しは、自己分析では回答の文章の一部として前のブロックに含め、検証とプランではブロックを終える（書き出しのセクションの見出し「## 05 Costs」のため。`###` 以下の深さの見出しは回答の文章のまま）。
 - 金額＋理由の設問のブロックは、`### Amount` の下を金額、`### Why this amount?` の下を理由として読む。見出しの下が「(empty)」だけなら、その部分は空として扱う。どちらの見出しも無いときは、ブロックの最初の行を金額として読み、残りを理由にする。片方の見出しだけがあるときは、無い側は今の値を変えない。金額として読めなければ ③ で「Couldn't read the amount」を出す。
-- 空の回答は、回答なしとして扱い、振り分けの対象から外す。空の回答とは、書き出しの「(empty)」、JSON の null か空白だけの `text`（金額の設問は `amount` と `reason` の両方が null か空白だけ）のこと。外した設問は、今の回答を変えない。
+- 空の回答は、回答なしとして扱い、振り分けの対象から外す。空の回答とは、書き出しの「(empty)」、JSON の null か空白だけの `text`（金額の設問は `amount` と `reason` の両方が null か空白だけ）のこと。外した設問は、今の回答を変えない。検証とプランは、F/A/U・根拠・表のどれも持たない空の回答のブロックと、欄も本文も持たないブロックを外す（取り込みで回答を消さないため）。
 - 何も読み取れなかったら「No question IDs found」と、期待する書式の例を出す。貼り付け全体を1つの未振り分けのブロックとして次へ進むこともできる。
-- 読み方の細部: ID は大文字小文字を問わない（ID は英大文字・数字・`_` だけなので、大文字にして照合する）。`# ` の見出しは、`# Questions` なら読み飛ばし、`# Prompt`・`# Reference`（「(read-only)」の有無は問わない）・`# How to reply` なら次の `# ` の見出しまでを読み飛ばす。それ以外の `# ` の見出しはブロックを終え、その見出しから次の見出しまでを1つの未振り分けのブロックにする。先頭の書き出しのヘッダーのコメントは読み飛ばす。
+- 読み方の細部: ID は大文字小文字を問わない（ID は英大文字・数字・`_`・`.` だけなので、大文字にして照合する）。`# ` の見出しは、`# Questions`・`# Current state` なら読み飛ばし、`# Instructions`・`# Prompt`・`# Reference`（「(read-only)」の有無は問わない）・`# How to reply` なら次の `# ` の見出しまでを読み飛ばす。それ以外の `# ` の見出しはブロックを終え、その見出しから次の見出しまでを1つの未振り分けのブロックにする。先頭の書き出しのヘッダーのコメントと、書き出しの「None yet.」の行は読み飛ばす。
 - 金額は、前後にある取り込み先の通貨のコード（大文字小文字を問わない）と通貨記号、前にある取り込み先の通貨の記号を取り除き、3桁ごとの位置にある桁区切りのカンマを取り除いて読む（6.0.8）。前に付いたマイナスは負の数として読み、③ で範囲の外として出す。それ以外の文字（数の後ろや間の記号を含む）があれば読めない。JSON の `amount` は数か、同じ規則で読む文字列（空白だけなら空）。金額＋理由の片方の部分だけが空（「(empty)」・null・空白だけ）で、もう片方が無いときは、空の部分を消す変更として扱う（空の回答にはしない）。
 - `### Why this amount?` の下は、見出しの直後の空の行1つ（書き出しが入れるもの）と、後ろに `### Amount` が続くときはその前の空の行を除いて、そのまま理由にする。
 - JSON の `text`・`reason` は、null と空白だけの文字列を空とし、ほかの文字列はそのまま（「(empty)」も文字として）読む。数などの文字列でない値は、書かれたとおりの文字にする。
+
+検証とプランのブロックの読み方（6.6 の「返信」の形）:
+
+- ブロックの先頭の `**{欄}:** 値` の行が欄。欄の値は、次の `**{欄}:**` の行か次の見出しまで続く（引用の `> ` は1段外す）。欄の名前は書き出しと同じ表示名で、大文字小文字・続く空白・末尾の「:」「?」を問わず、ハイフンと各種のダッシュ（U+2010〜U+2015、マイナス記号 U+2212）を同じ文字として読む（「T-30」「Days 31-90」を、アプリの名前のマイナス記号と en dash の値として読むため）。選べる値も同じ決まりで、表示名か内部の値で読む。複数を選ぶ欄（Supports check）は「,」か「;」で区切る。実行管理の Title と Due は、22 が種類ごとに出す名前（Milestone・Deadline・Target Date など）でも読む。
+- 設問のブロックの回答は、書き出しをそのまま貼ったときは `**Current answer:**` の下、それ以外は欄の後の空の行か最初の表の行から次の見出しまで（欄が無ければブロック全体）。回答の中の Markdown の表は、文章の回答では文のまま残す。
+- 既存の行のブロックは、書いた欄だけを更新する（書かない欄は今の値のまま）。空にするときは `(empty)` と書く（空の欄と「empty」「none」「n/a」「-」とダッシュ記号だけの値も空として読む）。
+- 表のブロックは、ブロックの最初の Markdown の表を読む。列は見出しの名前で表の列に対応させ（知らない列は落として ③ に「Ignored: {列}」）、行は上から今の行に順に当て、今の行の数より多い行を末尾に足す。Name の列は取り込まない（今の行の名前はそのまま、新しい行の Name は空）。今の位置の行は、返信に無い列・Name の列・テンプレートの移行で消えた列を今の値のまま送る（送り返さない値は消えるため。SDD 5.9 P5）。
+- `**F/A/U:**` は「Fact」「Assumption (Medium)」「Assumption · High」「Unknown」を大文字小文字を問わず読む（JSON は `confidence` を別に持てる）。
+- `**Evidence:**` は「; 」で区切った、調査ログの ID（既存の `RL.…` か、同じ返信の `RL.NEW_n`）か URL（`http://` か `https://` で始まる。空白の後の括弧の中はメモで、URL 自身の括弧はそのまま。メモは M2 と同じ短文の上限で、超えた分は「…」で縮める）。調査ログの ID は書き出しと同じく8桁以上の16進で読む。どちらでもない物と、返信に無い `RL.NEW_n`・取り込み先に無い調査ログの ID は、③ で「Evidence not found: {ID}」にする。同じ根拠が2回あれば1回だけ付ける。
+- 金額は上の金額の読み方で読む。% は百分率（「6%」）で書き、0〜1 の小数に直して保存する。変動費の行は「%」が付けば価格の%、付かなければ金額として読み、ほかの区分の行の「%」は ③ で「Use an amount for this row」。目標利益率は「15%」も「15」も 15% と読む。
+- 日付は `YYYY-MM-DD`（読めなければ ③ で「Use a date like 2027-02-15」）。
+- 行のブロックの知らない欄と取り込めない欄（費用の行の Why needed・Can reduce・Notes、実行管理の担当・状態など）は、その欄だけを落として ③ に「Ignored: {欄}」を出し、ブロックは取り込む。書き出しが AI に読ませるだけの欄（Question・Example・Hint・Choices・Max length・Shown when・Uses numbers・Columns・Rule・Current answer）は黙って落とす。根拠を付けられない対象（調査ログ・リスク・実行管理・プラン）のブロックの `**Evidence:**` は「Ignored: Evidence」、F/A/U を持たない対象（競合・調査ログ・前提・リスク・プラン）に付いた F/A/U は「Ignored: F/A/U」にする。
+- JSON（`moonx-reply` v2）は `answers`・`rows`・`numbers`・`tables` の各項目を1つのブロックとして読み、`fields` のキーを欄の名前として読む。`version: 1` の返信は `answers` だけとして読む。
 
 #### ② 振り分け
 
 | ブロックの状態 | 条件 | 操作 |
 |---|---|---|
-| 振り分け済み | ID が取り込み先のテンプレートの版にあり、取り込める型（長文・短文・選択・金額＋理由） | 必要なら別の設問に付け替える |
-| 未振り分け | ID がない、ID が取り込み先にない、または ID が範囲の外 | 設問を選ぶか、捨てる。選ばずに次へ進むと捨てる |
-| 取り込めない | ID はあるが、表・数字・実行管理の小項目（例: プランの §11 の表、§8 の数字） | 捨てるだけ（「Tables and numbers can't be imported」） |
-| 隠れている | 02 OCEAN で隠れている設問、テンプレートの移行で隠れた設問 | 設問を選び直すか捨てる（「This question is hidden」） |
-| 重複 | 同じ ID のブロックが2つ以上 | どちらを使うか選ぶ |
+| 振り分け済み | ID が取り込み先のテンプレートの版にあり、取り込める型（長文・短文・選択・金額＋理由。プランは表も）。検証とプランは、取り込み先の行（UUID の先頭が ID の16進の部分と一致する行がちょうど1つ）・初期行の費用・数字・新しい行（`{種類}.NEW_n`）も | 設問のブロックは、必要なら別の設問に付け替える |
+| 未振り分け | ID がない、設問 ID が取り込み先にない、または ID が範囲の外 | 設問を選ぶか、捨てる。選ばずに次へ進むと捨てる |
+| 行が無い（検証とプラン） | 行か数字の ID が取り込み先の行に当たらない（削除した行・別のアイデアの行・先頭が一致しない）、または2つ以上の行に当たる | 捨てるだけ（行は別の行に付け替えられない） |
+| 取り込めない | ID はあるが、取り込めない小項目（プランの数字の小項目と実行管理の小項目） | 捨てるだけ |
+| 隠れている | 02 OCEAN などの表示条件で隠れている設問、テンプレートの移行で隠れた設問 | 設問を選び直すか捨てる（「This question is hidden」） |
+| 重複 | 同じ設問・行・数字（同じ新しい行の ID を含む）のブロックが2つ以上 | どちらを使うか選ぶ |
 
-状態は次の順に決める: ID が無いか取り込み先に無ければ未振り分け、取り込めない型なら取り込めない、隠れていれば隠れている、範囲の外なら未振り分け、残りで同じ設問に2つ以上あれば重複。JSON の項目が設問の型の読まない欄だけに内容を持つとき（金額の設問の `text`、文章の設問の `reason`）は、捨てずに未振り分けにする。
+- 状態は次の順に決める: ID が無いか取り込み先に無ければ未振り分け（行と数字は行が無い）、取り込めない型なら取り込めない、隠れていれば隠れている、範囲の外なら未振り分け、残りで同じ所に2つ以上あれば重複。JSON の項目が設問の型の読まない欄だけに内容を持つとき（金額の設問の `text`、文章の設問の `reason`）は、捨てずに未振り分けにする。
+- 範囲: 行は、その行のセクション（検証は 13 のセクション、プランは実行管理の種類の一覧を見せる項目）が範囲にあるときだけ振り分ける。新しい調査ログ（`RL.NEW_n`）は根拠に使うので、どの範囲でも振り分ける。実行管理の新しい行の項目は、③ で Type から決める。
+- 出し分け（検証とプラン）: 同じ返信の、表示条件が名指す設問（検証の OCEAN、プランの小項目の表示条件も同じ）のブロックを先に当てて、出る・隠れるを決める。そのブロックを捨てたときは今の回答で決め直す。OCEAN が空の検証にも、OCEAN と RED・BLUE の問いを1回で取り込める。
+- 取り込めない: 判定・版、テンプレートの移行で隠れた設問。担当・状態などは欄の単位で落とす（① の読み方）。
 
-#### ③ 差分確認
+#### ③ 差分確認（自己分析）
 
-- 上に「{n} changes to apply. Changed answers go back to Unclassified so you can check them.」を出す（F/A/U の無い自己分析とプランの取り込みでは、F/A/U の文を除いた「{n} changes to apply.」）。
-- 設問ごとに枠を分け（s25-import.html の .item）、頭の行に「反映する」のチェック・「{セクションの番号} · {設問の名前}」・問い・右端に「Updated by …」を並べ、その下を縦の線で分けた2列にする。スマホでも番号の横に問いを置き（問いは番号の横で折り返す）、「Updated by …」はその下の行に出す。左は「Current」と今の F/A/U（検証のとき）、右は「Imported · you can edit」。
+- 上に「{n} changes to apply.」を出す。
+- 設問ごとに枠を分け（s25-import.html の .item）、頭の行に「反映する」のチェック・「{セクションの番号} · {設問の名前}」・問い・右端に「Updated by …」を並べ、その下を縦の線で分けた2列にする。スマホでも番号の横に問いを置き（問いは番号の横で折り返す）、「Updated by …」はその下の行に出す。左は「Current」、右は「Imported · you can edit」。
 - 変わった部分を語の単位で強調する（4.5 の DiffText の補足）。今の回答は消した語に取り消し線（DiffText）、取り込む内容は足した語に下線を引く。
 - 取り込む内容はその場で直せる。直している間も、今の回答と比べて足した語の下線を出し続ける（DiffTextArea）。
 - 内容が同じ設問は「{n} unchanged answers」の1行にまとめる。この行は上下に hairline のある Disclosure（s25-import.html の .unchanged）で、開くと設問の番号と名前・今の回答を出す。
 - 下に留める操作の行の左に「Each change is saved in history as an AI import.」を出し、右に Cancel と [Apply {n} changes] を並べる。
 - 設問ごとに「反映する」のチェック（初期値はオン）。内容が同じ設問は「unchanged」として折りたたみ、反映しない。
-- **検証の回答で内容が変わったものは、F/A/U を「未分類」に戻す。** 差分確認の画面でその場で付け直せる。Fact を選ぶと、根拠の紐づけが残っている設問はそのまま Fact になり、残っていない設問は M2 を開いてその場で根拠を付ける。M2 は根拠を付けた時点で保存済みの回答を Fact にする（6.0.3。キャンセルしてもこの Fact と根拠は残る）ので、反映は `classification: fact` を付けて送り、取り込みの API（SDD 5.10 の X3）は根拠が残っているのでそのまま受け付ける。根拠を付けずに M2 を閉じたら選択は変わらない。回答が今は空の設問は、根拠を付ける API（SDD 5.7 の V4）が値の無い対象への Fact を拒むので M2 を開かず「Apply first, then attach evidence in the question」と出し、反映の後に設問の画面の M2 で足す。付け直さなければ未分類のまま反映する。
-- 自己分析の金額の設問は、金額を数値として読む（通貨記号・桁区切りを取り除く）。読めなければ「Couldn't read the amount」と出し、直すまで反映できない。
-- 選択の設問（02 OCEAN）は Red / Blue / Mixed のいずれか（大文字小文字は問わない）。それ以外は直すまで反映できない。
-- 回答の長さや金額の範囲が 6.0.8（11・21 の行）に合わなければ、その設問の取り込む内容の下に理由（例: 「Too long. Shorten to 20,000 characters.」）を出し、直すまで反映できない。
+- 金額の設問は、金額を数値として読む（通貨記号・桁区切りを取り除く）。読めなければ「Couldn't read the amount」と出し、直すまで反映できない。
+- 選択の設問は選択肢のいずれか（大文字小文字は問わない）。それ以外は直すまで反映できない。
+- 回答の長さや金額の範囲が 6.0.8（11 の行）に合わなければ、その設問の取り込む内容の下に理由（例: 「Too long. Shorten to 20,000 characters.」）を出し、直すまで反映できない。
 - 開いた後に他の人がその回答を変えていた場合は、「Current」に最新の内容を出し、「Updated by Kenji just now」と添える。
+
+#### ③ 差分確認（検証とプラン）
+
+- セクション（プランは項目）ごとにまとめる。検証の並びは 01 → 02 → 03 → 04（競合とパターンの2問）→ 05 → 06〜08（数字の入力と `V.08.WORTH`）→ 09（前提とリスク）→ 10。プランは項目の番号順。変更の無いセクションは出さない。
+- 頭の文: 検証は「{n} changes in {m} sections, with the F/A/U your AI chose. Change anything you disagree with.」、プランは「{n} changes in {m} items. Change anything you disagree with.」（`{n} changes` は太字）。根拠の無い Fact があれば、その下に琥珀色の菱形と「{n} Facts have no evidence. They will stay Unclassified.」（1件は「1 Fact has no evidence. It will stay Unclassified.」）。今より行の少ない表があれば、同じく「{n} table has fewer rows than now. It is left out.」（2件以上は「{n} tables have fewer rows than now. They are left out.」）。
+- セクションの見出しの行（4.5 の ImportGroup）: 一括のチェック（一部だけ選ばれていれば途中の印）、畳む操作、「{番号} {13 のセクションの名前}」（06〜08 は「06–08 Unit Economics」。プランは「{番号} {項目名}」）、件数（等幅の小さな文字）、右端に内訳。
+  - 件数の文: 01・02・10 とプランの文章の小項目は「{n} changes」。03 は「{n} new · {n} updated」。04 は「{n} new · {n} updated · {n} patterns」。05 は「{n} rows」。06〜08 は「{n} inputs · {n} answer」。09 は「{n} assumptions · {n} risks」で、すべて新しい行なら「, all new」を足す。プランの表だけの項目は「{n} table · {n} change」、実行管理は「{n} new · {n} updated」。0 の部分は出さない。
+  - 右端の内訳: F/A/U を持つ物（01・02・04 のパターン・05・06〜08・10）は「{n} Fact · {n} Assumption · {n} Unknown」（AI が付けた状態。根拠の無い Fact は入れない。0 の区分は出さない）と、琥珀色の「{n} needs evidence」（2件以上は「need」）。表示条件が名指す設問（02 の OCEAN）が変わるときは、頭に「{設問のタイトル}: {値} · {n} questions shown by it」。03 は「Supports: Local price {n} · Permits {n} · Demand {n}」（0 の部分は出さない）。05 は「{n} left Empty」（取り込んだ後も空の費用の行の数）も出す。09 は出さない。プランは、行の少ない表があるときだけ琥珀色の「Fewer rows than now」。
+  - 件数と内訳は、チェックにかかわらず差分のある物を数える。根拠の無い Fact の数だけは、チェックを変えるたびに数え直す（新しい調査ログのチェックを外して根拠を失った物を含む）。
+- 最初の開閉: 手を入れる必要がある物（根拠の無い Fact、決まりに合わない欄、F/A/U の無い項目、「Ignored」の欄、見つからない根拠、行の少ない表）を持つセクションだけを開き、ほかは畳む。開いたセクションでは、手を入れる必要がある物を先に、残りはテンプレートの順で並べ、カードは2件・表は4行まで出し、残りは「{n} more changes in {番号}」の行（Disclosure）に畳む。変わらない物は最後に「{n} unchanged items」の Disclosure にまとめ、開くと「{番号} · {名前}」を並べる。
+- 設問のカード（ImportCard）: 頭の行にチェック・コード（「01 · PROOF」。プランは「{項目の番号} · {設問 ID}」）・問い。下を縦の線で分けた2列にし、左は「Current」と今の F/A/U（MoonGlyph と 6.0.3 の表示名）と今の回答（DiffText。空なら tertiary の「Empty」）、右は「Imported · you can edit」と取り込む内容（DiffTextArea）。検証の F/A/U を持つ設問は、その下に AI の F/A/U を選んだ状態の FauButtons（ボタンの前に「◆ Unclassified」。4.5）と、その横に「From your AI」（tertiary）を出す。その下に「Evidence」と根拠のタグ（EvidenceTags）。
+- 根拠の無い Fact: 未分類の印と選ばれていない FauButtons に、警告のアイコンと琥珀色の文を添える（ImportWarning）。文は、保存済みの値がある項目では「Your AI marked this Fact, but gave no evidence. Choose Fact to attach evidence, or choose another.」、値が無い項目（新しい行を含む）では「Your AI marked this Fact, but gave no evidence. Choose another, or apply and attach evidence in the question.」。「From your AI」と Evidence の行は出さない。
+- F/A/U の無い項目は、未分類の印と理由を琥珀色で出す。理由: 確信度の無い Assumption は「Assumption needs a confidence」、値のある数字・費用の行の Unknown は値を残して「Unknown can't have a value」（文章の回答は Unknown のまま何が分からないかを残せる。6.0.3）、読めない表記は「Couldn't read F/A/U」、内容が変わったのに F/A/U が無いものは「No F/A/U from your AI」。内容が変わらず F/A/U も無いものは、今の F/A/U のままにする。
+- 根拠のタグ: 調査ログはトピック（この取り込みで作る物は頭に枠付きの等幅の「NEW」の印）、URL は `https://` と `www.` を省き、40文字を超えれば途中を「…」にした形（ホストと最後の部分を残す）。タグの幅を超える文は末尾を「…」で切る。URL のメモはタグに出さない。返信が引いた ID が見つからなければ、タグの下に琥珀色の「Evidence not found: {ID}」を出す。
+- 新しい行のカード: 頭の行にチェック・「NEW」の印・行の題（調査ログはトピック、競合は名前、前提とリスクは文、実行管理は Title）。下に欄を「ラベル・入力欄」の2列で並べる（ImportFields）。題にした欄（Topic・Name・Assumption・Risk・Title。新しい行に必須の欄）を先頭に置き、題も入力欄で直せる。返信に無い欄も入力欄を出す。入力欄は欄の種類に合わせ、選択は Picker、複数の選択（Supports check）は選べる TagGroup、日付は DatePicker、長文は TextArea、ほかは TextField。AI が書いた値が読めないときは、書いたままの文字を TextField に出し、欄の下に理由を出す（新しい行に必須の欄が空なら「Required for a new row」、数が読めなければ「Couldn't read the number」、% が範囲の外なら「Use a % from 0 to 100」、長すぎれば「Must be at most {n} characters」、新しい費用の行の区分が読めなければ「Choose the cost table: Startup, Monthly fixed or Variable」、新しい実行管理の種類が読めなければ「Choose the type: Milestone, Launch, KPI, Open question or Next action」。金額・日付は下の読み方の理由）。調査ログは下に「Used as evidence by {n} items」（1件は「item」）。チェックを外すと、その行を琥珀色の警告のアイコンと「Unchecked. {n} items used it as evidence and will lose it: {番号 · コード, …} go back to Unclassified.」に替える（未分類に戻る物が無ければ「Unchecked. {n} items used it as evidence and will lose it.」、1件は「goes back」）。
+- 更新する行のカード: 頭の行にチェック・等幅の「Updated」の文（枠なし）・行の題。下に変わる欄だけを「ラベル・今の値 → 入力欄」で並べる（今の値は取り消し線。今の値が空なら「→」を出さず入力欄だけ）。根拠は最後の欄「Evidence」。
+- 「Ignored: {欄}」は、そのカードの下に tertiary の文で出す。
+- 費用と数字の表（ImportTable の `values`）: 列は「Row」（数字は「Input」）・「Current」・「Imported」・「F/A/U」・「Evidence」。費用の行は名前の下に種類の文（「Startup」「Monthly fixed」「Variable」。取り込む値が % なら「Variable, % of price」）。新しい行は Row の列に「NEW」の印と Name の入力欄、その下に区分の Picker。Current が空なら tertiary の「Empty」。Imported は入力欄で、金額はアプリの書き方（「₱24,000」「15%」）に直して出し、「(empty)」は空の入力欄にする。F/A/U は閉じた FauPicker（スマホでも閉じた形。4.5）で「Fact · {n} source(s)」「Assumption · {確信度}」「Unknown」、根拠の無い Fact と F/A/U の無い行は琥珀色の「Unclassified」（F/A/U の無い行は下に理由）。Evidence はタグで、無ければダッシュ記号、根拠の無い Fact は琥珀色の「Fact without evidence」。06〜08 は表の後に `V.08.WORTH` の設問のカードを置く。
+- 費用の行で取り込むのは、金額か %・F/A/U・根拠と、新しい行の Name と区分だけ（ほかの欄は「Ignored: {欄}」。既存の行の Name は、今の名前と同じなら何も出さず、違えば「Ignored: Name」）。
+- プランの文章の小項目: 検証の設問と同じカード（F/A/U の行は無い）。
+- プランの表のカード: 頭の行にチェック・「{項目の番号} · {設問 ID}」・小項目の問い、右端に「{n} updated · {n} new row」（2件以上は「rows」）。下に表（ImportTable の `rows`）で、左の列に行の番号（新しい行は「NEW」の印）、列は表の列。変わった行のセルは入力欄（DiffTextArea。消える語に取り消し線、足す語に下線）、変わらない行は入力欄にせず secondary の文字。Name の列は入力欄にせず今の名前（アプリの中なので伏せない）、新しい行は tertiary の「You add the name after applying」。表の下に tertiary の「Names stay with you: your AI saw them as Founder 1, Founder 2.」（Name の列を持つ表で、今の行があるときだけ）。
+- 行の少ない表: 枠のチェックを外した状態で出し、下に琥珀色の警告のアイコンと「This table has fewer rows than now ({返信の行の数} of {今の行の数}). Rows can't be removed by import.」。チェックを付けられない。
+- 実行管理: 検証の行のカードと同じ（入力欄の欄、新しい行は「NEW」、更新は「Updated」）。欄は種類ごとの物（マイルストーンは Title・Goal・Exit Condition・Due）。
+- Fact を選んだとき: 数える根拠があればそのまま Fact。無ければ、保存済みの値がある項目は M2 を開いてその場で根拠を付ける。M2 は根拠を付けた時点で保存済みの値を Fact にする（6.0.3。キャンセルしてもこの Fact と根拠は残る）ので、反映は `classification: fact` を付けて送り、取り込みの API（SDD 5.10 の X3）は根拠が残っているのでそのまま受け付ける。根拠を付けずに M2 を閉じたら選択は変わらない。値が無い項目（今は空の回答、新しい行）は、根拠を付ける API（SDD 5.7 の V4）が値の無い対象への Fact を拒むので M2 を開かず「Apply first, then attach evidence in the question」と出し、反映の後に項目の画面の M2 で足す。
+- 新しい調査ログのチェックを外すと、それを根拠にしていた項目からその根拠が外れ、ほかに数える根拠が無い Fact は未分類になる。チェックを付け直すと、AI の F/A/U に戻す（利用者がその項目の F/A/U を変えていればそのまま）。
+- 表示条件の決め直し: ③ で、表示条件が名指す設問（OCEAN）のチェックを外すか値を直すと、出し分けを決め直す。隠れた設問の変更は、② の「隠れている」と同じくチェックを外した状態にして「This question is hidden」を出し、チェックできなくする。
+- 字数や範囲の決まりに合わない欄（6.0.8 のそれぞれの画面の行）は、欄の下に理由を出し、直すかチェックを外すまで反映できない（F/A/U のボタンも押せない）。
+- 下に留めた操作の行: 左に「Each change is saved in history as one AI import. You can undo it as a whole.」、右に Cancel と「Apply {n} changes」。n はチェックがあり内容の変わる項目の数（行の追加を含む）。スマホは注記を出さず、主の操作を幅いっぱいにする。
+- スマホ: 見出しの件数と内訳は名前の下の行へ。設問のカードはコードの下に問いを折り返し、2列は上下に、「From your AI」は FauButtons の下の行。行のカードの欄は縦に。費用と数字の表は、行ごとにチェックを左に置いた縦の並び（各値の前に列の名前）。プランの表も行ごとに欄を縦に並べ、各値の前に列の名前を出す。
 
 #### ④ 反映
 
-- 「Apply n changes」で、チェックした設問をまとめて反映する。全部反映するか、全部反映しないかのどちらか（途中で失敗したら何も変えない）。
-- 各変更は変更履歴に「AI 取り込み」として残る。
-- 反映したら書き出し元の画面（10 / 11 / 13 / 20 / 21）へ戻り、「2 answers updated · 1 needs F/A/U」と出す。未分類が増えたら 13 の Next steps に出る。
+- 「Apply {n} changes」で、チェックした変更をまとめて反映する。全部反映するか、全部反映しないかのどちらか（途中で失敗したら何も変えない）。
+- 各変更は変更履歴に「AI 取り込み」として残る。検証とプランは1回の取り込みを1つの操作として残し（作った行は追加として、根拠の紐づけも同じ操作に入る）、履歴パネルの「Undo the whole operation」で操作全体を取り消せる（作った行は論理削除し、プランの表は取り込みの前の行に戻す。6.0.5）。
+- 値の変わった回答・費用の行・数字は、F/A/U を一緒に取り込まなければ未分類にする。回答の本文が変わった検証の回答は、その時点で参照する数字を見たことにする（同じ取り込みで変えた数字では、6.2 の「Numbers changed after this answer」を出さない）。
+- 自己分析は、反映したら書き出し元の画面（10 / 11）へ戻り、トースト「{n} answers updated」を出す。
+- 検証とプランは、反映したら ④ の結果を出す（下の「④ の結果」）。結果は1回だけ出し、後からは変更履歴のその操作（PNL-2）で見る。未分類が残れば 13 の Next steps にも出る。
+
+#### ④ の結果（検証とプラン）
+
+- Steps の ④ は「Applied」（チェックの印。Steps の `isFinished`）にして、今のステップにする。①〜③ は済みの印。スマホは今のステップにだけ名前を出す（6.0.1 の Steps と同じ）。
+- 頭: 「{n} changes applied」（見出しの大きさ）と、その下に「{n} updated · {n} added · {n} still need you」（secondary。`still need you` の n は「Still needs you」の行の数で、0 ならこの部分を出さない）。
+- 2列（ImportResult。スマホは1列）。左に「Checks」（プランは「Items」）、右に「Still needs you」・「By section」（プランは「By item」）・History の行。
+- Checks: 13 の確認項目と同じ行の形で6つを並べる（リンクにはしない）。行は名前、その下に今の理由の文（13 と同じ文。損益分岐の行が達成で、到達できる顧客数と損益分岐に要る顧客数が出せるときは「{損益分岐の販売数} sales / month · {要る顧客数} customers needed, {到達できる顧客数} reachable」。値は反映の後の 18 の値から 18 と同じ計算で出す）、右端に「前の状態 → 後の状態」（前は tertiary の MoonGlyph と文、後は primary の MoonGlyph と文）。状態が変わらない行は後の状態だけを出す。前の状態は ③ に入ったときに読んだ 13 の値、後の状態は反映の後に読み直した値。スマホでは「前 → 後」を理由の文の下の行に置く。
+- Items（プラン）: 1行目と2行目に「Part A · Business Case」「Part B · Execution Plan」（下に「{n} items」）と、右端に「{前} / {n} → {後} / {n}」（20 の Part の進み具合と同じ数え方。変わらなければ後だけ）。続けて、記入済みの数が変わった項目を番号順に、「{番号} {項目名}」と右端の「{前の MoonGlyph} {記入済み}/{小項目の数} → {後の MoonGlyph} {記入済み}/{小項目の数} answered」（21 と同じ数え方）。変わらない項目は出さない。
+- Still needs you: 残った物の種類ごとに1行。左に印（1〜3 は琥珀色の菱形、4・5 は secondary の info のアイコン）、題、その下に対象の文、右端に矢印。種類と並び:
+  1. 根拠の無い Fact（未分類のまま反映した物）: 「{n} Facts without evidence」。
+  2. F/A/U の無い項目（AI が付けなかった・読めなかった・確信度が無い・値のある Unknown）: 「{n} items without F/A/U」。
+  3. 検証は、取り込んだ後も空の費用の行: 「{n} cost rows left Empty」。プランは、完成していない項目: 「{n} items not complete」。
+  4. ③ でチェックを外して反映しなかった変更（行の少ない表を含む）: 「{n} changes not applied」。
+  5. ② で捨てたブロック: 「{n} blocks not imported」。
+  - 対象の文: 1・2 は対象を「, 」でつないで末尾に「. Left Unclassified.」。3 は行の名前（プランは項目）を「, 」でつなぐ。4 は対象を「, 」でつなぎ、表は理由を括弧で添える（「22 · Key Risks (fewer rows than now)」）。5 は ID のあるブロックを「[{ID}]」、ID の無いブロックを最初の行を引用符で囲んだ「“{最初の行}” had no ID」で並べ、末尾に「. Discarded on Match.」。対象の書き方は、設問は「{セクションの番号} · {タイトル}」（「01 · PROOF」）、プランの小項目と表は「{項目の番号} · {項目名}」、行は「{セクションの番号} · {行の題}」（「05 · Equipment」「03 · Facebook group posts…」）、数字は「06–08 · {入力の名前}」。
+  - プランの「items not complete」は、20 の数え方で記入済みでない項目に加えて、実行管理の初期行の中身か期限が埋まっていない項目も入れる（20 の数え方では記入済みでも完成の条件を満たさないため。中身と期限は、マイルストーンが Goal・Exit condition・期限、ローンチが Actions・Completion criteria・期限、KPI が Target・Review frequency）。対象は「{番号} {項目名} · {記入済み}/{小項目の数} answered」、初期行が埋まっていない項目は「{番号} {項目名} · {n} rows to fill」（1件は「row」）。
+  - 矢印の先: 1〜3 は最初の対象を開いてフォーカスする（13 の Next steps と同じ開き方。設問は 11・15・18、費用の行は 17 のその行、数字は 18 のその欄、プランは 21。この取り込みで足した行はそのセクションの画面）。4・5 はアプリの中に直す先が無いので、矢印を出さない。
+  - 残った物が無ければ、この見出しごと出さない。
+  - 3 は ③ が読んだ取り込み先の行と反映した変更から数える（1つのトランザクションなので、反映の後の状態と同じ）。プランの記入済みの数は反映の後に読み直した 20 の値を使う。
+- By section（By item）: 変わったセクションごとに名前・件数（「{n} updated · {n} added」。0 の部分は出さない。等幅の小さな文字）・そのセクション（プランは項目の 21）への矢印。変わらなかったセクションは出さない。並びは ③ と同じ。
+- History の行: 右の列の最後に、History のアイコンと「This import is in History. You can undo it as a whole there.」。
+- 下に留めた操作の行は「Back to validation」（プランは「Back to plan」）だけで、25 を開いた画面へ戻る（スマホは幅いっぱい）。
+- ④ は、反映を押したときの ③ の状態から作る（反映の後に読み直すと変更は保存済みになり、何も変わらないと読んでしまうため）。
 
 #### 画面の細部
 
 - ① 貼り付け: 「Reply from your AI」（必須）の TextArea（プレースホルダ「Paste the reply in Markdown or JSON」）と、その下の「or」と「Upload .md / .json」（FileTrigger）。選んだファイルの中身は欄に入れ、欄で直してから進める。UTF-8 として読めないファイルは「Couldn't read this file. Use a .md or .json file in UTF-8.」。空のまま Next を押すと「Can't be empty」（6.0.6 の入力値が範囲外）。
 - 「No question IDs found」: ① の欄の下に InlineAlert で出し、中に「Write each answer under its question ID, like this:」と例（`## [範囲の最初の設問 ID]` と「<the answer>」の2行）と「Continue without IDs」（貼り付け全体を1つの未振り分けのブロックにして ② へ進む）を置く。
-- ② の行: ブロックを hairline で区切った行で並べ、行ごとに名前と状態の文、右に操作を置く。名前は「[{ID}] {設問の名前}」、取り込み先に無い ID は「[{ID}]」、ID の無いブロックは「Unmatched block “{最初の行}”」（最初の行が 40 文字を超えるときは 40 文字で切って「…」を付ける）。
-- ② の状態の文: 振り分け済み「Matched」、ID が無い「Choose a question, or it is discarded.」、取り込み先に無い ID「No question {ID} here. Choose one, or it is discarded.」、範囲の外「Not in this import. Choose a question, or it is discarded.」、隠れている「This question is hidden」、取り込めない「Tables and numbers can't be imported」、重複「Another block is for this question too. Keep one.」、選んだ設問の型ではブロックから何も読めない（金額の設問に、JSON の `text` だけを持つ項目を選んだときなど）「Nothing in this block for that question」、捨てた「Discarded」。振り分け済み・取り込めない・捨てた以外の文は琥珀色にする。
-- ② の操作: 取り込めない行と捨てた行を除くどの行にも「Choose question」の ComboBox（取り込める型で、隠れていない、範囲の中の設問。名前は「{セクションの番号} · {設問の名前}」、2行目に問い）。振り分け済みの行は今の設問を出し、選び直せば付け替える。重複の行には「Use this one」（同じ設問のほかのブロックを捨て、フォーカスはその行の Discard へ移す）。どの行にも「Discard」を置き、捨てた行は「Undo」で戻せる。
+- ② の行: ブロックを hairline で区切った行で並べ、行ごとに名前と状態の文、右に操作を置く。名前は「[{ID}] {題}」（設問は設問の名前、行は今の題、新しい行は返信の題の欄、数字は 18 の入力の名前）、取り込み先に無い ID は「[{ID}]」、ID の無いブロックは「Unmatched block “{最初の行}”」（最初の行が 40 文字を超えるときは 40 文字で切って「…」を付ける）。
+- ② の状態の文: 振り分け済み「Matched」、ID が無い「Choose a question, or it is discarded.」、取り込み先に無い設問 ID「No question {ID} here. Choose one, or it is discarded.」、取り込み先に無い行と数字の ID「No row {ID} here. It is discarded.」、2つ以上の行に当たる ID「{ID} matches more than one row. It is discarded.」、範囲の外「Not in this import. Choose a question, or it is discarded.」、隠れている「This question is hidden」、取り込めない「Number sub-items and execution views come from elsewhere」、重複「Another block is for this question too. Keep one.」、選んだ設問の型ではブロックから何も読めない（金額の設問に、JSON の `text` だけを持つ項目を選んだときなど）「Nothing in this block for that question」、捨てた「Discarded」。振り分け済み・取り込めない・捨てた以外の文は琥珀色にする。
+- ② の操作: 設問のブロック（ID の無いブロックを含む）の、取り込めない行と捨てた行を除くどの行にも「Choose question」の ComboBox（取り込める型で、隠れていない、範囲の中の設問。名前は「{セクションの番号} · {設問の名前}」、2行目に問い）。振り分け済みの行は今の設問を出し、選び直せば付け替える。行と数字のブロックは別の行に付け替えられないので ComboBox を出さない。重複の行には「Use this one」（同じ所のほかのブロックを捨て、フォーカスはその行の Discard へ移す）。どの行にも「Discard」を置き、捨てた行は「Undo」で戻せる。
 - ② から ③ へ: 重複が残っている間は Next を押せず、一覧の上に「Keep one block for each question to go on.」を出す。振り分け済みが0件のときは、一覧の上に「Nothing to import」と「Back to Paste」を出して Next を押せなくする。一覧は残し、未振り分けのブロックに設問を選べば進めるようにする。
-- ③ に出す設問: 取り込む内容が今の回答と違う設問。直している間に今の回答と同じ文になっても（今の回答が空の設問で取り込む内容を消したときも）、取り込んだ内容が違えばその場に残す（打っている欄が手の下で消えないため）。「Apply {n} changes」の n は、チェックがあり、直した内容が今の回答と違う設問の数。③ に入ったときに今の回答を読み直す。
-- ③ の今の回答: 「Current」の下に DiffText で出し、空なら tertiary の「Empty」（s25-import.html）。
-- ③ の F/A/U: 検証の F/A/U を持つ設問だけに出す（SDD 5.10 X2 の `hasFau`）。左の「Current」の横に今の F/A/U（MoonGlyph と 6.0.3 の表示名）、右の取り込む内容の下に FauButtons（ボタンの前に「◆ Unclassified」。4.5）。取り込む内容を消すと、付け直した F/A/U も外す（Unknown を除く。6.0.3）。
+- ③ に出す変更: 取り込む内容が今の値と違う物（行の追加を含む）。直している間に今の値と同じ文になっても（今の値が空の設問で取り込む内容を消したときも）、取り込んだ内容が違えばその場に残す（打っている欄が手の下で消えないため）。③ に入ったときに今の値を読み直す。
+- ③ の今の回答（自己分析）: 「Current」の下に DiffText で出し、空なら tertiary の「Empty」（s25-import.html）。
+- ③ の金額＋理由（自己分析）: 右に「Amount」の TextField と「Why this amount?」の DiffTextArea、左に今の金額（6.6 の金額の書式）と理由を DiffText で出す。金額は読めないものを書かれたまま、読めたものを桁区切りで出す（小数第3位以下を持つ金額は丸めずにそのまま出し、6.0.8 で断る）。返答が片方の部分しか持たないときは、その部分だけを出す（無い側は今の値を変えない。6.7 ①）。
 - ③ の選択の設問: 選択肢のどれでもない内容の下に「Use one of: {選択肢を「, 」でつなぐ}」を出す。
-- ③ の金額＋理由（自己分析）: 右に「Amount」の TextField と「Why this amount?」の DiffTextArea、左に今の金額（6.6 規則の金額の書式）と理由を DiffText で出す。金額は読めないものを書かれたまま、読めたものを桁区切りで出す（小数第3位以下を持つ金額は丸めずにそのまま出し、6.0.8 で断る）。返答が片方の部分しか持たないときは、その部分だけを出す（無い側は今の値を変えない。6.7 ①）。
+- ③ の F/A/U のボタン（検証）: 取り込む内容を消すと、付け直した F/A/U も外す（Unknown を除く。6.0.3）。
 - 「Updated by {名前} {相対時刻}」: 25 を開いたときから版が変わり、最後に保存した人が自分でない回答に出す（自分が ③ の M2 で根拠を付けたときは出さない）。保存した人が分からない回答は「Updated {相対時刻}」。
-- ④ 反映: 「Apply {n} changes」を押すことが ④ で、Steps の ④ を今のステップにする画面は持たない（反映が通れば戻る先へ移るため）。
-- ④ の後のトースト: 「{n} answers updated」（1件は「1 answer updated」）に、未分類が増えたら「 · {n} needs F/A/U」（2件以上は「need」）を足す。内容の変わった回答が0件（ほかの人が同じ内容を先に保存していた）なら「No answers changed」。戻る先は 25 を開いた画面（SDD 4章の `returnTo`。無ければ取り込み先のホーム）で、Cancel と「No changes found」の Close も同じ所へ戻る。
-- 反映が断られたとき: 隠れた設問・テンプレートに無い設問（`NOT_IMPORTABLE`・`QUESTION_NOT_FOUND`。開いた後に 02 OCEAN の回答が変わったときや、テンプレートの移行のとき）は、今の回答を読み直して「Couldn't apply」と「Some questions can no longer be imported. Uncheck them and apply again.」を出す。隠れた設問の変更の下には「This question is hidden now」、テンプレートから無くなった設問の変更（読み直しても一覧に無い設問。直した内容とともに残す）の下には「This question is no longer in the template」を出し、チェックを外すまで反映できない（その変更の F/A/U のボタンも押せない）。ほかの失敗は 6.0.2 の断られた理由、回数の上限の文言、想定外の Ref を「Couldn't apply」に添える。
+- 自己分析の ④ 反映: 「Apply {n} changes」を押すことが ④ で、Steps の ④ を今のステップにする画面は持たない（反映が通れば戻る先へ移るため）。
+- 自己分析の ④ の後のトースト: 「{n} answers updated」（1件は「1 answer updated」）。内容の変わった回答が0件（ほかの人が同じ内容を先に保存していた）なら「No answers changed」。戻る先は 25 を開いた画面（SDD 4章の `returnTo`。無ければ取り込み先のホーム）で、Cancel と「No changes found」の Close も同じ所へ戻る。
+- 反映を送っている間に 25 を離れたとき: 反映が通ればトースト（自己分析は上の文、検証とプランは「{n} changes applied」）を出し、失敗すれば 6.0.6 の送っている間に閉じた送信の失敗の決まりのとおりに出す。
+- 反映が断られたとき: 隠れた設問・テンプレートに無い設問（`NOT_IMPORTABLE`・`QUESTION_NOT_FOUND`。開いた後に 02 OCEAN の回答が変わったときや、テンプレートの移行のとき）は、今の値を読み直して「Couldn't apply」と「Some questions can no longer be imported. Uncheck them and apply again.」を出す。隠れた設問の変更の下には「This question is hidden now」、テンプレートから無くなった設問の変更（読み直しても一覧に無い設問。直した内容とともに残す）の下には「This question is no longer in the template」を出し、チェックを外すまで反映できない（その変更の F/A/U のボタンも押せない）。ほかの失敗は 6.0.2 の断られた理由、回数の上限の文言、想定外の Ref を「Couldn't apply」に添える。
 - 「No changes found」: IllustratedMessage で、説明「The reply holds the answers as they are now.」と「Close」。下に留めた操作の行には ② へ戻る Back を置く。
 - ヘッダーの ←: 24 と同じく取り込み先のホーム。
 - アーカイブ済みの注意: Restore を添えない（13・20 で戻してから出直す）。
@@ -1752,8 +2109,9 @@ Web（パターン G ステップ。差分確認だけ左右2列）
 | 振り分け済みが0件 | ③ に進めない。「Nothing to import」と ① に戻るボタン |
 | 変更が0件 | 「No changes found」と閉じるボタン |
 | 反映の失敗 | 入力を残して「Couldn't apply」と Retry |
-| オフライン | ③ の取り込む文・金額は読み取り、F/A/U のボタンと「Apply {n} changes」・Retry は押せない（6.0.6。再接続したら戻る） |
-| 他の人が先に回答を変えていた（409 `CONFLICT_MULTI`） | ③ に戻り、Current を最新にして「Some answers changed while you were reviewing」を出す。直した内容は残る |
+| 反映した（検証とプラン） | ④ の結果 |
+| オフライン | ③ の取り込む文・金額・欄は読み取り、F/A/U のボタンと「Apply {n} changes」・Retry は押せない（6.0.6。再接続したら戻る） |
+| 他の人が先に変えていた（409 `CONFLICT_MULTI`） | ③ に戻り、Current を最新にして「Some answers changed while you were reviewing」を出す。直した内容は残る |
 | アーカイブ済みのアイデア・プラン | 注意（「This idea is archived」、案だけがアーカイブ済みなら「This plan is archived」）を出し、貼り付け欄は出さない |
 | URL のワークスペースに無い検証・プラン | 「You don't have access to this」（SDD 4） |
 | Viewer | この画面に入れない（自己分析は、自分の個人用ワークスペースの同じ画面へ移す。5章） |
@@ -1886,6 +2244,7 @@ Web（パターン A）            スマホは Ideas → Due soon → Self anal
 - カードは並べ替えられる（カードの ⋯ の「並べ替え」。17 の費用行と同じ）。並べた順は Pitch Deck の Competition の競合（上から最大5件）と、版のスナップショットの競合にも使う。
 - Web は「Cards / Table」を切り替えられる（URL の `view`）。表は項目を行、競合を列にして見比べる。行は Type・Typical price（価格と Price note。価格が無ければ「No price」）・カードと同じ6つの項目・Evidence（根拠の件数）の順。表は読み取りで、直すのはカードから開く Dialog。競合が無いときは表の代わりに空の状態を出す。
 - カードの下に小見出し「Patterns」と、Survivor Patterns と Failure Patterns の2つの設問（`V.04.SURVIVOR_PATTERNS` / `V.04.FAILURE_PATTERNS`、長文・F/A/U 付き）。設問は 11 と同じ控えめな行で、hairline で区切って並べる（4.5 の QuestionList。s15-competitors.html）。開いたときはどちらも控えめな行で、押すか Tab で入った設問だけを開き、回答の欄にフォーカスを移す。URL の `q`（13 の Next steps の「Classify answers」など）はその設問を開いてフォーカスする。回答の保存・F/A/U・M2 は 11 と同じ（6.0.2・6.0.3）。Viewer とアーカイブ中のアイデアは、11 の Viewer と同じく両方を開いた読み取りで出す。固定している版に2つの設問が無ければ「Patterns」ごと出さない。
+- パターンの設問がテンプレートの版の参照で主要指標を持つときは、11 と同じく開いたカードに「Uses: …」の行（値が無ければ「Fill 05–08 first」）を出し、参照する数字が回答の後に変わったら「Numbers changed after this answer」（控えめな行では回答の冒頭の下）と「Mark as reviewed」を出す（6.2。BCDX の2つのパターンの設問は参照を持たない。8.4）。
 - 題の行の印は、競合の数と確認項目1の基準値で決める（基準値以上で満月、1件以上で半月、0件で新月。6.1 の確認項目1と同じ）。
 - 空の状態: 「List 3–5 competitors or substitutes. Include what people do today instead.」と + Add competitor。「3–5」は確認項目1の目安の幅（基準値が5以上なら「7+」のように出す。6.1）で、題の行の「aim for 3–5」も同じ。
 - Survivor Patterns と Failure Patterns の見出し（入力欄のラベルも同じ）は、検証のテンプレートの版にある設問 `V.04.SURVIVOR_PATTERNS` / `V.04.FAILURE_PATTERNS` のタイトルを出す（27 で編集した内容が反映される。UI の固定文言は持たない）。設問の問い・EXAMPLE・ヒントも、11 と同じ QuestionCard でこの画面に出す（入力中の設問だけ EXAMPLE とヒントを開く。4.1 パターン C の補足）。
@@ -2090,6 +2449,7 @@ Web（パターン A）            スマホは Ideas → Due soon → Self anal
 - §21 / §22 の表は、下書きのときに 16 からコピーし、その後はプラン側で直す。
 - 実行管理の項目（§23・25・26・28・29）は、21 の中で 22 と同じ部品で一覧・追加・編集する（同じデータ）。「Open in Execution」で 22 の該当のタブへ移れる。
 - 数字の小項目に数字を書き込む欄は作らない。
+- AI 取り込み（25。6.7）は、文章の小項目に加えて、表の小項目（§11・§13・§21・§22）と実行管理の項目（§23・§25・§26・§28・§29）も取り込む。表は、今の行を位置を保ったまま直し、行を末尾に足す（取り込みで行は消さない。返信の行が今の行より少ない表は取り込まない）。保存は表の小項目ごとで、手で直したときと同じ（SDD 5.9 P5）。実行管理は、行の追加と、中身（マイルストーンは Goal・Exit Condition、ローンチは Actions・Completion Criteria、KPI は Target・Review Frequency など）と期限の更新で、新しい行が入る項目は種類で決まる。人の名前は外部の AI に渡さない: §11・§13 の表の Name の列は書き出しで「Founder 1」から順に伏せ、取り込みでは変えない（新しい行の Name は空で作り、人が入れる）。実行管理の担当・状態・KPI の Actual は書き出さず、取り込まない。
 - 21 の状態: 表の小項目が0行なら「No rows」と + Add row、実行管理の小項目が0件なら「Nothing yet」と + Add。ローディング・エラーは 6.0.6。
 - 並びと文言:
   - 見出しの並びは 11 と同じ（6.2）。題は「{番号} {項目名}」と ▼（項目の切替。メニューは Part A・Part B の見出しの下に「{番号} {項目名}」を並べ、版を開いているときは同じ版の 21 を開く）、右に MoonGlyph と「{記入済み}/{小項目の数} answered」（数え方は 20 の「項目の状態」と同じで、数字の小項目は数えない）、その下にテンプレートのガイダンス。版を開いているときは上に 20 と同じ「Viewing {版の名前} (read only)」と「Show the latest」（今のプランの 21）、アーカイブ済みの案・アイデアは 20 と同じ注意を出す。
@@ -2326,14 +2686,14 @@ Web（パターン A）            スマホは Ideas → Due soon → Self anal
 
 #### 27 管理: テンプレート編集（パターン D・ツリー）
 
-- 左にセクション（プランは項目）と設問（プランは小項目）のツリー（並べ替え・追加・削除）。ツリーの末尾に、テンプレートの名前（Template name。どの種類も）と種類ごとの設定（AI 用プロンプト・費用行の初期値・確認項目の基準値・実行管理の初期行）を置く。右に選んだものの編集欄。
+- 左にセクション（プランは項目）と設問（プランは小項目）のツリー（並べ替え・追加・削除）。ツリーの末尾に、テンプレートの名前（Template name）と AI 用プロンプト（どちらもどの種類も）、種類ごとの設定（費用行の初期値・確認項目の基準値・実行管理の初期行）を置く。右に選んだものの編集欄。
 - テンプレートの名前は、テンプレートが持つ（版ごとには持たない。SDD 5.13 AD3）。下書きで直すと、26 の一覧とほかの版の 27 にもすぐに出る。名前を出すのは運営者の 26・27 だけ。
 - セクション: キー・タイトル・小見出し（自己分析。例: 「Why do I want this?」。11 で見出しの下に出す）・ガイダンス（プランは項目の1行の説明）。検証の設問のセクション（01・02・10）のタイトルは 11 と 13 にそのまま出る（03〜09 の画面のセクションの名前はアプリの固定。6.1）。
 - 設問: 設問 ID（公開後は変えられない）・タイトル・問い・EXAMPLE・ヒント・回答の型・選択肢（選択の型）・表の列（表の型）・表示する主要指標（検証の数字の型）・表示条件（例: 02 OCEAN が Red か Mixed のとき）・F/A/U を付けるか（検証）・下書きでコピーする元（プラン）。
-- 設問の「参照」（プランの小項目が参照する費用行のキーなど）は画面では編集しない。版のコピーで引き継ぎ、変えるときはテンプレートのファイルを直して取り込む（AD10。2026-10-12 にユーザーが確かめた）。回答の型を変えると、その型の選択肢・列・指標・実行管理の指定は消えるので、設定があるときは確認を出す。
+- 設問の「参照」（プランの小項目が参照する費用行のキーなど、検証の設問が横に出す主要指標（6.2））は画面では編集しない。版のコピーで引き継ぎ、変えるときはテンプレートのファイルを直して取り込む（AD10。2026-10-12 にユーザーが確かめた）。回答の型を変えると、その型の選択肢・列・指標・実行管理の指定は消えるので、設定があるときは確認を出す。
 - 検証のテンプレートだけ: 費用行の初期値（表ごとの行名とキー）、確認項目の基準値（競合の件数3、価格の入った競合2件、裏付ける確認項目タグの調査ログ1件 など）。
 - プランのテンプレートだけ: 実行管理の初期行（マイルストーン・ローンチ・KPI）。
-- 自己分析のテンプレートだけ: AI 用の対話プロンプト（長文）。検証とプランのテンプレートには用意しない（2026-10-02 のユーザーの決定。検証の内容を書き出して外部の AI と壁打ちすることはあるが、対話用のプロンプトは置かない）。
+- AI 用プロンプト（どの種類も。長文）: 自己分析は、書き出しの先頭に置く対話用のプロンプト。検証とプランは、書き出しの `# Prompt` に入る運営者の指針（地域の調べ先など）で、アプリが作る指示（`# Instructions`）の後に置く（6.6）。返す形や決まりはアプリの指示が持つので、運営者の指針には書かない（取り込みの読み方と一致させるため）。空なら書き出しに `# Prompt` の節を出さない。
 - 操作: 自動保存（下書き）、プレビュー（11 の見た目）、「Publish as v{n}」（確認: 既存の回答は変わらないこと、利用者は M8 で移れることを示す）。公開済みの版は編集できない。
 - 下書きの編集: 右の編集欄の各欄を 6.0.2 の自動保存で保存する。保存の項目は、1つのセクション・1つの設問・テンプレートの名前・AI 用プロンプト、費用行の初期値・確認項目の基準値・実行管理の初期行の一覧（AD5 が一覧ごと置き換えるため、一覧が1つの項目）。規則（6.0.8 の 27 の行）に合わない値は送らず、欄の下に理由を出す。同時編集の確認（6.0.2）は無い（テンプレートの表は版の番号（`lock_version`）を持たない。SDD 6.3・ADR-019）。保存のたびに公開の前の検査を読み直す。保存の途中・保存できなかった入力・規則に合わず送っていない入力がある間と、検査を読み直している間は「Publish as v{n}」を押せない（保存していない内容を公開しないため）。スマホは詳細を読み取りで出し、その後の「Edit」で編集欄をシート（medium の Dialog）で開く（4.1 D。16 と同じ）。オフラインのあいだ（6.0.6）は、編集欄を読み取りにし、下書きを変える操作（「Publish as v{n}」、ツリーの下の「Add section」とスマホの右下に浮かぶ「+」、セクションと設問の ⋯ の「Add question」「Reorder sections」「Reorder questions」「Delete …」。プランは item / prompt）をどれも押せなくする。「Preview」と、スマホの「Edit」（読み取りの欄のシートを開く）は押せる。
 - 設問 ID: 同じテンプレートの公開済みの版にある ID は、読み取りで出し「This question ID is in a published version, so it can't change.」を添える（SDD 5.13 の `isKeyPublished`）。欄の下に種類ごとの形式（6.6）を1行で出す。
@@ -2436,7 +2796,16 @@ Web（パターン A）            スマホは Ideas → Due soon → Self anal
 - 決定ログ: Piaya（Proceed、版「v1 For advisors」の保存、Go / No-Go: Delay）、Health Bowl（Hold。不足: 初期費用と月額費用・許認可）、Study Café（Proceed、版「v1 Launch review」の保存、Launch）、Night Market Stall（Proceed、その後に Hold）、Laundry（Drop）。
 - 変更履歴: 主要な回答に2〜3件ずつ（手入力・AI 取り込み・元に戻す）。
 - テンプレート: 3つすべて v1 を公開。v1 は BCDX のテンプレートのファイル（`data/templates/bcdx/`。9.3）を、26 の取り込みと同じ処理で入れて公開する。検証のテンプレートは v2（設問を1つ追加）も公開し、Mobile Bike Repair だけを v2 で作る（他の検証は v1 のままで、M8 の案内が出る）。さらに検証の v3 の下書きを置き、27 を確かめられるようにする。v2 と v3 はデモと確認のためだけのもので、BCDX のファイルには入れない。実行管理の初期行は 6.13 のとおり。
-- テンプレートの追加分: v2 で足す設問は `V.01.REACH`（「How will you reach this customer?」）で、01 の最後に置く。v3 の下書きは v2 に `V.10.NEXT_STEP`（「What is the next step to reduce the biggest unknown?」）を足したもの。2つとも原本に無い文面で、27 と M8 の確認のために置く。検証とプランの AI 用プロンプトは用意しない（2026-10-02 のユーザーの決定。6.17）ので空で入れ、書き出しに `# Prompt` の節を出さない。
+- テンプレートの追加分: v2 で足す設問は `V.01.REACH`（「How will you reach this customer?」）で、01 の最後に置く。v3 の下書きは v2 に `V.10.NEXT_STEP`（「What is the next step to reduce the biggest unknown?」）を足したもの。2つとも原本に無い文面で、27 と M8 の確認のために置く。v2 と v3 は v1 のファイルに設問を足して作るので、AI 用プロンプトと設問の参照は v1 と同じものを持つ。
+- テンプレートの AI 用プロンプト（6.17）: 3つとも BCDX のファイルのものを入れる。自己分析は対話用のプロンプト。検証とプランは、アプリの指示（6.6 の `# Instructions`）が持つ返す形・F/A/U の決まり・計算式を繰り返さず、このテンプレートの利用者と調べ先を、理由と一緒に書く（何をするかを書き、知らない前提は利用者に聞かせる）。検証: 利用者（フィリピン、主に Bacolod City と Negros Occidental で小さな店や食べ物の商売・サービスを始める人。金額は PHP）と検証の目的（地元の数字でお金を入れるかを決める）、最初に聞くこと（場所・始める予算・本人が見て知っていること。本人の見聞きも調査ログにする）、調べ先（許認可と手数料は市町村の役所と barangay、事業名は DTI、税は BIR、食べ物は市の保健所、人口と所得は市か州の PSA、家賃・賃金・仕入れ値は利用者が確かめられる地元の掲載と価格の確認で見た日付つき。Metro Manila や全国の数字しか無ければ Assumption にして場所と年を書く）、競合の範囲（同じお金を使う先すべて: carinderia・フードコート・sari-sari store・モール・ネットの売り手と、その値段）。プラン: 利用者と目的（開店と最初の数か月の進め方、毎週の確かめ）、最初に聞くこと（開店したい日・使える時間・済んだこと）、数字（検証のものを使い、おかしければ検証を先に直すよう伝える）、マイルストーンとローンチ（最初の6か月を、起きる順に、役所の処理の時間を見込んだ日付と、誰でも確かめられる終わりの条件つきで）、KPI（道具なしで毎週数えられる3〜5個で、目標は損益分岐などの検証の数字から）、Open question と Next action（検証の Unknown と確信度の低い Assumption を期限つきの問いに、次の2週間の最初の手を Next action に）。
+- 検証の設問の参照（`reference` の `metrics`。6.2）: BCDX の検証のファイルは次の3つの設問に付ける。ほかの設問は参照を持たない。
+
+| 設問 | 参照する主要指標（6.4） |
+|---|---|
+| `V.02.REACHABLE` | `reachable_customers_month`・`reachable_units_month`・`break_even_units_month` |
+| `V.02.SHARE` | `break_even_units_month`・`break_even_customers_month`・`reachable_customers_month` |
+| `V.08.WORTH` | `initial_cost_total`・`expected_operating_profit`・`payback_months`・`simple_roi` |
+
 - 日付はシードを動かした日からの相対（期限切れ・2日後が変わらないようにする）。Health Bowl の未分類3件は `V.01.BEHAVIOR`・`V.01.SWITCHING`・`V.02.DRIVERS`。
 
 ---

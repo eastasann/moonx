@@ -1,6 +1,7 @@
 import { hasText, isQuestionShown } from "@moonx/domain";
 import type {
   ConditionAnswer,
+  MetricValue,
   TemplateQuestion,
   TemplateSection,
   ValidationAnswer,
@@ -43,6 +44,7 @@ import {
 } from "../components/CommentsPanel";
 import { ModalBoundary } from "../components/ErrorBoundary";
 import { ItemHistoryButton } from "../components/HistoryPanel";
+import { NumbersUsed } from "../components/NumbersUsed";
 import { SectionTitle } from "../components/SectionTitle";
 import {
   FailureState,
@@ -102,10 +104,13 @@ function SectionForm({
   modal,
   about,
   isFetching,
+  metrics,
 }: {
   home: ValidationHome;
   section: TemplateSection;
   answers: readonly ValidationAnswer[];
+  /** V2's values of the key metrics the questions use. */
+  metrics: Readonly<Record<string, MetricValue>>;
   /** V2's answers in other sections that this one's display conditions read. */
   conditionAnswers: readonly ConditionAnswer[];
   /** V2's questions here that decide a question in another section. */
@@ -284,6 +289,16 @@ function SectionForm({
       validationId={validationId}
       ideaId={idea.id}
       canEdit={canEdit}
+      before={
+        <NumbersUsed
+          keys={view.question.usesMetrics}
+          metrics={metrics}
+          answer={view.answer}
+          validationId={validationId}
+          ideaId={idea.id}
+          canEdit={canEdit}
+        />
+      }
       note={
         decidesOthers(view) && (
           <Text variant="body-sm" tone="secondary" elementType="p">
@@ -448,6 +463,11 @@ function SectionForm({
               }
               excerpt={hasText(view.text) ? view.text : null}
               commentCount={view.answer.commentCount}
+              notice={
+                view.answer.numbersChanged
+                  ? t("validation:numbers.changed")
+                  : undefined
+              }
               actions={
                 <>
                   <ItemCommentsButton
@@ -544,6 +564,7 @@ function QuestionFormBody({
         home={home.data}
         section={questions.data.section}
         answers={questions.data.answers}
+        metrics={questions.data.metrics}
         conditionAnswers={questions.data.conditionAnswers}
         decidesElsewhere={questions.data.decidesElsewhere}
         sectionKey={sectionKey}

@@ -17,6 +17,7 @@ import {
   validationAnswerContent,
   validationAnswers,
   validations,
+  validationView,
 } from "@moonx/db";
 import {
   conditionAnswersOutside,
@@ -24,6 +25,7 @@ import {
   hasText,
   isQuestionShown,
   rowHasValue,
+  withNumberReview,
 } from "@moonx/domain";
 import { i18n } from "@moonx/i18n";
 import {
@@ -31,13 +33,13 @@ import {
   type Confidence,
   countChars,
   economicsFieldSchema,
-  economicsInputFieldSchema,
   errorBodySchema,
   evidenceCreateSchema,
   evidenceRemovalSchema,
   evidenceRemoveQuerySchema,
   evidenceResultSchema,
   type Fau,
+  type NextStep,
   TEXT_LIMITS,
   type TemplateQuestion,
   type TemplateSection,
@@ -55,6 +57,7 @@ import {
 import { and, eq, isNull } from "drizzle-orm";
 import { Elysia } from "elysia";
 import type { AccessPlugin, ScopeLocator } from "./access";
+import { usedMetricsOf } from "./costs";
 import { ApiError } from "./errors";
 import { type HistoryChange, withHistory } from "./history";
 import {
@@ -73,6 +76,7 @@ import {
   createKeyedItem,
   type LockClaim,
 } from "./lock";
+import { numbersChangedOf } from "./numbers-changed";
 import { type Scope, writeInScope } from "./scope";
 import { loadUserRefs } from "./user-refs";
 import {
@@ -158,6 +162,17 @@ export async function answerViews(
   }));
   const evidence = await loadEvidence(db, validationId, refs);
   const comments = await loadCommentCounts(db, refs);
+  const changed = await numbersChangedOf(
+    db,
+    validationId,
+    keys.flatMap((key) => {
+      const row = rows.get(key);
+      const question = findQuestion(sections, key);
+      return row === undefined || question === undefined
+        ? []
+        : [{ ...row, key, metrics: question.usesMetrics }];
+    }),
+  );
   const users = await loadUserRefs(
     db,
     [...rows.values()].flatMap((row) =>
@@ -183,12 +198,74 @@ export async function answerViews(
       ),
       hidden: question === undefined || !isQuestionShown(question, inputs),
       commentCount: comments(ref),
+      numbersChanged: changed.has(key),
+      numbersChangedAt: changed.get(key)?.toISOString() ?? null,
       lockVersion: row?.lockVersion ?? 0,
       updatedAt: row?.updatedAt.toISOString() ?? null,
       updatedBy:
         row?.updatedById == null ? null : (users.get(row.updatedById) ?? null),
     };
   });
+}
+
+/**
+ * "Mark as reviewed" (SDD 5.7「数字が変わった」): the answer's numbers-seen time moves to
+ * the latest change the notice showed (never later than now), or stays when it is later
+ * already. A change made
+ * since the screen read the answer keeps its notice. Nothing else changes: no content,
+ * version, `updated_at` or history, as V17's reordering.
+ *
+ * @throws {ApiError} VALIDATION_FAILED with text or F/A/U sent too, NOT_FOUND without an
+ * answer, CONFLICT when the version is stale (`force` is not taken)
+ */
+async function markNumbersReviewed(
+  tx: DatabaseTransaction,
+  validationId: string,
+  questionKey: string,
+  body: ValidationAnswerSave,
+  workspaceId: string,
+  at: Date,
+): Promise<void> {
+  if (body.text !== undefined || body.classification !== undefined) {
+    throw invalid(
+      "numbersSeenThrough",
+      "invalid_value",
+      "Mark as reviewed is sent alone",
+    );
+  }
+  const [row] = await tx
+    .select()
+    .from(validationAnswers)
+    .where(
+      and(
+        eq(validationAnswers.validationId, validationId),
+        eq(validationAnswers.questionKey, questionKey),
+      ),
+    )
+    .for("update");
+  if (row === undefined) throw new ApiError("NOT_FOUND", "No answer to review");
+  // Without force: a notice marked on an answer read before someone else saved it
+  // would hide a change the user has not seen.
+  await checkKeyedLockVersion(
+    tx,
+    {
+      value: validationAnswerContent(row, []),
+      lockVersion: row.lockVersion,
+      updatedAt: row.updatedAt,
+      updatedById: row.updatedById,
+    },
+    { lockVersion: body.lockVersion },
+    workspaceId,
+  );
+  // Never later than now: a time ahead would hide changes not made yet.
+  const sent = new Date(body.numbersSeenThrough as string);
+  const through = sent > at ? at : sent;
+  const seen = row.numbersSeenAt ?? row.updatedAt;
+  if (through <= seen) return;
+  await tx
+    .update(validationAnswers)
+    .set({ numbersSeenAt: through })
+    .where(eq(validationAnswers.id, row.id));
 }
 
 /** The title of a section of 13 with its number (design-spec 6.1). */
@@ -303,6 +380,42 @@ function checkValuedFau(fau: Fau | null): void {
   }
 }
 
+/**
+ * 13's Next steps with the answers whose numbers changed after them (design-spec 6.1):
+ * the shown answers that use key metrics, in template order.
+ */
+async function withReviews(
+  db: Database,
+  loaded: Parameters<typeof validationView>[0],
+  steps: readonly NextStep[],
+  role: Scope["role"],
+): Promise<NextStep[]> {
+  const { rows, inputs } = await shownAnswers(db, loaded.validationId);
+  const questions = loaded.state.sections
+    .flatMap((section) => section.questions)
+    .filter((question) => isQuestionShown(question, inputs));
+  const changed = await numbersChangedOf(
+    db,
+    loaded.validationId,
+    questions.flatMap((question) => {
+      const row = rows.get(question.key);
+      return row === undefined
+        ? []
+        : [{ ...row, key: question.key, metrics: question.usesMetrics }];
+    }),
+  );
+  return withNumberReview(
+    steps,
+    questions
+      .filter((question) => changed.has(question.key))
+      .map((question) => ({
+        sectionKey: question.sectionKey,
+        questionKey: question.key,
+      })),
+    validationView(loaded, role),
+  );
+}
+
 /** V1: the hub of one idea's validation (SDD 5.7 ValidationHome). */
 async function validationHome(
   db: Database,
@@ -338,7 +451,7 @@ async function validationHome(
     },
     keyMetrics: ideaKeyMetrics(evaluation.keyMetrics),
     economicsWarnings: evaluation.economics.warnings,
-    nextSteps: evaluation.nextSteps,
+    nextSteps: await withReviews(db, loaded, evaluation.nextSteps, scope.role),
     checks: evaluation.checks,
     fau: evaluation.fau,
     sections: evaluation.sections.map((section) => ({
@@ -757,6 +870,11 @@ export function validationRoutes({ access, db, now }: ValidationRoutesOptions) {
         const version = sections.flatMap((s) => s.questions);
         return {
           section,
+          metrics: await usedMetricsOf(
+            db,
+            params.validationId,
+            section.questions,
+          ),
           answers: await answerViews(
             db,
             scope.workspaceId,
@@ -791,6 +909,17 @@ export function validationRoutes({ access, db, now }: ValidationRoutesOptions) {
         const sections = await writeInScope(db, scope, at, async (tx) => {
           // Read under the idea's lock, which a template migration takes too.
           const { sections } = await validationTemplate(tx, validationId);
+          if (body.numbersSeenThrough !== undefined) {
+            await markNumbersReviewed(
+              tx,
+              validationId,
+              questionKey,
+              body,
+              scope.workspaceId,
+              at,
+            );
+            return sections;
+          }
           checkAnswerSave(sections, questionKey, body);
           const text = body.text;
           const sent = body.classification;
@@ -978,16 +1107,6 @@ export function validationRoutes({ access, db, now }: ValidationRoutesOptions) {
         const result = await writeInScope(db, scope, at, async (tx) => {
           // Read under the idea's lock, which a template migration takes too.
           const { sections } = await validationTemplate(tx, validationId);
-          // A number the database holds but 18 does not take yet takes no evidence; V5
-          // still removes evidence from one (lockTarget reads every number).
-          if (
-            body.target.type === "economics_input" &&
-            body.target.key != null &&
-            economicsFieldSchema.safeParse(body.target.key).success &&
-            !economicsInputFieldSchema.safeParse(body.target.key).success
-          ) {
-            throw invalid("target.key", "invalid_value", "Not a number of 18");
-          }
           const target = await lockTarget(
             tx,
             validationId,

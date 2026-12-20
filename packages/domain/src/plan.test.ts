@@ -29,6 +29,7 @@ const question = (
   options,
   displayCondition: null,
   hasFau: false,
+  usesMetrics: [],
   copyFrom: null,
   reference: null,
 });

@@ -396,14 +396,14 @@ describe("validation.json", () => {
     ]);
   });
 
-  test("is named after the original without its prefix, with no AI prompt", () => {
+  test("is named after the original without its prefix, with the AI prompt its export carries", () => {
     const readme = read("docs/drive-templates/README.md");
     const original = readme.match(
       /\| `business-idea-validation\.txt` \| `TEMPLATE - ([^`]+)`/,
     );
     expect(file.name).toBe(original?.[1] ?? "");
-    // Only self-analysis has an AI prompt (design-spec 9.3).
-    expect(file.aiPrompt).toBe("");
+    // The template version's prompt goes into the export as # Prompt (design-spec 6.6).
+    expect(file.aiPrompt).toContain("Philippines");
     expect(file.executionPresets).toEqual([]);
   });
 });

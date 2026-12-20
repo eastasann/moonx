@@ -1931,7 +1931,7 @@ Status: done 2026-10-22
    セクション（キー・タイトル・小見出し（自己分析）・ガイダンス（プランは説明）・Part（プラン））、設問（設問 ID（公開済みの版にある ID は変えられない）・タイトル・問い・EXAMPLE・ヒント・
    回答の型・選択肢（選択の型）・表の列（表の型）・表示する主要指標（検証の数字の型）・実行管理の一覧（実行管理の型）・表示条件・F/A/U（検証）・下書きでコピーする元（プラン））。
    回答の型を変えるとその型の設定が消えるので、設定があるときは確認を出す。「参照」は編集しない（AD10 の取り込みだけが変える）
-2. 設定のノード: AI 用プロンプト（自己分析。AD3 PATCH）、費用行の初期値・確認項目の基準値（検証。AD5）、実行管理の初期行（プラン。AD5）
+2. 設定のノード: AI 用プロンプト（どの種類も。AD3 PATCH）、費用行の初期値・確認項目の基準値（検証。AD5）、実行管理の初期行（プラン。AD5）
 3. ツリーの追加・削除・並べ替え（AD4 POST / DELETE、AD5 order）。削除は確認を出す（セクションを消すとその設問も消える）。並べ替えは 6.10 の並べ替えの Dialog の形と操作（設問はほかのセクションへも移せる。AD5）
    docs の食い違い: design-spec 6.0.8 の 27 の行に「テンプレートの名前（必須・短文）」があるが、名前を直す API が無い（SDD 5.13 の AD3 PATCH は aiPrompt だけを受け、TemplateVersionDetail に名前が無い。
    名前は AD10 の取り込みでテンプレートが無いときにだけ付く）。Step 31 の時点で見つけた、Step 31 より前からの食い違い。このステップで設計の不備として扱う（CLAUDE.md の Implementation Rules）
@@ -3786,7 +3786,9 @@ main の CI（ci.yml・build.yml）で、変更と関係なく時々落ちるテ
   動かし直して通った）と、PR #13 の ci.yml の1回目（edfb16c。当時の上限は Bun の既定の5秒）。ふだんは1秒かからないので、遅いのでは
   なく何かを待って止まっている。手元（WSL2・Docker の PostgreSQL 17）では、このテストだけを Bun 1.4.4 で15回・1.4.2（package.json の
   版。CI と同じ）で20回、make test-api の全体（1242件）を1回動かして、一度も止まらなかった。テストは、2回目の recreateTestDatabase
-  （DROP DATABASE ... WITH (FORCE) と CREATE DATABASE）の間、接続 before を開いたままにし、その後で before.close() を呼ぶ
+  （DROP DATABASE ... WITH (FORCE) と CREATE DATABASE）の間、接続 before を開いたままにし、その後で before.close() を呼ぶ。
+  2026-12-20 にも、PR #27 の ci.yml の実行 50587674154（39f6aa0）で同じテストが上限の60秒で止まって落ち、
+  失敗したジョブを動かし直して make test が通った
 - apps/web/src/screens/PitchDeck.test.tsx の「23 Pitch Deck (design-spec 6.14) > offline, Download PDF and a failure's Retry cannot be
   pressed; back online they can」が、build.yml の実行 49495599971（13ba056）で「expected [ ... ] to have a length of 2 but got 3」
   （記録したリクエストが1つ多い）で落ちた。手元では単独で通る

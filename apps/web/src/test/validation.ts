@@ -4,11 +4,12 @@ import {
   type Competitor,
   type ConditionAnswer,
   type CostItem,
+  type EconomicsField,
   type EconomicsInput,
-  type EconomicsInputField,
   type EconomicsResult,
   type Evidence,
-  economicsInputFieldSchema,
+  economicsFieldSchema,
+  type MetricValue,
   type ResearchLogEntry,
   type Risk,
   type TemplateQuestion,
@@ -44,6 +45,7 @@ export const question = (
   options: null,
   displayCondition: null,
   hasFau: true,
+  usesMetrics: [],
   ...extra,
 });
 
@@ -157,6 +159,8 @@ export const answer = (
   classification: { fau: null, confidence: null, state: "empty", evidence: [] },
   hidden: false,
   commentCount: 0,
+  numbersChanged: false,
+  numbersChangedAt: null,
   lockVersion: 0,
   updatedAt: null,
   updatedBy: null,
@@ -175,10 +179,13 @@ export const questionsRead = (
   outside: {
     conditionAnswers?: ConditionAnswer[];
     decidesElsewhere?: string[];
+    /** The key metrics the section's questions use, by key. */
+    metrics?: Record<string, MetricValue>;
   } = {},
 ) => ({
   section,
   answers,
+  metrics: outside.metrics ?? {},
   conditionAnswers: outside.conditionAnswers ?? [],
   decidesElsewhere: outside.decidesElsewhere ?? [],
 });
@@ -290,11 +297,11 @@ export const assumed = (
   evidence: [],
 });
 
-/** The seven numbers of 18 as V12 and V15 return them, those in `values` entered. */
+/** The nine numbers of 18 as V12 and V15 return them, those in `values` entered. */
 export const economicsInputs = (
-  values: Partial<Record<EconomicsInputField, number>> = {},
+  values: Partial<Record<EconomicsField, number>> = {},
 ): EconomicsInput[] =>
-  economicsInputFieldSchema.options.map((fieldKey) => {
+  economicsFieldSchema.options.map((fieldKey) => {
     const value = values[fieldKey] ?? null;
     return {
       fieldKey,

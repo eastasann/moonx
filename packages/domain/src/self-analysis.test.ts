@@ -22,6 +22,7 @@ const question = (
     answerType === "choice" ? { kind: "choice", choices: ["Yes", "No"] } : null,
   displayCondition,
   hasFau: false,
+  usesMetrics: [],
 });
 
 const section = (key: string, questions: TemplateQuestion[]) =>

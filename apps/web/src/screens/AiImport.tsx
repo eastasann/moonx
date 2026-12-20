@@ -25,42 +25,29 @@ import {
   DiffTextArea,
   Disclosure,
   Divider,
-  FauButtons,
-  type FauChange,
   FileTrigger,
   Flex,
   IllustratedMessage,
   InlineAlert,
-  MoonGlyph,
   Stack,
   StepsPattern,
   Text,
   TextArea,
   TextField,
   ToastQueue,
-  useFauLabel,
   Well,
 } from "@moonx/ui-web";
-import {
-  useIsFetching,
-  useMutation,
-  useQueryClient,
-} from "@tanstack/react-query";
-import { useNavigate, useRouterState } from "@tanstack/react-router";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, FileCheck, FileUp } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type AiTarget, AiTargetScreen } from "../components/AiTargetScreen";
-import { answerKey, moonOf } from "../components/AnswerFields";
-import { ModalBoundary } from "../components/ErrorBoundary";
-import { EvidenceSheet } from "../components/EvidenceSheet";
+import { ApplyFailure } from "../components/ImportApplyFailure";
+import { ImportFlowV2 } from "../components/ImportFlowV2";
 import { useFailureOnceClosed } from "../components/ideaActions";
-import { failureCode, rateLimitWords } from "../components/SendFailure";
-import {
-  useModal,
-  useSearchModalAbout,
-  useWorkspace,
-} from "../components/workspace";
+import { failureCode } from "../components/SendFailure";
+import { useWorkspace } from "../components/workspace";
 import { parseScope } from "../lib/ai";
 import {
   type BlockChoice,
@@ -77,14 +64,11 @@ import {
   rowsOf,
 } from "../lib/ai-import";
 import { ApiError, api, unwrap } from "../lib/api";
-import { rejectionReason } from "../lib/autosave";
-import { countingEvidence } from "../lib/evidence";
-import { isTransient, useUnexpectedReference } from "../lib/failure";
 import { readUtf8 } from "../lib/files";
 import { useIsMounted } from "../lib/mounted";
 import { useIsOnline } from "../lib/online";
 import { importContextQuery } from "../lib/queries";
-import { isSessionLost, useSendThrough } from "../lib/send";
+import { useSendThrough } from "../lib/send";
 import {
   AiImportSkeleton,
   Header,
@@ -230,90 +214,20 @@ function BlockRow({
   );
 }
 
-/**
- * "Couldn't apply" with Retry (design-spec 6.7「反映の失敗」): with why some questions can
- * no longer be imported, the reason of a refusal for good (6.0.2), the wait of a rate
- * limit, or the Ref of an unexpected failure. What was edited stays. A lost session takes
- * the app's way (M9 or the sign-in screen) and shows nothing here.
- */
-function ApplyFailure({
-  error,
-  onRetry,
-  isRetryDisabled,
-}: {
-  error: unknown;
-  onRetry: () => void;
-  isRetryDisabled: boolean;
-}) {
-  const { t } = useTranslation(["ai", "app", "errors"]);
-  const rateLimited = rateLimitWords(error);
-  const code = failureCode(error);
-  // A question hidden or gone since ③ read them: the words of its code.
-  const changed =
-    code === "NOT_IMPORTABLE" || code === "QUESTION_NOT_FOUND" ? code : null;
-  const reason =
-    error instanceof ApiError && changed === null
-      ? rejectionReason(error)
-      : null;
-  const isUnexpected =
-    rateLimited === null &&
-    reason === null &&
-    changed === null &&
-    !isTransient(error);
-  const reference = useUnexpectedReference(error, isUnexpected);
-  if (isSessionLost(error)) return null;
-  return (
-    <InlineAlert variant="negative">
-      <Flex gap="space-200" wrap alignItems="center">
-        <Text>{t("ai:import.review.couldNotApply")}</Text>
-        {rateLimited !== null && <Text tone="secondary">{rateLimited}</Text>}
-        {changed !== null && (
-          <Text tone="secondary">{t(`errors:${changed}`)}</Text>
-        )}
-        {reason !== null && (
-          <Text tone="secondary">{t(`app:save.reason.${reason}`)}</Text>
-        )}
-        {reference !== null && (
-          <Text variant="caption" tone="secondary">
-            {t("app:state.ref", { ref: reference.slice(0, 8) })}
-          </Text>
-        )}
-        <Button
-          variant="secondary"
-          size="S"
-          onPress={onRetry}
-          isDisabled={isRetryDisabled}
-        >
-          {t("app:state.retry")}
-        </Button>
-      </Flex>
-    </InlineAlert>
-  );
-}
-
+/** 25 for the caller's self-analysis (design-spec 6.7, v1 format). */
 function ImportFlow({
   target,
   scopeParam,
-  modal,
-  about,
 }: {
   target: AiTarget;
   scopeParam: string | undefined;
-  modal: string | undefined;
-  about: string | undefined;
 }) {
   const { t } = useTranslation(["ai", "errors", "app"]);
   const { me } = useWorkspace();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const modals = useModal();
   const isOnline = useIsOnline();
-  const fauLabel = useFauLabel();
-  const forFact = useRouterState({
-    select: (state) => state.location.state.evidenceForFact === true,
-  });
   const { kind, id, context } = target;
-  const isValidation = kind === "validation";
   const { currency } = context.target;
   const contextKey = importContextQuery(kind, id).queryKey;
   const [scope] = useState<AiScope>(() =>
@@ -343,7 +257,6 @@ function ImportFlow({
   const [asMatched, setAsMatched] = useState<
     ReadonlyMap<string, ContextQuestion>
   >(new Map());
-  const [applyFirst, setApplyFirst] = useState<ReadonlySet<string>>(new Set());
   const [conflict, setConflict] = useState(false);
   // Whether 25 is still open when an apply settles, which may be later: a user who left
   // meanwhile is not taken back.
@@ -367,27 +280,14 @@ function ImportFlow({
       }),
     );
   /** What an apply that went through does, whether 25 is still open or not (6.7 ④). */
-  const sayApplied = ({
-    applied,
-    needsClassification,
-  }: {
-    applied: number;
-    needsClassification: number;
-  }) => {
-    // The answers show on many screens (13's checks and Next steps, 11, the
-    // dashboard's activity): everything is read again.
+  const sayApplied = ({ applied }: { applied: number }) => {
+    // The answers show on many screens (10, the dashboard's activity): everything is
+    // read again.
     void queryClient.invalidateQueries();
-    const updated =
+    ToastQueue.neutral(
       applied === 0
         ? t("ai:import.applied.nothing")
-        : t("ai:import.applied.updated", { count: applied });
-    ToastQueue.neutral(
-      needsClassification === 0
-        ? updated
-        : [
-            updated,
-            t("ai:import.applied.needsFau", { count: needsClassification }),
-          ].join(t("app:separator")),
+        : t("ai:import.applied.updated", { count: applied }),
       { timeout: TOAST_MS },
     );
   };
@@ -533,7 +433,6 @@ function ImportFlow({
     setImported(read);
     setDrafts(read);
     setAsMatched(questions);
-    setApplyFirst(new Set());
     // Current shows the answers as they are now (6.7 ③).
     void queryClient.invalidateQueries({ queryKey: contextKey });
     go("review");
@@ -571,38 +470,11 @@ function ImportFlow({
     !apply.isPending;
   const edit = (questionKey: string, change: Partial<Draft>) =>
     setDrafts((current) =>
-      current.map((draft) => {
-        if (draft.questionKey !== questionKey) return draft;
-        const next = { ...draft, ...change };
-        // A text cleared clears its F/A/U but for Unknown (6.0.3), and takes none but
-        // Unknown after: X3 refuses a Fact or an Assumption without a value.
-        return next.text !== undefined &&
-          next.text.trim() === "" &&
-          next.classification !== null &&
-          next.classification.fau !== "unknown"
-          ? { ...next, classification: null }
-          : next;
-      }),
+      current.map((draft) =>
+        draft.questionKey === questionKey ? { ...draft, ...change } : draft,
+      ),
     );
   const back = () => void navigate({ href: target.returnHref });
-
-  /** Fact on ③ (6.7 ③): kept evidence makes it a Fact; without any, M2 attaches some. */
-  const pressFact = (item: Reviewed) => {
-    const { questionKey, current } = item.question;
-    if (!hasText(current.text)) {
-      // V4 refuses a Fact for an answer with no value: the evidence comes after.
-      setApplyFirst((keys) => new Set(keys).add(questionKey));
-      return;
-    }
-    if (countingEvidence(current.classification?.evidence ?? []).length > 0) {
-      edit(questionKey, { classification: { fau: "fact", confidence: null } });
-      return;
-    }
-    modals.open("evidence", {
-      about: `validation_answer:${id}:${questionKey}`,
-      forFact: true,
-    });
-  };
 
   const comparisonOf = (item: Reviewed) => {
     const { question, draft } = item;
@@ -617,15 +489,11 @@ function ImportFlow({
       current.updatedAt === null
         ? ""
         : formatRelativeTime(current.updatedAt, { timeZone: me.timezone });
-    const state = current.classification?.state ?? null;
     const amountShown = (amount: number | null | undefined) =>
       amount === null || amount === undefined || currency === null
         ? ""
         : formatInputMoney(amount, currency);
     const importedText = draft.text ?? current.text ?? "";
-    const chosen = draft.classification?.fau ?? null;
-    const afterState =
-      chosen ?? (hasText(item.text ?? null) ? "unclassified" : "empty");
     return {
       id: question.questionKey,
       select: (
@@ -653,19 +521,6 @@ function ImportFlow({
             <Text variant="caption" tone="secondary">
               {t("ai:import.review.current")}
             </Text>
-            {question.hasFau && state !== null && (
-              <Flex gap="space-75" alignItems="center">
-                <MoonGlyph state={moonOf[state]} size="S" />
-                <Text variant="caption" tone="secondary">
-                  {fauLabel(state, {
-                    confidence: current.classification?.confidence ?? null,
-                    evidenceCount: countingEvidence(
-                      current.classification?.evidence ?? [],
-                    ).length,
-                  })}
-                </Text>
-              </Flex>
-            )}
           </Flex>
           {isAmount && draft.amount !== undefined && (
             <DiffText
@@ -722,28 +577,6 @@ function ImportFlow({
               isReadOnly={!isOnline}
             />
           )}
-          {question.hasFau && (
-            <FauButtons
-              aria-label={t("ai:import.review.fau", { question: code })}
-              unclassified="label"
-              state={afterState}
-              confidence={draft.classification?.confidence ?? null}
-              hasValue={hasText(item.text ?? null)}
-              // A question hidden or gone takes no evidence or import until unchecked.
-              isDisabled={!isOnline || item.questionError !== null}
-              onChange={(change: FauChange) =>
-                edit(question.questionKey, {
-                  classification: change.fau === null ? null : change,
-                })
-              }
-              onFactPress={() => pressFact(item)}
-            />
-          )}
-          {applyFirst.has(question.questionKey) && (
-            <Text variant="body-sm" tone="notice" elementType="p">
-              {t("ai:import.review.applyFirst")}
-            </Text>
-          )}
           {item.questionError !== null && (
             <Text variant="body-sm" tone="negative" elementType="p">
               {item.questionError}
@@ -753,136 +586,6 @@ function ImportFlow({
       ),
     };
   };
-
-  // M2 from Fact on ③ (6.0.3), on an answer with a value: what it attaches saves it as
-  // a Fact at once. An M2 its URL opens is not from Fact (SDD 4章), so it opens none.
-  const isContextFetching =
-    useIsFetching({ queryKey: contextKey, exact: true }) > 0;
-  const aboutPrefix = `validation_answer:${id}:`;
-  const aboutItem = about?.startsWith(aboutPrefix)
-    ? changed.find(
-        (candidate) =>
-          candidate.question.questionKey === about.slice(aboutPrefix.length),
-      )
-    : undefined;
-  const evidenceFor = useSearchModalAbout(
-    modal,
-    "evidence",
-    aboutItem,
-    step === "review" &&
-      isValidation &&
-      forFact &&
-      aboutItem !== undefined &&
-      hasText(aboutItem.question.current.text),
-    !isContextFetching,
-  );
-  const putCurrent = (
-    questionKey: string,
-    change: (current: ContextQuestion["current"]) => ContextQuestion["current"],
-  ) =>
-    queryClient.setQueryData<ImportContext>(contextKey, (data) =>
-      data === undefined
-        ? data
-        : {
-            ...data,
-            questions: data.questions.map((question) =>
-              question.questionKey === questionKey
-                ? { ...question, current: change(question.current) }
-                : question,
-            ),
-          },
-    );
-
-  const evidenceSheet = evidenceFor !== undefined && id !== undefined && (
-    <ModalBoundary key="evidence" onClose={modals.close}>
-      <EvidenceSheet
-        ideaId={context.target.ideaId ?? ""}
-        validationId={id}
-        item={{
-          target: {
-            type: "validation_answer",
-            id,
-            key: evidenceFor.question.questionKey,
-          },
-          label: [
-            codeOf(evidenceFor.question),
-            evidenceFor.question.prompt,
-          ].join(t("app:separator")),
-          noun: t("ai:import.review.noun"),
-          evidence: evidenceFor.question.current.classification?.evidence ?? [],
-          state:
-            evidenceFor.question.current.classification?.state ??
-            "unclassified",
-          hasValue: true,
-        }}
-        lockVersionNow={() =>
-          queryClient
-            .getQueryData<ImportContext>(contextKey)
-            ?.questions.find(
-              (question) =>
-                question.questionKey === evidenceFor.question.questionKey,
-            )?.current.lockVersion ?? evidenceFor.question.current.lockVersion
-        }
-        saveKey={answerKey(id, evidenceFor.question.questionKey)}
-        forFact
-        onChanged={(result) => {
-          const { questionKey } = evidenceFor.question;
-          // Saved by the user: no "Updated by …" for it (6.7 ③).
-          putCurrent(questionKey, (current) => ({
-            ...current,
-            classification: result.classification,
-            lockVersion: result.lockVersion,
-            updatedAt: new Date().toISOString(),
-            updatedBy: {
-              id: me.id,
-              displayName: me.displayName,
-              avatarUrl: me.avatarUrl,
-              badge: null,
-            },
-          }));
-          // Evidence attached from Fact saved the answer as a Fact (V4 setFact);
-          // its last evidence removed again, it is not one any more (V5).
-          const isFact = result.classification.fau === "fact";
-          setDrafts((current) =>
-            current.map((draft) =>
-              draft.questionKey !== questionKey
-                ? draft
-                : isFact
-                  ? {
-                      ...draft,
-                      classification: { fau: "fact", confidence: null },
-                    }
-                  : draft.classification?.fau === "fact"
-                    ? { ...draft, classification: null }
-                    : draft,
-            ),
-          );
-          void queryClient.invalidateQueries({ queryKey: contextKey });
-        }}
-        onMarkFact={() =>
-          edit(evidenceFor.question.questionKey, {
-            classification: { fau: "fact", confidence: null },
-          })
-        }
-        onReload={() =>
-          void queryClient.invalidateQueries({ queryKey: contextKey })
-        }
-        onClose={modals.close}
-      />
-    </ModalBoundary>
-  );
-  if (target.archived !== null) {
-    // Nothing can be applied (X3 409 ARCHIVED): no field to paste into (6.7「状態」). An
-    // M2 open when the idea was archived stays until closed, saying why it is refused.
-    return (
-      <>
-        <StepsPattern header={header} steps={<ImportSteps current="paste" />}>
-          <InlineAlert>{t(`ai:archived.${target.archived}`)}</InlineAlert>
-        </StepsPattern>
-        {evidenceSheet}
-      </>
-    );
-  }
 
   let content: ReactNode;
   let actions: ReactNode;
@@ -1055,9 +758,7 @@ function ImportFlow({
           <strong>
             {t("ai:import.review.changes", { count: changed.length })}
           </strong>
-          {isValidation
-            ? t("ai:import.review.toApplyFau")
-            : t("ai:import.review.toApply")}
+          {t("ai:import.review.toApply")}
         </Text>
       </Stack>
     );
@@ -1122,20 +823,17 @@ function ImportFlow({
   }
 
   return (
-    <>
-      <StepsPattern
-        header={header}
-        steps={<ImportSteps current={step} />}
-        comparisons={comparisons}
-        footer={footer}
-        note={note}
-        actions={actions}
-        focusKey={step}
-      >
-        {content}
-      </StepsPattern>
-      {evidenceSheet}
-    </>
+    <StepsPattern
+      header={header}
+      steps={<ImportSteps current={step} />}
+      comparisons={comparisons}
+      footer={footer}
+      note={note}
+      actions={actions}
+      focusKey={step}
+    >
+      {content}
+    </StepsPattern>
   );
 }
 
@@ -1162,14 +860,18 @@ export function AiImportScreen({
       title={t("ai:import.title")}
       skeleton={<AiImportSkeleton />}
     >
-      {(target) => (
-        <ImportFlow
-          target={target}
-          scopeParam={search.scope}
-          modal={modal}
-          about={about}
-        />
-      )}
+      {(target) =>
+        target.kind === "self_analysis" ? (
+          <ImportFlow target={target} scopeParam={search.scope} />
+        ) : (
+          <ImportFlowV2
+            target={target}
+            scopeParam={search.scope}
+            modal={modal}
+            about={about}
+          />
+        )
+      }
     </AiTargetScreen>
   );
 }

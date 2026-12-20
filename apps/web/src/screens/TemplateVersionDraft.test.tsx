@@ -53,6 +53,7 @@ const question = (
   options: null,
   displayCondition: null,
   hasFau: true,
+  usesMetrics: [],
   sortOrder: 0,
   copyFrom: null,
   reference: null,

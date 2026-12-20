@@ -69,6 +69,7 @@ const prompt = (
   options: null,
   displayCondition: null,
   hasFau: false,
+  usesMetrics: [],
   ...extra,
 });
 

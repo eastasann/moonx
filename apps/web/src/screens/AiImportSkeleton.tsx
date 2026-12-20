@@ -23,14 +23,24 @@ export function Header({ eyebrow }: { eyebrow: ReactNode }) {
   );
 }
 
-/** 25's steps over the screen, `current` marked (design-spec 6.7). */
-export function ImportSteps({ current }: { current: Step }) {
+/**
+ * 25's steps over the screen, `current` marked (design-spec 6.7). A validation's or
+ * plan's import ends on ④'s result: `applied` marks ④ "Applied" as the current step.
+ */
+export function ImportSteps({ current }: { current: Step | "applied" }) {
   const { t } = useTranslation(["ai"]);
   return (
     <Steps
       aria-label={t("ai:steps")}
-      steps={STEPS.map((id) => ({ id, label: t(`ai:import.step.${id}`) }))}
-      currentId={current}
+      steps={STEPS.map((id) => ({
+        id,
+        label:
+          id === "apply" && current === "applied"
+            ? t("ai:import.step.applied")
+            : t(`ai:import.step.${id}`),
+      }))}
+      currentId={current === "applied" ? "apply" : current}
+      isFinished={current === "applied"}
       doneLabel={t("ai:stepDone")}
     />
   );

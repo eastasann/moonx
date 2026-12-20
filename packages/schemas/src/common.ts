@@ -95,7 +95,7 @@ export const costCategorySchema = z.enum([
 ]);
 export type CostCategory = z.infer<typeof costCategorySchema>;
 
-/** Every number of a validation the DB holds, as `economics_field` lists them. */
+/** The numbers of 18 (V15, V16), in its order: `economics_field`. */
 export const economicsFieldSchema = z.enum([
   "selling_price",
   "operating_days",
@@ -108,23 +108,6 @@ export const economicsFieldSchema = z.enum([
   "purchases_per_customer_month",
 ]);
 export type EconomicsField = z.infer<typeof economicsFieldSchema>;
-
-/**
- * The numbers 18 takes and V15・V16 read and write, in 18's order. The last two of
- * `economicsFieldSchema` are read (history, links, evidence) but not written yet: the
- * release that writes them comes after the one that lets every version read them
- * (04_deployment-procedure.md 4.1).
- */
-export const economicsInputFieldSchema = z.enum([
-  "selling_price",
-  "operating_days",
-  "target_margin",
-  "units_conservative",
-  "units_expected",
-  "units_strong",
-  "units_capacity",
-]);
-export type EconomicsInputField = z.infer<typeof economicsInputFieldSchema>;
 
 export const executionTypeSchema = z.enum([
   "milestone",
@@ -397,6 +380,11 @@ export const templateQuestionSchema = z.object({
   /** Example: `{ "V.02.OCEAN": ["Red", "Mixed"] }`. */
   displayCondition: z.record(z.string(), z.array(z.string())).nullable(),
   hasFau: z.boolean(),
+  /**
+   * The key metrics its `reference` names (design-spec 6.4): a validation question shows
+   * their values beside it and is told when they change (6.2); none for most.
+   */
+  usesMetrics: z.array(z.string()),
 });
 export type TemplateQuestion = z.infer<typeof templateQuestionSchema>;
 
@@ -585,6 +573,7 @@ export const nextStepKindSchema = z.enum([
   "start_section",
   "check_unknowns",
   "ready_to_decide",
+  "review_numbers",
 ]);
 export type NextStepKind = z.infer<typeof nextStepKindSchema>;
 

@@ -138,5 +138,9 @@
     "view": "View",
     "cards": "Cards",
     "table": "Table"
+  },
+  "importReview": {
+    "new": "NEW",
+    "updated": "Updated"
   }
 }

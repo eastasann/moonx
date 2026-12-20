@@ -49,6 +49,22 @@ export const tag = recipe({
     outline: "none",
     selectors: {
       "&[data-focus-visible]": focusRing,
+      // A chosen tag of a TagGroup that chooses (25 ③'s Supports check).
+      "&[data-selection-mode]": { cursor: "pointer" },
+      "&[data-selected]": {
+        background: vars.color.control.primary,
+        borderColor: vars.color.control.primary,
+        color: vars.color.control.onPrimary,
+      },
+      "&[data-disabled]": {
+        cursor: "default",
+        borderColor: vars.color.border.hairline,
+        color: vars.color.text.disabled,
+      },
+      "&[data-disabled][data-selected]": {
+        background: vars.color.control.disabled,
+        borderColor: "transparent",
+      },
     },
   },
   variants: {

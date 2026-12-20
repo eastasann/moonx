@@ -119,14 +119,16 @@ type TreeNode =
   | { kind: "settings"; node: SettingsNode };
 
 /**
- * The settings at the end of the tree (design-spec 6.17): the template's name, then what
- * the kind holds: the AI prompt only for a self analysis, the cost rows and check
- * thresholds only for a validation, the execution rows only for a plan.
+ * The settings at the end of the tree (design-spec 6.17): the template's name and its AI
+ * prompt, then what the kind holds: the cost rows and check thresholds only for a
+ * validation, the execution rows only for a plan.
  */
 export function settingsNodesOf(kind: TemplateKind): SettingsNode[] {
   if (kind === "self_analysis") return ["name", "ai-prompt"];
-  if (kind === "validation") return ["name", "cost-defaults", "check-rules"];
-  return ["name", "execution-presets"];
+  if (kind === "validation") {
+    return ["name", "ai-prompt", "cost-defaults", "check-rules"];
+  }
+  return ["name", "ai-prompt", "execution-presets"];
 }
 
 /**

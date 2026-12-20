@@ -37,6 +37,14 @@ export interface TagGroupProps {
   renderEmptyState?: () => ReactNode;
   /** @default "M" */
   size?: TagSize;
+  /**
+   * Tags pressed to choose them (25 ③'s Supports check, design-spec 6.7): a chosen tag is
+   * filled. Without it the tags are only shown, or removed.
+   */
+  selectionMode?: "multiple";
+  selectedKeys?: Iterable<string>;
+  onSelectionChange?: (keys: Set<string>) => void;
+  isDisabled?: boolean;
   id?: string;
   "aria-label"?: string;
 }
@@ -52,6 +60,10 @@ export function TagGroup({
   description,
   renderEmptyState,
   size = "M",
+  selectionMode,
+  selectedKeys,
+  onSelectionChange,
+  isDisabled = false,
   ...props
 }: TagGroupProps) {
   const { t } = useTranslation(["components"]);
@@ -63,6 +75,16 @@ export function TagGroup({
           onRemove &&
           ((keys: Set<Key>) => onRemove(new Set([...keys].map(String))))
         }
+        selectionMode={selectionMode}
+        selectedKeys={selectedKeys}
+        onSelectionChange={
+          onSelectionChange &&
+          ((keys) =>
+            onSelectionChange(
+              new Set(keys === "all" ? [] : [...keys].map(String)),
+            ))
+        }
+        disabledKeys={isDisabled ? [...items].map((item) => item.id) : []}
         className={styles.group}
       >
         {label != null && <Label className={field.label}>{label}</Label>}

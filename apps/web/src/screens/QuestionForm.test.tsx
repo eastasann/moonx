@@ -7,6 +7,7 @@ import {
 import type {
   Evidence,
   Me,
+  MetricValue,
   Role,
   TemplateSection,
   ValidationAnswer,
@@ -119,6 +120,7 @@ function formApi({
   put,
   evidence = (_call: Call): Response | Promise<Response> | undefined =>
     undefined,
+  metrics = {},
 }: {
   me?: Me | (() => Me);
   section?: TemplateSection;
@@ -134,6 +136,8 @@ function formApi({
   beforeHome?: () => Promise<void> | undefined;
   put?: (call: Call) => Response;
   evidence?: (call: Call) => Response | Promise<Response> | undefined;
+  /** The key metrics V2 returns for the questions that use them. */
+  metrics?: Record<string, MetricValue>;
 } = {}) {
   // What the fake API holds of each answer, so a later save sees the earlier ones.
   const saved = new Map(
@@ -154,6 +158,7 @@ function formApi({
           saved,
         ),
         decidesElsewhere: decidesElsewhere(read.questions, version),
+        metrics,
       },
     );
   const save =
@@ -854,6 +859,76 @@ describe("11 Question form (design-spec 6.2)", () => {
       expect(card("PROOF").textContent).toContain("Empty");
     },
   );
+
+  test("a question that uses numbers: their values beside it; changed after the answer, it says so until marked reviewed", async () => {
+    const user = userEvent.setup();
+    const section: TemplateSection = {
+      ...section01,
+      questions: section01.questions.map((item) =>
+        item.key === "V.01.WHO"
+          ? { ...item, usesMetrics: ["break_even_units_month"] }
+          : item,
+      ),
+    };
+    const changedAt = "2026-12-18T03:00:00.000Z";
+    let reviewed = false;
+    const calls = formApi({
+      section,
+      metrics: {
+        break_even_units_month: { value: 773, bound: "exact", reason: null },
+      },
+      answers: section.questions.map(({ key }) =>
+        key === "V.01.WHO"
+          ? answer(key, {
+              text: "Office workers in Bacolod.",
+              classification: {
+                fau: "assumption",
+                confidence: "medium",
+                state: "assumption",
+                evidence: [],
+              },
+              numbersChanged: !reviewed,
+              numbersChangedAt: changedAt,
+              lockVersion: 2,
+            })
+          : answer(key),
+      ),
+      put: (call) => {
+        reviewed = true;
+        return Response.json(
+          answer("V.01.WHO", {
+            text: "Office workers in Bacolod.",
+            lockVersion: (call.body as { lockVersion: number }).lockVersion,
+          }),
+        );
+      },
+    });
+    renderApp(`${base}/01`);
+    // One question at a time (an earlier test may have left Focus off), WHO quiet.
+    const focus = await screen.findByRole("switch", { name: "Focus" });
+    if (!(focus as HTMLInputElement).checked) await user.click(focus);
+    // Quiet, its card says so under the answer.
+    const who = await screen.findByRole("region", { name: "WHO" });
+    expect(
+      within(who).getByText("Numbers changed after this answer"),
+    ).toBeTruthy();
+    await user.click(within(who).getByRole("button", { name: "WHO" }));
+    expect(
+      await within(card("WHO")).findByText(
+        "Uses: Break-even units / month 773",
+      ),
+    ).toBeTruthy();
+    await user.click(
+      within(card("WHO")).getByRole("button", { name: "Mark as reviewed" }),
+    );
+    // The time of the numbers it was told about, with the version: no text, no history.
+    await waitFor(() =>
+      expect(puts(calls)).toContainEqual({
+        numbersSeenThrough: changedAt,
+        lockVersion: 2,
+      }),
+    );
+  });
 
   test("an answer V2 left out is the API's fault: Something went wrong", async () => {
     formApi({ answers: [answer("V.01.WHO"), answer("V.01.PROBLEM")] });

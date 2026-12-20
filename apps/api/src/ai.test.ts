@@ -1,8 +1,11 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import {
   changeHistory,
+  costItems,
+  evidenceLinks,
   ideas,
   planAnswers,
+  researchLogEntries,
   selfAnalyses,
   selfAnalysisAnswers,
   templateQuestions,
@@ -11,8 +14,18 @@ import {
   templateVersions,
   validationAnswers,
 } from "@moonx/db";
-import { matchBlocks, parseAiReply, readImportedAnswer } from "@moonx/domain";
 import {
+  applyBody,
+  draftOf,
+  matchBlocksV2,
+  parseAiReply,
+  parseAiReplyV2,
+  readImportedAnswer,
+  reviewDrafts,
+} from "@moonx/domain";
+import {
+  type AiExport,
+  type AiExportJsonV2,
   aiExportSchema,
   type ErrorCode,
   errorBodySchema,
@@ -59,6 +72,12 @@ async function exported(cookie: string, query: string) {
   expect(response.status).toBe(200);
   return aiExportSchema.parse(await response.json());
 }
+
+/** The v2 JSON of a validation's or plan's export. */
+const v2 = (json: AiExport["json"]): AiExportJsonV2 => {
+  if (json.version !== 2) throw new Error("Not a v2 export");
+  return json;
+};
 
 async function context(cookie: string, query: string) {
   const response = await call(
@@ -160,75 +179,82 @@ async function teamWithAnswers() {
 }
 
 describe("X1 GET /api/v1/ai/export", () => {
-  test("writes a validation's questions as design-spec 6.6 does", async () => {
+  test("writes a validation as design-spec 6.6 v2 does: instructions, its questions, rows and numbers with their IDs", async () => {
     const team = await teamWithAnswers();
+    const ctx = await context(
+      team.memberCookie,
+      `target=validation&id=${team.validationId}`,
+    );
+    const log = ctx.rows?.researchLog[0]?.shortId as string;
+    expect(log).toMatch(/^RL\.[0-9A-F]{8}$/);
     const result = await exported(
       team.memberCookie,
       `source=validation&id=${team.validationId}&sections=01`,
     );
     expect(result.markdown).toStartWith(
-      '<!-- moonx-export v1 | kind: validation | scope: 01 | idea: Piaya boxes | exported: 2026-10-01T10:00+08:00 -->\n\n# Questions\n\n## [V.01.WHO] WHO\n\n**Question:** Who is the primary paying customer?\n\n**Current answer:**\n\n> HR teams of BPO companies in Bacolod that buy gifts for clients\n\n**F/A/U:** Assumption (Medium)\n\n**Evidence:** Research log 2026-09-12 "Store observation: offices"; https://example.com/piaya\n\n## [V.01.WHY_THEM]',
+      "<!-- moonx-export v2 | kind: validation | scope: 01 | idea: Piaya boxes | exported: 2026-10-01T10:00+08:00 -->\n\n# Instructions\n\n",
+    );
+    expect(result.markdown).toContain(
+      `### [V.01.WHO] WHO\n**Question:** Who is the primary paying customer?`,
+    );
+    expect(result.markdown).toContain(
+      `**Current answer:**\n> HR teams of BPO companies in Bacolod that buy gifts for clients\n**F/A/U:** Assumption (Medium)\n**Evidence:** ${log}; https://example.com/piaya`,
+    );
+    // The six checks with this version's thresholds, and the formulas.
+    expect(result.markdown).toContain("## The six checks\n\n1. Competitors");
+    expect(result.markdown).toContain(
+      "Customers needed / month = Break-even units / month",
     );
     expect(result.questionCount).toBe(10);
+    expect(result.itemCount).toBe(10);
     expect(result.allEmpty).toBe(false);
     expect(result.fileBaseName).toBe(
       "moonx-export-validation-Piaya boxes-2026-10-01",
     );
-    expect(result.json).toMatchObject({
+    expect(v2(result.json)).toMatchObject({
       format: "moonx-export",
-      version: 1,
+      version: 2,
       exportedAt: "2026-10-01T10:00:00+08:00",
       kind: "validation",
       scope: { ideaName: "Piaya boxes", sections: ["01"] },
       templateVersion: 1,
       currency: "PHP",
     });
-    expect(result.json).not.toHaveProperty("prompt");
-    expect(result.json.questions[0]?.answer).toEqual({
+    expect(v2(result.json).questions[0]?.answer).toEqual({
       text: "HR teams of BPO companies in Bacolod that buy gifts for clients",
-      fau: "assumption",
-      confidence: "medium",
-      evidence: [
-        {
-          type: "research_log",
-          date: "2026-09-12",
-          topic: "Store observation: offices",
-        },
-        { type: "url", url: "https://example.com/piaya", note: null },
-      ],
+      fau: "Assumption (Medium)",
+      evidence: [log, "https://example.com/piaya"],
     });
-    // The Reference is on by default: the numbers, checks and lists of 13 to 18.
-    expect(result.json.reference?.checks).toHaveLength(6);
-    expect(result.json.reference?.researchLog).toEqual([
-      {
-        date: "2026-09-12",
-        topic: "Store observation: offices",
-        sourceType: null,
-        supports: ["Demand or problem signal"],
-      },
-    ]);
+    expect(v2(result.json).reference?.checks).toHaveLength(6);
     expect(result.markdown).toContain(
       "# Reference (read-only)\n\n## Key numbers\n\n- Startup cost: Empty",
     );
   });
 
-  test("covers every question section without sections, and leaves out what it is asked to", async () => {
+  test("covers every section of 13 without sections, and leaves out what it is asked to", async () => {
     const team = await teamWithAnswers();
     const whole = await exported(
       team.memberCookie,
       `source=validation&id=${team.validationId}&includeEmpty=false&includeReference=false&includeExamples=false`,
     );
-    expect(whole.json.scope).toEqual({
+    expect(v2(whole.json).scope).toEqual({
       ideaName: "Piaya boxes",
       sections: null,
     });
-    expect(whole.json.questions.map((q) => q.id)).toEqual(["V.01.WHO"]);
-    expect(whole.json).not.toHaveProperty("reference");
+    expect(v2(whole.json).questions.map((q) => q.id)).toEqual(["V.01.WHO"]);
+    expect(v2(whole.json).researchLog.map((row) => row.title)).toEqual([
+      "Store observation: offices",
+    ]);
+    // The template's cost rows and the numbers are all empty.
+    expect(v2(whole.json).costRows).toEqual([]);
+    expect(v2(whole.json).numbers).toEqual([]);
+    expect(whole.itemCount).toBeGreaterThan(50);
+    expect(v2(whole.json)).not.toHaveProperty("reference");
     expect(whole.markdown).toContain("| scope: all |");
     expect(whole.markdown).not.toContain("# Reference");
   });
 
-  test("leaves out the questions OCEAN hides", async () => {
+  test("writes the questions OCEAN hides too, with when they show", async () => {
     const team = await teamWithNewIdea(app, fixtures);
     await saveAnswer(team.validationId, "V.02.OCEAN", team.memberCookie, {
       text: "Red",
@@ -238,13 +264,16 @@ describe("X1 GET /api/v1/ai/export", () => {
       team.memberCookie,
       `source=validation&id=${team.validationId}&sections=02`,
     );
-    const ids = result.json.questions.map((q) => q.id);
+    const ids = v2(result.json).questions.map((q) => q.id);
     expect(ids).toContain("V.02.RED_1");
-    expect(ids).not.toContain("V.02.BLUE_1");
+    expect(ids).toContain("V.02.BLUE_1");
+    expect(
+      v2(result.json).questions.find((q) => q.id === "V.02.BLUE_1")?.shownWhen,
+    ).toBe("V.02.OCEAN is Blue or Mixed");
     expect(result.markdown).toContain("**Choices:** Red / Blue / Mixed");
   });
 
-  test("writes a plan's text sub-items, its tables as Reference", async () => {
+  test("writes a plan's sub-items, its tables with names masked, and its execution items", async () => {
     const team = await teamWithProceedIdea(app, fixtures);
     const draft = await call(
       "POST",
@@ -270,29 +299,32 @@ describe("X1 GET /api/v1/ai/export", () => {
       team.memberCookie,
       `source=business_plan&id=${plan.id}&items=11,1`,
     );
-    expect(result.json.scope).toEqual({
+    expect(v2(result.json).scope).toEqual({
       planName: "Plan A",
       items: [1, 11],
       part: null,
     });
-    expect(result.json.questions.map((q) => q.id)).toEqual([
+    expect(v2(result.json).questions.map((q) => q.id)).toEqual([
       "P.01.1",
       "P.01.2",
       "P.01.3",
       "P.01.4",
       "P.01.5",
       "P.01.6",
+      "P.11.1",
       "P.11.2",
     ]);
-    expect(result.json.questions[0]?.answer).toEqual({
+    expect(v2(result.json).questions[0]?.answer).toEqual({
       text: "Gift boxes for offices",
     });
-    expect(result.json.reference?.tables?.[0]).toMatchObject({
-      id: "P.11.1",
-      rows: [["Ana", "Owner", null, null, null]],
+    // Names stay with the founders: the AI sees "Founder 1".
+    expect(v2(result.json).questions[6]?.table?.rows[0]).toMatchObject({
+      Name: "Founder 1",
+      Role: "Owner",
     });
+    expect(result.markdown).not.toContain("Ana");
     expect(result.markdown).toStartWith(
-      "<!-- moonx-export v1 | kind: business_plan | scope: 01,11 | idea: Piaya boxes / Plan A |",
+      "<!-- moonx-export v2 | kind: business_plan | scope: 01,11 | idea: Piaya boxes / Plan A |",
     );
     expect(result.fileBaseName).toBe(
       "moonx-export-business_plan-Piaya boxes - Plan A-2026-10-01",
@@ -301,14 +333,18 @@ describe("X1 GET /api/v1/ai/export", () => {
       team.memberCookie,
       `source=business_plan&id=${plan.id}&part=b&includeReference=false`,
     );
-    expect(partB.json.scope).toEqual({
+    expect(v2(partB.json).scope).toEqual({
       planName: "Plan A",
       items: null,
       part: "b",
     });
-    expect(partB.json.questions.every((q) => Number(q.section) >= 11)).toBe(
+    expect(v2(partB.json).questions.every((q) => Number(q.section) >= 11)).toBe(
       true,
     );
+    // The template's starting rows, with their type and no assignee.
+    expect(v2(partB.json).executionItems.length).toBeGreaterThan(0);
+    expect(v2(partB.json).executionItems[0]?.fields.Type).toBe("Milestone");
+    expect(partB.markdown).not.toContain("Assignee");
   });
 
   test("writes the caller's own self-analysis with its template's prompt", async () => {
@@ -383,7 +419,7 @@ describe("X1 GET /api/v1/ai/export", () => {
       "EMPTY_SCOPE",
     );
     await refused(
-      `source=validation&id=${validationId}&sections=03`,
+      `source=validation&id=${validationId}&sections=08`,
       "VALIDATION_FAILED",
       "sections",
     );
@@ -403,7 +439,6 @@ describe("X1 GET /api/v1/ai/export", () => {
       { name: "Plan A" },
     );
     const plan = planHomeSchema.parse(await draft.json());
-    await refused(`source=business_plan&id=${plan.id}&items=23`, "EMPTY_SCOPE");
     await refused(
       `source=business_plan&id=${plan.id}&items=1&part=a`,
       "VALIDATION_FAILED",
@@ -459,13 +494,27 @@ describe("X2 GET /api/v1/ai/import/context", () => {
       currency: "PHP",
       archived: false,
     });
+    // Scoped by 13's sections, rows and numbers included.
     expect(ctx.sections.map((s) => [s.key, s.importable])).toEqual([
       ["01", true],
       ["02", true],
+      ["03", true],
       ["04", true],
-      ["08", true],
+      ["05", true],
+      ["06-08", true],
+      ["09", true],
       ["10", true],
     ]);
+    expect(ctx.rows?.researchLog.map((row) => row.topic)).toEqual([
+      "Store observation: offices",
+    ]);
+    expect(
+      ctx.rows?.costItems.find((row) => row.templateKey === "initial.permits")
+        ?.shortId,
+    ).toBe("CO.INITIAL.PERMITS");
+    expect(ctx.numbers?.map((n) => n.shortId)).toContain(
+      "NU.REACHABLE_CUSTOMERS_MONTH",
+    );
     const who = ctx.questions.find((q) => q.questionKey === "V.01.WHO");
     expect(who).toMatchObject({
       prompt: "Who is the primary paying customer?",
@@ -474,6 +523,7 @@ describe("X2 GET /api/v1/ai/import/context", () => {
       importable: true,
       hasFau: true,
       hidden: false,
+      displayCondition: null,
       current: {
         text: "HR teams of BPO companies in Bacolod that buy gifts for clients",
         amount: null,
@@ -491,7 +541,7 @@ describe("X2 GET /api/v1/ai/import/context", () => {
     expect(hidden["V.02.BLUE_1"]).toBe(true);
   });
 
-  test("marks a plan's tables, numbers and execution items as not importable", async () => {
+  test("marks a plan's number sub-items and execution views as not importable, its tables as importable", async () => {
     const team = await teamWithProceedIdea(app, fixtures);
     const draft = await call(
       "POST",
@@ -515,9 +565,14 @@ describe("X2 GET /api/v1/ai/import/context", () => {
     // A plan's answers have no F/A/U (design-spec 6.0.3).
     expect(ctx.questions.some((q) => q.hasFau)).toBe(false);
     expect(importable("P.01.7")).toBe(false);
-    expect(importable("P.11.1")).toBe(false);
+    expect(importable("P.11.1")).toBe(true);
     expect(importable("P.23.1")).toBe(false);
-    expect(ctx.sections.find((s) => s.key === "23")?.importable).toBe(false);
+    // Item 23 takes the execution items of its view.
+    expect(ctx.sections.find((s) => s.key === "23")?.importable).toBe(true);
+    expect(
+      ctx.rows?.executionItems.some((row) => row.type === "milestone"),
+    ).toBe(true);
+    expect(ctx.numbers).toBeNull();
     expect(ctx.sections.find((s) => s.key === "01")).toEqual({
       key: "01",
       title: "Executive Summary",
@@ -619,85 +674,132 @@ describe("X3 POST /api/v1/ai/import/apply", () => {
     const { validationId, memberCookie } = team;
     const result = await exported(
       memberCookie,
-      `source=validation&id=${validationId}&sections=01`,
+      `source=validation&id=${validationId}`,
     );
     const ctx = await context(
       memberCookie,
       `target=validation&id=${validationId}`,
     );
-    const target = { ...ctx, currency: ctx.target.currency };
-    const scope = { kind: "sections", keys: ["01"] } as const;
+    const all = ["01", "02", "03", "04", "05", "06-08", "09", "10"];
+    const reviewOf = (reply: string) => {
+      const matched = matchBlocksV2(parseAiReplyV2(reply), ctx, all);
+      const drafts = matched.flatMap((block) => {
+        if (block.status !== "matched") return [];
+        const draft = draftOf(block, ctx);
+        return draft === null ? [] : [draft];
+      });
+      return { matched, reviewed: reviewDrafts(ctx, drafts) };
+    };
 
-    // The export pasted back as it is: every block with an answer is matched.
-    const pastedBack = matchBlocks(
-      parseAiReply(result.markdown),
-      target,
-      scope,
-    );
-    expect(pastedBack.map((block) => [block.id, block.status])).toEqual([
-      ["V.01.WHO", "matched"],
-    ]);
-    // Applied, it changes nothing: the answers are those exported.
-    const unchanged = await apply(
-      memberCookie,
-      { type: "validation", id: validationId },
-      pastedBack.map((block) => ({
-        questionKey: block.questionKey as string,
-        text: block.answer?.text ?? null,
-        baseLockVersion: lockVersionOf(ctx, block.questionKey as string),
-      })),
-    );
-    expect(unchanged.status).toBe(200);
-    expect(importApplyResultSchema.parse(await unchanged.json()).applied).toBe(
-      0,
-    );
+    // The export pasted back as it is: everything matched, nothing changes.
+    const pastedBack = reviewOf(result.markdown);
+    expect(
+      pastedBack.matched
+        .filter((block) => block.status !== "matched")
+        .map((block) => [
+          block.block.id,
+          block.status,
+          block.block.body?.slice(0, 80),
+        ]),
+    ).toEqual([]);
+    expect(pastedBack.reviewed.filter((item) => item.isChanged)).toEqual([]);
 
+    const rent = ctx.rows?.costItems.find(
+      (row) => row.templateKey === "monthly.rent",
+    );
     const reply = [
       "Here is what I would write.",
       "## [V.01.WHO]",
+      "**F/A/U:** Fact",
+      "**Evidence:** RL.NEW_1",
+      "",
       "HR and admin teams of BPO offices in Bacolod.",
-      "## [V.01.WHY_THEM]",
-      "They give gifts every month.",
+      "## [RL.NEW_1]",
+      "**Date:** 2026-09-30",
+      "**Topic:** BPO offices on Lacson St",
+      "**Source Type:** Store Observation",
+      "**Supports check:** Demand or problem signal",
+      "## [CO.MONTHLY.RENT]",
+      "**Amount:** ₱12,000",
+      "**F/A/U:** Assumption (Medium)",
+      "**Evidence:** RL.NEW_1",
+      "## [NU.SELLING_PRICE]",
+      "**Value:** 450",
+      "**F/A/U:** Assumption (High)",
+      "## [CP.NEW_1]",
+      "**Name:** Bongbong's",
+      "**Typical Price:** 380",
     ].join("\n");
-    const blocks = matchBlocks(parseAiReply(reply), target, scope);
-    expect(blocks.map((block) => block.status)).toEqual([
+    const { matched, reviewed } = reviewOf(reply);
+    expect(matched.map((block) => block.status)).toEqual([
       "unmatched",
       "matched",
       "matched",
+      "matched",
+      "matched",
+      "matched",
     ]);
-    const changes = blocks
-      .filter((block) => block.status === "matched")
-      .map((block) => ({
-        questionKey: block.questionKey as string,
-        text: block.answer?.text ?? null,
-        baseLockVersion: lockVersionOf(ctx, block.questionKey as string),
-      }));
-    const response = await apply(
+    const body = applyBody(ctx, reviewed);
+    const response = await call(
+      "POST",
+      "/api/v1/ai/import/apply",
       memberCookie,
-      { type: "validation", id: validationId },
-      changes,
+      body,
     );
     expect(response.status).toBe(200);
     const applied = importApplyResultSchema.parse(await response.json());
-    expect(applied).toMatchObject({ applied: 2, needsClassification: 2 });
+    expect(applied).toMatchObject({ added: 2, needsClassification: 0 });
+    expect(applied.sections).toEqual(
+      expect.arrayContaining([
+        { key: "01", updated: 1, added: 0 },
+        { key: "03", updated: 0, added: 1 },
+        { key: "04", updated: 0, added: 1 },
+        { key: "05", updated: 1, added: 0 },
+        { key: "06-08", updated: 1, added: 0 },
+      ]),
+    );
 
     const who = await answerRow(validationId, "V.01.WHO");
     expect(who).toMatchObject({
       text: "HR and admin teams of BPO offices in Bacolod.",
-      fau: null,
-      confidence: null,
+      fau: "fact",
       lockVersion: 4,
     });
     // A changed text took in the numbers as they are at the import (SDD 5.7).
     expect(who?.numbersSeenAt).toEqual(who?.updatedAt ?? null);
-    expect(await answerRow(validationId, "V.01.WHY_THEM")).toMatchObject({
-      text: "They give gifts every month.",
-      lockVersion: 1,
+    const [log] = await db
+      .select()
+      .from(researchLogEntries)
+      .where(eq(researchLogEntries.topic, "BPO offices on Lacson St"));
+    expect(log).toMatchObject({
+      validationId,
+      observedOn: "2026-09-30",
+      sourceType: "store_observation",
+      supportsChecks: ["demand_signal"],
+    });
+    const links = await db
+      .select()
+      .from(evidenceLinks)
+      .where(eq(evidenceLinks.researchLogEntryId, log?.id ?? ""));
+    expect(
+      links.map((link) => [link.targetType, link.targetKey]).sort(),
+    ).toEqual([
+      ["cost_item", null],
+      ["validation_answer", "V.01.WHO"],
+    ]);
+    const [rentNow] = await db
+      .select()
+      .from(costItems)
+      .where(eq(costItems.id, rent?.id ?? ""));
+    expect(rentNow).toMatchObject({
+      amount: 12000,
+      fau: "assumption",
+      confidence: "medium",
     });
     const rows = (await historyOf(validationId)).filter(
       (row) => row.source === "ai_import",
     );
-    expect(rows).toHaveLength(2);
+    expect(rows).toHaveLength(5);
     expect(new Set(rows.map((row) => row.batchId))).toEqual(
       new Set([applied.batchId]),
     );
@@ -709,18 +811,22 @@ describe("X3 POST /api/v1/ai/import/apply", () => {
       workspaceId: team.workspace.id,
       changedById: team.member.id,
     });
-    expect(whoRow?.before).toMatchObject({
-      fau: "assumption",
-      confidence: "medium",
-    });
-    expect(whoRow?.after).toMatchObject({
-      text: "HR and admin teams of BPO offices in Bacolod.",
-      fau: null,
-      confidence: null,
-    });
-    expect(whoRow?.after).toHaveProperty("evidenceIds.length", 2);
-    expect(rows.find((row) => row.targetKey === "V.01.WHY_THEM")?.action).toBe(
-      "create",
+    expect(whoRow?.after).toHaveProperty("evidenceIds.length", 3);
+
+    // H3 undoes it whole: the rows it made are deleted, the rest put back.
+    const undone = await call(
+      "POST",
+      `/api/v1/history/batches/${applied.batchId}/revert`,
+      memberCookie,
+    );
+    expect(undone.status).toBe(200);
+    const [logAfter] = await db
+      .select()
+      .from(researchLogEntries)
+      .where(eq(researchLogEntries.id, log?.id ?? ""));
+    expect(logAfter?.deletedAt).not.toBeNull();
+    expect((await answerRow(validationId, "V.01.WHO"))?.text).toBe(
+      "HR teams of BPO companies in Bacolod that buy gifts for clients",
     );
   });
 
@@ -1265,5 +1371,6 @@ describe("X3 POST /api/v1/ai/import/apply", () => {
       team.ownerCookie,
     );
     expect(owner.status).toBe(200);
-  });
+    // Fifty-nine v2 exports read every row of the validation each time.
+  }, 60_000);
 });

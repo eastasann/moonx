@@ -7,6 +7,7 @@ import {
   importTemplateFile,
   loadPublishedCostRows,
   lockTemplateDraft,
+  metricKeysOfReference,
   publishTemplateVersion,
   selfAnalyses,
   TemplateError,
@@ -193,6 +194,7 @@ async function loadVersionDetail(
             string[]
           > | null,
           hasFau: question.hasFau,
+          usesMetrics: metricKeysOfReference(question.reference),
           copyFrom: question.copyFrom as string[] | null,
           reference: question.reference as PlanReferenceSpec[] | null,
           isKeyPublished: published.has(question.questionKey),
@@ -437,7 +439,12 @@ type QuestionValues = Required<
  *
  * @throws {ApiError} INVALID_QUESTION_KEY, VALIDATION_FAILED
  */
-function checkQuestion(kind: TemplateKind, values: QuestionValues) {
+function checkQuestion(
+  kind: TemplateKind,
+  values: QuestionValues,
+  /** A validation question's key metrics, kept from its file (AD10): not sent here. */
+  keptReference: boolean = false,
+) {
   if (!isQuestionKey(values.key, kind)) {
     throw new ApiError(
       "INVALID_QUESTION_KEY",
@@ -461,7 +468,11 @@ function checkQuestion(kind: TemplateKind, values: QuestionValues) {
   if (values.copyFrom !== null && kind !== "business_plan") {
     throw invalid("copyFrom", "invalid_value", "Only plans copy on a draft");
   }
-  if (values.reference !== null && kind !== "business_plan") {
+  if (
+    values.reference !== null &&
+    kind !== "business_plan" &&
+    !(kind === "validation" && keptReference)
+  ) {
     throw invalid("reference", "invalid_value", "Only plans show references");
   }
 }
@@ -573,14 +584,6 @@ export function adminTemplateRoutes({
           new Date(now()),
           async (tx, draft) => {
             if (body.aiPrompt !== undefined) {
-              // Only a self-analysis template has an AI prompt (2026-10-02 user decision).
-              if (draft.kind !== "self_analysis" && body.aiPrompt !== "") {
-                throw invalid(
-                  "aiPrompt",
-                  "too_big",
-                  "Only a self-analysis template has an AI prompt",
-                );
-              }
               await tx
                 .update(templateVersions)
                 .set({ aiPrompt: body.aiPrompt })
@@ -842,7 +845,7 @@ export function adminTemplateRoutes({
                   ? (stored.reference as PlanReferenceSpec[] | null)
                   : body.reference,
             };
-            checkQuestion(draft.kind, values);
+            checkQuestion(draft.kind, values, body.reference === undefined);
             if (
               values.key !== stored.questionKey &&
               (await keyPublished(tx, draft.templateId, stored.questionKey))

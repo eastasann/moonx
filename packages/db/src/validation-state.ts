@@ -40,6 +40,24 @@ const groupBy = <T>(rows: readonly T[], key: (row: T) => string) => {
 };
 
 /**
+ * The key metric keys a question's `reference` lists in its `metrics` entries (SDD 6.3):
+ * a validation question's "Uses numbers", a plan sub-item's reference to the numbers.
+ */
+export function metricKeysOfReference(reference: unknown): string[] {
+  if (!Array.isArray(reference)) return [];
+  return reference.flatMap((spec) =>
+    typeof spec === "object" &&
+    spec !== null &&
+    (spec as { kind?: unknown }).kind === "metrics" &&
+    Array.isArray((spec as { keys?: unknown }).keys)
+      ? ((spec as { keys: unknown[] }).keys.filter(
+          (key) => typeof key === "string",
+        ) as string[])
+      : [],
+  );
+}
+
+/**
  * The sections and questions of each template version in `templateVersionIds`, in
  * template order, as screens and the domain read them (SDD 5.2 TemplateSection).
  */
@@ -84,6 +102,7 @@ export async function loadTemplateSections(
             options: question.options,
             displayCondition: question.displayCondition,
             hasFau: question.hasFau,
+            usesMetrics: metricKeysOfReference(question.reference),
           })),
         }),
       ),

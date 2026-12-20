@@ -529,7 +529,7 @@ export const costsQuery = (ideaId: string, validationId: string) =>
       ),
   });
 
-/** V15 GET: 18's seven numbers, V.08.WORTH, the results and the cost rows (SDD 5.7). */
+/** V15 GET: 18's nine numbers, V.08.WORTH, the results and the cost rows (SDD 5.7). */
 export const economicsQuery = (ideaId: string, validationId: string) =>
   queryOptions({
     queryKey: [...ideaKey(ideaId), "economics"],

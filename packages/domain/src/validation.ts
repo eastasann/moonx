@@ -8,7 +8,7 @@ import {
   costCategorySchema,
   type EconomicsField,
   type EconomicsResult,
-  economicsInputFieldSchema,
+  economicsFieldSchema,
   type Fau,
   type FauBreakdown,
   type FauState,
@@ -313,7 +313,7 @@ const economicsItems = (
   inputs: ReadonlyMap<EconomicsField, EconomicsInputState>,
   ctx: ViewContext,
 ): FauItem[] =>
-  economicsInputFieldSchema.options.map((field) => {
+  economicsFieldSchema.options.map((field) => {
     const input = inputs.get(field);
     const hasValue = input?.value != null;
     const fau = input?.fau ?? null;
@@ -415,7 +415,7 @@ export const evaluateValidation = (
           countB: state.riskCount,
           fau: null,
         };
-      // 05 counts its rows and 06–08 its seven inputs; V.08.WORTH is not one of them
+      // 05 counts its rows and 06–08 its nine inputs; V.08.WORTH is not one of them
       // but still counts in the F/A/U of 06–08 (design-spec 6.1).
       case "05":
       case "06-08": {
@@ -617,6 +617,45 @@ export interface NextStepInput {
   checks: readonly CheckResult[];
   /** Sections with any input. None: nothing is filled in yet. */
   startedSections: ReadonlySet<ValidationSectionKey>;
+}
+
+/**
+ * Next steps with "Review answers after number changes (n)" (design-spec 6.1): after
+ * the evidence to add and the answers to classify, since an answer whose numbers changed
+ * may be out of date. It replaces "Ready to record a decision", which shows only when
+ * nothing else does. The answers come in template order, the first one linked.
+ */
+export function withNumberReview(
+  steps: readonly NextStep[],
+  answers: readonly { sectionKey: string; questionKey: string }[],
+  ctx: ViewContext,
+): NextStep[] {
+  const [first] = answers;
+  if (first === undefined) return [...steps];
+  const home = (
+    first.sectionKey === "08" ? "06-08" : first.sectionKey
+  ) as ValidationSectionKey;
+  const review: NextStep = {
+    kind: "review_numbers",
+    count: answers.length,
+    checkKey: null,
+    sectionKey: home,
+    link: {
+      screen: SECTION_SCREENS[home],
+      workspaceId: ctx.workspaceId,
+      ideaId: ctx.ideaId,
+      ...(SECTION_SCREENS[home] === 11 ? { sectionKey: first.sectionKey } : {}),
+      questionKey: first.questionKey,
+    },
+  };
+  const kept = steps.filter((step) => step.kind !== "ready_to_decide");
+  const at = kept.filter(
+    (step) => step.kind === "add_evidence" || step.kind === "classify",
+  ).length;
+  return [...kept.slice(0, at), review, ...kept.slice(at)].slice(
+    0,
+    NEXT_STEPS_MAX,
+  );
 }
 
 /** At most three, in the priority of design-spec 6.1. */

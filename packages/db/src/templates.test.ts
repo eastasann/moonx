@@ -524,11 +524,6 @@ describe("importTemplateFile", () => {
       })(),
       "sections.0.questions.1.displayCondition.V.01.WHO.0",
     ],
-    [
-      "an AI prompt in a validation file",
-      { ...sampleFile("validation"), aiPrompt: "Discuss with me." },
-      "aiPrompt",
-    ],
   ];
   for (const [what, input, path] of unreadable) {
     test(`refuses ${what} with VALIDATION_FAILED and writes nothing`, async () => {
@@ -540,6 +535,18 @@ describe("importTemplateFile", () => {
       expect(await db.select().from(templates)).toEqual([]);
     });
   }
+
+  test("keeps a validation file's AI prompt: every kind holds one (design-spec 8.4)", async () => {
+    const { versionId } = await importTemplateFile(db, "validation", {
+      ...sampleFile("validation"),
+      aiPrompt: "Prefer local sources.",
+    });
+    const [version] = await db
+      .select({ aiPrompt: templateVersions.aiPrompt })
+      .from(templateVersions)
+      .where(eq(templateVersions.id, versionId));
+    expect(version?.aiPrompt).toBe("Prefer local sources.");
+  });
 
   test("writes the ids newId gives, in the documented order", async () => {
     let n = 0;
@@ -944,6 +951,36 @@ describe("checkTemplateContent", () => {
       ["unknown_metric_key", "q:P.20.1"],
       ["unknown_metric_key", "q:P.20.1"],
     ]);
+  });
+
+  test("unknown_metric_key: a validation question uses only the key metrics 13 and 18 calculate", () => {
+    const uses = (keys: string[]) =>
+      codes(
+        content("validation", [
+          {
+            id: "s1",
+            key: "02",
+            part: null,
+            questions: [
+              q("V.02.SHARE", { reference: [{ kind: "metrics", keys }] }),
+            ],
+          },
+        ]),
+      );
+    expect(
+      uses([
+        "break_even_units_month",
+        "break_even_customers_month",
+        "reachable_customers_month",
+      ]),
+    ).toEqual([]);
+    // A typo and a cost row: a validation question's numbers are the key metrics alone.
+    expect(uses(["reachable_customer_month", "cost_row:monthly.rent"])).toEqual(
+      [
+        ["unknown_metric_key", "q:V.02.SHARE"],
+        ["unknown_metric_key", "q:V.02.SHARE"],
+      ],
+    );
   });
 
   test("copy_from_mismatch: a plan sub-item must hold what the draft copies", () => {

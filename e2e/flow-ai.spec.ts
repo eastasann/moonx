@@ -97,13 +97,28 @@ async function reviewOne(page: Page, reply: string, matched: string) {
   await expect(page.getByText(matched)).toBeVisible();
   await expect(page.getByText("Matched", { exact: true })).toHaveCount(1);
   await page.getByRole("button", { name: "Next" }).click();
-  await expect(page.getByText("1 change", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Apply 1 change" }),
+  ).toBeVisible();
 }
 
-/** Applies ③'s one change: 25 goes back to where it was opened, saying so (6.7 ④). */
-async function applyOne(page: Page) {
+/**
+ * Applies ③'s one change (6.7 ④): a self-analysis's 25 goes back to where it was opened,
+ * saying so; a validation's or plan's shows its result, whose `back` goes there.
+ */
+async function applyOne(
+  page: Page,
+  back?: "Back to validation" | "Back to plan",
+) {
   await page.getByRole("button", { name: "Apply 1 change" }).click();
-  await expect(page.getByText("1 answer updated")).toBeVisible();
+  if (back === undefined) {
+    await expect(page.getByText("1 answer updated")).toBeVisible();
+    return;
+  }
+  await expect(
+    page.getByText("1 change applied", { exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: back }).click();
 }
 
 test.describe("on a desktop", () => {
@@ -197,7 +212,7 @@ test.describe("on a desktop", () => {
     });
   });
 
-  test("11 and 13 of a validation: AI ▼ to 24 and 25; ③'s Fact opens M2; Apply returns to 11 and Cancel to 13", async ({
+  test("11 and 13 of a validation: AI ▼ to 24 and 25; ③'s Fact opens M2; ④ returns to 11 and Cancel to 13", async ({
     page,
     signIn,
     account,
@@ -252,7 +267,8 @@ test.describe("on a desktop", () => {
     });
 
     await test.step("25 → M2 (③ Fact, the answer without evidence)", async () => {
-      const who = page.getByRole("region", { name: /^01 · WHO/ });
+      // ③ groups the changes by section; the one change of 01 is open, with no F/A/U.
+      const who = page.getByRole("region", { name: /^01 Customer/ });
       // The changed answer goes back to Unclassified (6.7 ③): no F/A/U chosen.
       const expectNoneChosen = async () => {
         for (const fau of [/Fact/, /Assumption/, /Unknown/]) {
@@ -270,8 +286,8 @@ test.describe("on a desktop", () => {
       await expectNoneChosen();
     });
 
-    await test.step("25 → 11 (Apply)", async () => {
-      await applyOne(page);
+    await test.step("25 → 11 (Apply, ④ Back to validation)", async () => {
+      await applyOne(page, "Back to validation");
       await expect(page).toHaveURL(`${WEB_ORIGIN}${form}`);
       await expect(
         page.getByRole("heading", { level: 1, name: "01 Customer & Problem" }),
@@ -305,7 +321,7 @@ test.describe("on a desktop", () => {
     });
   });
 
-  test("20 and 21 of a plan: to 24 and to 25, which comes back once applied", async ({
+  test("20 and 21 of a plan: to 24 and to 25, whose ④ comes back once applied", async ({
     page,
     signIn,
     account,
@@ -363,13 +379,13 @@ test.describe("on a desktop", () => {
       );
     });
 
-    await test.step("25 → 20 (Apply)", async () => {
+    await test.step("25 → 20 (Apply, ④ Back to plan)", async () => {
       await reviewOne(
         page,
         "## [P.01.1]\nBiko by the slice, from a stall by the plaza.",
         "[P.01.1] What is the business?",
       );
-      await applyOne(page);
+      await applyOne(page, "Back to plan");
       await expect(page).toHaveURL(`${WEB_ORIGIN}${home}`);
       await expect(
         page.getByRole("heading", { level: 1, name: "Plan A" }),
@@ -403,13 +419,13 @@ test.describe("on a desktop", () => {
       );
     });
 
-    await test.step("25 → 21 (Apply)", async () => {
+    await test.step("25 → 21 (Apply, ④ Back to plan)", async () => {
       await reviewOne(
         page,
         "## [P.01.2]\nShoppers at the Sunday market.",
         "[P.01.2] Who is the primary customer?",
       );
-      await applyOne(page);
+      await applyOne(page, "Back to plan");
       await expect(page).toHaveURL(`${WEB_ORIGIN}${item}`);
       await expect(
         page.getByRole("heading", { level: 1, name: "1 Executive Summary" }),

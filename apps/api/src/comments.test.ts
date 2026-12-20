@@ -201,16 +201,6 @@ describe("C1 POST /api/v1/comments", () => {
         404,
         "NOT_FOUND",
       ],
-      // The database holds it, but 18 does not take it yet.
-      [
-        {
-          type: "economics_input",
-          id: team.validationId,
-          key: "purchases_per_customer_month",
-        },
-        404,
-        "NOT_FOUND",
-      ],
       // The one-minute deck has no market, launch or funding slide (design-spec 6.14).
       [
         { type: "pitch_slide", id: plan.id, key: "one.market" },

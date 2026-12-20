@@ -35,6 +35,7 @@ import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { Elysia } from "elysia";
 import { z } from "zod";
 import type { AccessPlugin } from "./access";
+import { usedMetricsOf } from "./costs";
 import { withHistory } from "./history";
 import { recordChange, type Scope, writeInScope } from "./scope";
 import { loadUserRefs } from "./user-refs";
@@ -106,7 +107,7 @@ async function rowExtras(
   };
 }
 
-async function competitorViews(
+export async function competitorViews(
   db: Executor,
   workspaceId: string,
   validationId: string,
@@ -137,7 +138,7 @@ async function competitorViews(
   });
 }
 
-async function assumptionViews(
+export async function assumptionViews(
   db: Executor,
   workspaceId: string,
   validationId: string,
@@ -163,7 +164,7 @@ async function assumptionViews(
   });
 }
 
-async function riskViews(
+export async function riskViews(
   db: Executor,
   workspaceId: string,
   validationId: string,
@@ -407,6 +408,7 @@ export function validationListRoutes({
             return { question, answer };
           }),
           guidance: await competitorGuidance(db, templateVersionId),
+          metrics: await usedMetricsOf(db, validationId, questions),
         };
       },
       {

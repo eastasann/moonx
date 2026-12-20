@@ -1,4 +1,4 @@
-import { computeEconomics, fauState } from "@moonx/domain";
+import { buildKeyMetrics, computeEconomics, fauState } from "@moonx/domain";
 import type {
   CanReduce,
   ClassificationInput,
@@ -10,6 +10,7 @@ import type {
   EconomicsResult,
   Fau,
   FauState,
+  KeyMetrics,
 } from "@moonx/schemas";
 import { useMemo } from "react";
 import type { AutosaveState, SaveFields } from "../lib/autosave";
@@ -187,12 +188,12 @@ export function numberView(
   };
 }
 
-/** The results of design-spec 6.4 for the rows and numbers as they show. */
-export function economicsOf(
+/** What the calculation of design-spec 6.4 reads of the rows and numbers as they show. */
+function economicsInputOf(
   rows: readonly CostRowView[],
   numbers: readonly NumberView[],
-): EconomicsResult {
-  return computeEconomics({
+) {
+  return {
     costRows: rows.map((view) => ({
       category: view.row.category,
       templateKey: view.row.templateKey,
@@ -207,7 +208,24 @@ export function economicsOf(
         { value: view.value, fau: view.fau },
       ]),
     ),
-  });
+  };
+}
+
+/** The results of design-spec 6.4 for the rows and numbers as they show. */
+export function economicsOf(
+  rows: readonly CostRowView[],
+  numbers: readonly NumberView[],
+): EconomicsResult {
+  return computeEconomics(economicsInputOf(rows, numbers));
+}
+
+/** The key metrics of design-spec 6.4 for the rows and numbers as they show. */
+export function keyMetricsOf(
+  rows: readonly CostRowView[],
+  numbers: readonly NumberView[],
+  result: EconomicsResult,
+): KeyMetrics {
+  return buildKeyMetrics(economicsInputOf(rows, numbers), result);
 }
 
 const unsavedOf = (state: AutosaveState | null, key: string): SaveFields =>
@@ -233,6 +251,12 @@ export function useWorksheet(
         unsavedOf(saves, numberKey(validationId, input.fieldKey)),
       ),
     );
-    return { rows, numbers, result: economicsOf(rows, numbers) };
+    const result = economicsOf(rows, numbers);
+    return {
+      rows,
+      numbers,
+      result,
+      keyMetrics: keyMetricsOf(rows, numbers, result),
+    };
   }, [saves, validationId, costItems, inputs]);
 }

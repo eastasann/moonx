@@ -5,13 +5,11 @@ import {
   type CostRowInput,
   computeEconomics,
   type EconomicsInput,
-  FUTURE_METRIC_KEYS,
   isLinkedMetricKey,
   KEY_METRIC_KEYS,
   keyMetricOf,
   scenarioOf,
 } from "./economics";
-import { formatMetric } from "./pitch";
 
 const amountRow = (
   category: CostRowInput["category"],
@@ -684,6 +682,62 @@ describe("key metrics", () => {
   });
 });
 
+describe("the reach beside break-even (design-spec 6.4)", () => {
+  const withReach = (inputs: EconomicsInput["inputs"]): EconomicsInput => ({
+    ...piaya,
+    inputs: { ...piaya.inputs, ...inputs },
+  });
+  const metricsOf = (input: EconomicsInput) =>
+    buildKeyMetrics(input, computeEconomics(input));
+
+  test("reachable sales and the customers break-even needs, side by side", () => {
+    const metrics = metricsOf(
+      withReach({
+        reachable_customers_month: value(420),
+        purchases_per_customer_month: value(1.5),
+      }),
+    );
+    const breakEven = metrics.break_even_units_month?.value as number;
+    expect(metrics.reachable_customers_month?.value).toBe(420);
+    expect(metrics.reachable_units_month).toEqual({
+      value: 630,
+      bound: "exact",
+      reason: null,
+    });
+    // Rounded up: a part of a customer is one more customer.
+    expect(metrics.break_even_customers_month?.value).toBe(
+      Math.ceil(breakEven / 1.5),
+    );
+  });
+
+  test("without their inputs, each says what it needs; with nothing entered, Empty", () => {
+    const reachOnly = metricsOf(
+      withReach({ reachable_customers_month: value(420) }),
+    );
+    expect(reachOnly.reachable_units_month?.reason).toBe(
+      "needs_purchases_per_customer",
+    );
+    expect(reachOnly.break_even_customers_month?.reason).toBe(
+      "needs_purchases_per_customer",
+    );
+    const purchasesOnly = metricsOf(
+      withReach({ purchases_per_customer_month: value(2) }),
+    );
+    expect(purchasesOnly.reachable_units_month?.reason).toBe(
+      "needs_reachable_customers",
+    );
+    const none = metricsOf({ costRows: [], inputs: {} });
+    expect(none.reachable_units_month?.reason).toBe("empty");
+    expect(none.break_even_customers_month?.reason).toBe("empty");
+    // Break-even's own reason comes first when it cannot be calculated.
+    const noPrice = metricsOf({
+      costRows: piaya.costRows,
+      inputs: { purchases_per_customer_month: value(2) },
+    });
+    expect(noPrice.break_even_customers_month?.reason).toBe("needs_price");
+  });
+});
+
 describe("keyMetricOf", () => {
   const metrics = buildKeyMetrics(piaya, computeEconomics(piaya));
 
@@ -707,20 +761,13 @@ describe("keyMetricOf", () => {
     });
   });
 
-  test("a metric the next release calculates is Empty, and formats as a dash's reason", () => {
-    for (const key of FUTURE_METRIC_KEYS) {
-      expect(keyMetricOf(metrics, key)).toEqual({
-        value: null,
-        bound: "exact",
-        reason: "empty",
-      });
-      expect(formatMetric(key, keyMetricOf(metrics, key), "PHP")).toBe("Empty");
-    }
-    // A template cannot name one yet (AD6 unknown_metric_key).
-    expect(isLinkedMetricKey("reachable_units_month", new Set())).toBe(false);
-  });
-
-  test("any other missing key is a mistake", () => {
+  test("a key metric a snapshot saved before it existed lacks is Empty; any other missing key is a mistake", () => {
+    const { reachable_units_month: _, ...older } = metrics;
+    expect(keyMetricOf(older, "reachable_units_month")).toEqual({
+      value: null,
+      bound: "exact",
+      reason: "empty",
+    });
     expect(() => keyMetricOf(metrics, "scenario_table")).toThrow();
   });
 });

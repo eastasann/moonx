@@ -1,33 +1,19 @@
 import {
-  formatCheckName,
   formatInputMoney,
-  formatInputNumber,
-  formatInputPercent,
   formatIsoDate,
   formatIsoDateTime,
-  formatList,
   i18n,
 } from "@moonx/i18n";
 import {
   AI_EXPORT_FORMAT,
   AI_FORMAT_VERSION,
   AI_REPLY_FORMAT,
-  type AiEvidence,
   type AiExportAnswer,
   type AiExportJson,
   type AiExportQuestion,
   type AiExportScope,
-  type AiReference,
   type AiReply,
-  type CheckResult,
-  type CompetitorType,
-  type Confidence,
-  type Fau,
-  type FauState,
   type KeyMetrics,
-  type PlanTableRow,
-  type SourceType,
-  type SupportsCheck,
   type TemplateKind,
   type TemplateQuestion,
   type TemplateSection,
@@ -129,72 +115,31 @@ export interface AiAnswerInput {
   /** The answer, or the reason of an amount-with-reason question. */
   text: string | null;
   amount: number | null;
-  /** Validation answers only, as 11 shows them. */
-  fau?: { fau: Fau | null; confidence: Confidence | null; state: FauState };
-  /** Validation answers only: the evidence attached, deleted research logs left out. */
-  evidence?: readonly AiEvidence[];
 }
 
-/** The rows of the Reference of a validation (design-spec 6.6), in their screens' order. */
-export interface ValidationReferenceInput {
-  kind: "validation";
-  keyMetrics: KeyMetrics;
-  checks: readonly CheckResult[];
-  competitors: readonly {
-    name: string;
-    type: CompetitorType | null;
-    typicalPrice: number | null;
-    priceNote: string | null;
-    strength: string | null;
-    weakness: string | null;
-  }[];
-  researchLog: readonly {
-    observedOn: string | null;
-    topic: string;
-    sourceType: SourceType | null;
-    supportsChecks: readonly SupportsCheck[];
-  }[];
-  assumptions: readonly { statement: string; confidence: Confidence | null }[];
-  risks: readonly {
-    statement: string;
-    probability: Confidence | null;
-    impact: Confidence | null;
-  }[];
-}
-
-/** What the Reference of a plan reads: the validation's numbers and its tables. */
-export interface PlanReferenceInput {
-  kind: "business_plan";
-  keyMetrics: KeyMetrics;
-  /** The saved rows of each table sub-item, by question ID. */
-  tables: ReadonlyMap<string, readonly PlanTableRow[] | null>;
-}
-
-/** What {@link buildAiExport} writes: a target's template, answers and Reference. */
+/**
+ * What {@link buildAiExport} writes: a self-analysis's template and answers. Validations
+ * and plans have the v2 export (ai-export-v2.ts).
+ */
 export interface AiExportInput {
-  kind: TemplateKind;
+  kind: "self_analysis";
   /** Every section of the pinned template version, in order. */
   sections: readonly TemplateSection[];
   scope: AiScope;
   /** By question ID; a question without one is unanswered. */
   answers: ReadonlyMap<string, AiAnswerInput>;
-  /** The template version's prompt for an AI; only self-analysis templates have one. */
+  /** The template version's prompt for an AI. */
   prompt: string;
   templateVersion: number;
-  /** The workspace's, or the self-analysis's. */
+  /** The self-analysis's. */
   currency: string;
-  /** The idea of a validation or plan. */
-  ideaName: string | null;
-  planName: string | null;
-  /** The owner of a self-analysis, named in its file. */
+  /** The owner of the self-analysis, named in its file. */
   ownerName: string | null;
   exportedAt: Date;
   /** The caller's (`users.timezone`), which the times and the file's date are in. */
   timeZone: string;
   includeEmpty: boolean;
   includeExamples: boolean;
-  /** Null to leave the Reference out. */
-  reference: ValidationReferenceInput | PlanReferenceInput | null;
 }
 
 /** What X1 answers (SDD 5.10). */
@@ -224,7 +169,7 @@ export const aiLabels = () => ({
 });
 
 /** `**Label:**`, the line a field of a question starts with. */
-const field = (label: string, value = "") =>
+export const field = (label: string, value = "") =>
   value === "" ? `**${label}:**` : `**${label}:** ${value}`;
 
 /**
@@ -232,21 +177,21 @@ const field = (label: string, value = "") =>
  * example. A line that would read as a heading the import splits blocks at (`#`, `##`)
  * or as a code fence is escaped, so the export pasted back parses as it was written.
  */
-const escapeStructure = (text: string) =>
+export const escapeStructure = (text: string) =>
   text.replace(/^( {0,3})(#{1,2}(?=\s|$)|```|~~~)/gmu, "$1\\$2");
 
 /**
  * Every line of `text` as a quote, an empty line as a bare `>`. Spaces are kept, so the
  * import reads back the text as it was.
  */
-const quote = (text: string) =>
+export const quote = (text: string) =>
   text
     .split("\n")
     .map((line) => (line === "" ? ">" : `> ${line}`))
     .join("\n");
 
 /** One line: a value written in a heading, a list item or a table cell. */
-const oneLine = (text: string) => text.replace(/\s+/gu, " ").trim();
+export const oneLine = (text: string) => text.replace(/\s+/gu, " ").trim();
 
 const isEmptyAnswer = (
   question: TemplateQuestion,
@@ -287,35 +232,6 @@ function currentAnswerLines(
   );
 }
 
-/** The F/A/U line's value: the state as 11 shows it, an Assumption with its confidence. */
-const fauText = (fau: NonNullable<AiAnswerInput["fau"]>) => {
-  const state = i18n.t(`common:fauState.${fau.state}`);
-  return fau.state === "assumption" && fau.confidence !== null
-    ? i18n.t("ai:fauWithConfidence", {
-        fau: state,
-        confidence: i18n.t(`common:confidence.${fau.confidence}`),
-      })
-    : state;
-};
-
-const evidenceText = (evidence: readonly AiEvidence[]) =>
-  evidence
-    .map((piece) => {
-      if (piece.type === "url") {
-        return piece.note === null
-          ? oneLine(piece.url)
-          : i18n.t("ai:evidence.urlWithNote", {
-              url: oneLine(piece.url),
-              note: oneLine(piece.note),
-            });
-      }
-      const topic = oneLine(piece.topic);
-      return piece.date === null
-        ? i18n.t("ai:evidence.researchLogUndated", { topic })
-        : i18n.t("ai:evidence.researchLog", { date: piece.date, topic });
-    })
-    .join(i18n.t("ai:evidence.separator"));
-
 function questionMarkdown(
   question: TemplateQuestion,
   answer: AiAnswerInput | undefined,
@@ -343,18 +259,6 @@ function questionMarkdown(
     field(labels.currentAnswer),
     currentAnswerLines(question, answer, input.currency),
   );
-  if (
-    input.kind === "validation" &&
-    question.hasFau &&
-    answer?.fau !== undefined &&
-    answer.fau.state !== "empty"
-  ) {
-    parts.push(field(labels.fau, fauText(answer.fau)));
-  }
-  const evidence = answer?.evidence ?? [];
-  if (input.kind === "validation" && evidence.length > 0) {
-    parts.push(field(labels.evidence, evidenceText(evidence)));
-  }
   return parts.join("\n\n");
 }
 
@@ -367,13 +271,6 @@ function questionJson(
   let shown: AiExportAnswer;
   if (question.answerType === "amount_with_reason") {
     shown = { amount: answer?.amount ?? null, reason: text };
-  } else if (input.kind === "validation") {
-    shown = {
-      text,
-      fau: answer?.fau?.fau ?? null,
-      confidence: answer?.fau?.confidence ?? null,
-      evidence: [...(answer?.evidence ?? [])],
-    };
   } else {
     shown = { text };
   }
@@ -395,15 +292,9 @@ function questionJson(
   };
 }
 
-// ---- Reference ----
+// ---- Key numbers (the v2 Reference) ----
 
-const label = (
-  group: "competitorType" | "confidence" | "sourceType",
-  value: string | null,
-): string | null =>
-  value === null ? null : i18n.t(`common:${group}.${value}` as never);
-
-const keyNumbers = (metrics: KeyMetrics, currency: string) =>
+export const keyNumbers = (metrics: KeyMetrics, currency: string) =>
   Object.fromEntries(
     KEY_METRIC_KEYS.map((key) => [
       key,
@@ -415,168 +306,8 @@ const keyNumbers = (metrics: KeyMetrics, currency: string) =>
   );
 
 /** A table cell as 21 shows it. */
-const cellText = (
-  value: string | number | null | undefined,
-  type: "text" | "number" | "percent" | "money",
-  currency: string,
-) => {
-  if (value === null || value === undefined) return null;
-  if (typeof value === "string") return value;
-  switch (type) {
-    case "money":
-      return formatInputMoney(value, currency);
-    case "percent":
-      return formatInputPercent(value);
-    default:
-      return formatInputNumber(value);
-  }
-};
-
-function buildReference(
-  reference: ValidationReferenceInput | PlanReferenceInput,
-  sections: readonly TemplateSection[],
-  currency: string,
-): AiReference {
-  if (reference.kind === "business_plan") {
-    return {
-      keyNumbers: keyNumbers(reference.keyMetrics, currency),
-      tables: sections.flatMap((section) =>
-        section.questions.flatMap((question) => {
-          if (question.options?.kind !== "table") return [];
-          const { columns } = question.options;
-          const rows = reference.tables.get(question.key) ?? [];
-          return [
-            {
-              id: question.key,
-              title: question.title,
-              columns: columns.map((column) => column.label),
-              rows: rows.map((row) =>
-                columns.map((column) =>
-                  cellText(row[column.key], column.type, currency),
-                ),
-              ),
-            },
-          ];
-        }),
-      ),
-    };
-  }
-  return {
-    keyNumbers: keyNumbers(reference.keyMetrics, currency),
-    checks: reference.checks.map((check) => ({
-      name: formatCheckName(check.key, check.params),
-      state: i18n.t(`common:checkState.${check.state}`),
-    })),
-    competitors: reference.competitors.map((row) => ({
-      name: row.name,
-      type: label("competitorType", row.type),
-      typicalPrice:
-        [
-          row.typicalPrice === null
-            ? null
-            : formatInputMoney(row.typicalPrice, currency),
-          row.priceNote,
-        ]
-          .filter((part) => hasText(part))
-          .join(" ") || null,
-      strength: row.strength,
-      weakness: row.weakness,
-    })),
-    researchLog: reference.researchLog.map((row) => ({
-      date: row.observedOn,
-      topic: row.topic,
-      sourceType: label("sourceType", row.sourceType),
-      supports: row.supportsChecks.map((check) =>
-        i18n.t(`common:supportsCheck.${check}`),
-      ),
-    })),
-    assumptions: reference.assumptions.map((row) => ({
-      assumption: row.statement,
-      confidence: label("confidence", row.confidence),
-    })),
-    risks: reference.risks.map((row) => ({
-      risk: row.statement,
-      probability: label("confidence", row.probability),
-      impact: label("confidence", row.impact),
-    })),
-  };
-}
-
-/** One list item of the Reference: the parts that have a value, on one line. */
-const item = (...parts: (string | null | undefined)[]) =>
-  `- ${parts
-    .filter((part): part is string => hasText(part ?? null))
-    .map(oneLine)
-    .join(i18n.t("ai:reference.separator"))}`;
-
-const labelled = (key: string, value: string | null) =>
-  value === null ? null : i18n.t(key as never, { value });
-
-const tableCell = (value: string | null) =>
+export const tableCell = (value: string | null) =>
   value === null ? "" : oneLine(value).replaceAll("|", "\\|");
-
-function referenceMarkdown(reference: AiReference): string {
-  const parts: string[] = [];
-  const list = (heading: string, items: string[]) => {
-    if (items.length > 0) parts.push(`## ${heading}`, items.join("\n"));
-  };
-  list(
-    i18n.t("ai:reference.keyNumbers"),
-    Object.values(reference.keyNumbers).map(
-      ({ label, value }) => `- ${label}: ${value}`,
-    ),
-  );
-  list(
-    i18n.t("ai:reference.checks"),
-    (reference.checks ?? []).map(({ name, state }) => `- ${name}: ${state}`),
-  );
-  list(
-    i18n.t("ai:reference.competitors"),
-    (reference.competitors ?? []).map((row) =>
-      item(
-        row.name,
-        row.type,
-        row.typicalPrice,
-        labelled("ai:reference.strength", row.strength),
-        labelled("ai:reference.weakness", row.weakness),
-      ),
-    ),
-  );
-  list(
-    i18n.t("ai:reference.researchLog"),
-    (reference.researchLog ?? []).map((row) =>
-      item(row.date, row.sourceType, row.topic, formatList(row.supports)),
-    ),
-  );
-  list(
-    i18n.t("ai:reference.assumptions"),
-    (reference.assumptions ?? []).map((row) =>
-      item(row.assumption, labelled("ai:reference.confidence", row.confidence)),
-    ),
-  );
-  list(
-    i18n.t("ai:reference.risks"),
-    (reference.risks ?? []).map((row) =>
-      item(
-        row.risk,
-        labelled("ai:reference.probability", row.probability),
-        labelled("ai:reference.impact", row.impact),
-      ),
-    ),
-  );
-  for (const table of reference.tables ?? []) {
-    if (table.rows.length === 0) continue;
-    parts.push(
-      `## ${table.id} ${oneLine(table.title)}`,
-      [
-        `| ${table.columns.map(tableCell).join(" | ")} |`,
-        `| ${table.columns.map(() => "---").join(" | ")} |`,
-        ...table.rows.map((row) => `| ${row.map(tableCell).join(" | ")} |`),
-      ].join("\n"),
-    );
-  }
-  return parts.join("\n\n");
-}
 
 // ---- How to reply ----
 
@@ -670,35 +401,15 @@ const scopeHeader = (scope: AiScope, covered: readonly TemplateSection[]) =>
 const jsonScope = (
   input: AiExportInput,
   covered: readonly TemplateSection[],
-): AiExportScope => {
-  if (input.kind === "business_plan") {
-    return {
-      planName: input.planName ?? "",
-      items:
-        input.scope.kind === "items"
-          ? covered.map((section) => Number(section.key))
-          : null,
-      part: input.scope.kind === "part" ? input.scope.part : null,
-    };
-  }
-  const sections = scopeKeys(input.scope, covered);
-  return input.kind === "validation"
-    ? { ideaName: input.ideaName ?? "", sections }
-    : { sections };
-};
+): AiExportScope => ({ sections: scopeKeys(input.scope, covered) });
 
-/** The idea a validation or plan export names, "{idea} / {plan}" for a plan. */
-const subjectName = (input: AiExportInput) =>
-  input.kind === "business_plan"
-    ? `${input.ideaName ?? ""} / ${input.planName ?? ""}`
-    : input.kind === "validation"
-      ? (input.ideaName ?? "")
-      : (input.ownerName ?? "");
+/** Whose self-analysis the file is: its owner. */
+const subjectName = (input: AiExportInput) => input.ownerName ?? "";
 
-const UNSAFE_IN_FILE_NAME = /[\\/:*?"<>|\p{Cc}]/gu;
+export const UNSAFE_IN_FILE_NAME = /[\\/:*?"<>|\p{Cc}]/gu;
 
 /** A name safe in a file name: the characters files cannot have become "-". */
-const fileNamePart = (text: string) =>
+export const fileNamePart = (text: string) =>
   text.replace(UNSAFE_IN_FILE_NAME, "-").replace(/\s+/gu, " ").trim();
 
 /**
@@ -706,7 +417,8 @@ const fileNamePart = (text: string) =>
  * hyphens before `>` goes as a whole (replacing `-->` alone leaves `-->` of `--->`), and
  * `--!>`, which also ends an HTML comment, goes with them.
  */
-const headerValue = (text: string) => oneLine(text).replace(/-{2,}!?>/gu, "->");
+export const headerValue = (text: string) =>
+  oneLine(text).replace(/-{2,}!?>/gu, "->");
 
 /**
  * The export of 24 (design-spec 6.6, SDD 5.10 X1) for a scope `scopeSections` accepted:
@@ -738,18 +450,11 @@ export function buildAiExport(
       );
   const replyQuestions = questions.length > 0 ? questions : shown;
   const prompt = hasText(input.prompt) ? input.prompt : null;
-  const reference =
-    input.reference === null
-      ? null
-      : buildReference(input.reference, covered, input.currency);
 
   const header = [
     `moonx-export v${AI_FORMAT_VERSION}`,
     `kind: ${input.kind}`,
     `scope: ${scopeHeader(input.scope, covered)}`,
-    ...(input.kind === "self_analysis"
-      ? []
-      : [`idea: ${headerValue(subjectName(input))}`]),
     `exported: ${formatIsoDateTime(input.exportedAt, { timeZone: input.timeZone })}`,
   ].join(" | ");
   const sections = [
@@ -761,11 +466,6 @@ export function buildAiExport(
     ...questions.map((question) =>
       questionMarkdown(question, input.answers.get(question.key), input),
     ),
-    ...(reference === null
-      ? []
-      : [`# ${labels.reference}`, referenceMarkdown(reference)].filter(
-          (part) => part !== "",
-        )),
     `# ${labels.howToReply}`,
     howToReplyMarkdown(replyQuestions),
   ];
@@ -786,7 +486,6 @@ export function buildAiExport(
     questions: questions.map((question) =>
       questionJson(question, input.answers.get(question.key), input),
     ),
-    ...(reference === null ? {} : { reference }),
     reply: {
       instructions: replyInstructions(replyQuestions),
       example: replyExample(replyQuestions, input.answers),

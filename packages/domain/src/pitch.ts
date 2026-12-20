@@ -33,7 +33,6 @@ import {
 } from "@moonx/schemas";
 import {
   COST_ROW_METRIC_PREFIX,
-  FUTURE_METRIC_KEYS,
   type KeyMetricKey,
   keyMetricOf,
 } from "./economics";
@@ -138,6 +137,10 @@ const METRIC_FORMATS: Record<KeyMetricKey, MetricFormat> = {
   simple_roi: "percent",
   capacity_units_day: "input",
   operating_days: "input",
+  reachable_customers_month: "input",
+  purchases_per_customer_month: "input",
+  reachable_units_month: "units",
+  break_even_customers_month: "input",
 };
 
 const formatAs = (
@@ -184,11 +187,9 @@ export const formatMetric = (
   if (key.startsWith(COST_ROW_METRIC_PREFIX)) {
     return formatAs("typedMoney", metric, currency);
   }
-  const format =
-    (METRIC_FORMATS[key as KeyMetricKey] as MetricFormat | undefined) ??
-    ((FUTURE_METRIC_KEYS as readonly string[]).includes(key)
-      ? "units"
-      : undefined);
+  const format = METRIC_FORMATS[key as KeyMetricKey] as
+    | MetricFormat
+    | undefined;
   if (format === undefined) throw new Error(`No key metric ${key}`);
   return formatAs(format, metric, currency);
 };

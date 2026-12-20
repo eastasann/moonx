@@ -241,6 +241,7 @@ export function AnswerFields({
   ideaId,
   canEdit,
   note,
+  before,
 }: {
   view: AnswerView;
   answers: Answers;
@@ -249,6 +250,8 @@ export function AnswerFields({
   canEdit: boolean;
   /** Under the F/A/U buttons: 02 OCEAN's "Answer … to see the next questions". */
   note?: ReactNode;
+  /** Above the answer: the key metrics the question uses (design-spec 6.2). */
+  before?: ReactNode;
 }) {
   const { t } = useTranslation(["validation", "errors"]);
   const { me, workspace } = useWorkspace();
@@ -290,6 +293,7 @@ export function AnswerFields({
   );
   return (
     <>
+      {before}
       {!canEdit ? (
         hasText(view.text) ? (
           <Text variant="body-long" elementType="p">

@@ -23,6 +23,7 @@ export const current = (extra: Partial<Current> = {}): Current => ({
     state: extra.text ? "unclassified" : "empty",
     evidence: [],
   },
+  rows: null,
   lockVersion: 0,
   updatedAt: null,
   updatedBy: null,
@@ -44,7 +45,9 @@ export const contextQuestion = (
   options: null,
   importable: true,
   hasFau: true,
+  usesMetrics: [],
   hidden: false,
+  displayCondition: null,
   current: current(),
   ...extra,
 });
@@ -64,6 +67,16 @@ const evidence = (id: string, log: typeof survey) => ({
   note: null,
 });
 
+/** X2's rows of a validation or plan with none yet. */
+const noRows = (): NonNullable<ImportContext["rows"]> => ({
+  researchLog: [],
+  competitors: [],
+  assumptions: [],
+  risks: [],
+  costItems: [],
+  executionItems: [],
+});
+
 /** X2 for the validation of `home` (Bacolod Health Bowl): 01 and 02. */
 export const validationContext = (
   extra: Partial<ImportContext["target"]> = {},
@@ -81,6 +94,11 @@ export const validationContext = (
   sections: [
     { key: "01", title: "Customer & Problem", part: null, importable: true },
     { key: "02", title: "Market", part: null, importable: true },
+    { key: "03", title: "Research Log", part: null, importable: true },
+    { key: "04", title: "Competitors", part: null, importable: true },
+    { key: "05", title: "Costs", part: null, importable: true },
+    { key: "06-08", title: "Unit Economics", part: null, importable: true },
+    { key: "09", title: "Assumptions & Risks", part: null, importable: true },
     { key: "10", title: "Final Assessment", part: null, importable: true },
   ],
   questions: [
@@ -138,9 +156,12 @@ export const validationContext = (
       "Which competitors survive?",
       {
         hidden: true,
+        displayCondition: { "V.02.OCEAN": ["Red", "Mixed"] },
       },
     ),
   ],
+  rows: noRows(),
+  numbers: [],
 });
 
 /** X2 for the user's own self-analysis: WHY and the amounts of INCOME. */
@@ -181,6 +202,8 @@ export const selfAnalysisContext = (): ImportContext => ({
       },
     ),
   ],
+  rows: null,
+  numbers: null,
 });
 
 /** A plan of `home`'s idea: items 01 and 02 of Part A, 11 (a table) and 16 of Part B. */
@@ -211,28 +234,39 @@ export const planContext = (archived = false): ImportContext => ({
       },
     ),
   ],
+  rows: noRows(),
+  numbers: null,
 });
 
 /** X1's answer for an export of `home`'s validation. */
 export const exported = (extra: Partial<AiExport> = {}): AiExport => ({
   markdown:
-    "<!-- moonx-export v1 | kind: validation | scope: 01 -->\n\n# Questions\n\n## [V.01.WHO] WHO\n",
+    "<!-- moonx-export v2 | kind: validation | scope: 01 -->\n\n# Current state\n\n### [V.01.WHO] WHO\n",
   json: {
     format: "moonx-export",
-    version: 1,
+    version: 2,
     exportedAt: "2026-10-22T10:00:00+08:00",
     kind: "validation",
     scope: { ideaName: home.idea.name, sections: ["01"] },
     templateVersion: 1,
     currency: "PHP",
+    instructions: "Help the founder.",
     questions: [],
+    researchLog: [],
+    competitors: [],
+    assumptions: [],
+    risks: [],
+    costRows: [],
+    numbers: [],
+    executionItems: [],
     reply: {
       instructions: "Reply in JSON.",
-      example: { format: "moonx-reply", version: 1, answers: [] },
+      example: { format: "moonx-reply", version: 2 },
     },
   },
   fileBaseName: "moonx-export-validation-Bacolod Health Bowl-2026-10-22",
   questionCount: 1,
+  itemCount: 1,
   allEmpty: false,
   ...extra,
 });

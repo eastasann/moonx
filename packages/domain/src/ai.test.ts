@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test";
 import { i18n } from "@moonx/i18n";
 import type {
   MetricValue,
-  PlanTableRow,
   TemplateQuestion,
   TemplateSection,
 } from "@moonx/schemas";
@@ -10,7 +9,9 @@ import {
   type AiAnswerInput,
   type AiExportInput,
   buildAiExport,
+  headerValue,
   isImportable,
+  keyNumbers,
   scopeSections,
 } from "./ai-export";
 import {
@@ -40,6 +41,7 @@ const question = (
   options: null,
   displayCondition: null,
   hasFau: false,
+  usesMetrics: [],
   ...overrides,
 });
 
@@ -99,35 +101,27 @@ const VALIDATION: TemplateSection[] = [
 const WHO: AiAnswerInput = {
   text: "HR teams of BPO companies in Bacolod that buy gifts for clients …",
   amount: null,
-  fau: { fau: "assumption", confidence: "medium", state: "assumption" },
-  evidence: [
-    {
-      type: "research_log",
-      date: "2026-09-12",
-      topic: "Store observation: …",
-    },
-    { type: "url", url: "https://…", note: null },
-  ],
 };
 
+/**
+ * An export input of the v1 format, which only a self-analysis has now; the sections
+ * are generic questions (a validation's, as the format reads any template's).
+ */
 const validationInput = (
   overrides: Partial<AiExportInput> = {},
 ): AiExportInput => ({
-  kind: "validation",
+  kind: "self_analysis",
   sections: VALIDATION,
   scope: { kind: "sections", keys: ["01"] },
   answers: new Map([["V.01.WHO", WHO]]),
   prompt: "",
   templateVersion: 1,
   currency: "PHP",
-  ideaName: "Piaya Gift Box Delivery",
-  planName: null,
   ownerName: null,
   exportedAt: new Date("2026-10-01T02:00:00.000Z"),
   timeZone: "Asia/Manila",
   includeEmpty: true,
   includeExamples: true,
-  reference: null,
   ...overrides,
 });
 
@@ -138,149 +132,7 @@ const exportOf = (input: AiExportInput) => {
   return buildAiExport(input, scoped.sections);
 };
 
-const SPEC_MARKDOWN = `<!-- moonx-export v1 | kind: validation | scope: 01 | idea: Piaya Gift Box Delivery | exported: 2026-10-01T10:00+08:00 -->
-
-# Questions
-
-## [V.01.WHO] WHO
-
-**Question:** Who exactly is the customer?
-
-**Example:** Office workers in Bacolod who …
-
-**Current answer:**
-
-> HR teams of BPO companies in Bacolod that buy gifts for clients …
-
-**F/A/U:** Assumption (Medium)
-
-**Evidence:** Research log 2026-09-12 "Store observation: …"; https://…
-
-## [V.01.WHY_THEM] WHY THEM
-
-**Question:** Why them?
-
-**Current answer:**
-
-> (empty)
-
-# How to reply
-
-Reply in Markdown. For each question you want to update, write one block:
-
-## [V.01.WHO]
-<the final answer, in the same language I used>
-
-- Use the exact IDs in square brackets.
-- Only include questions you are updating.
-- Do not translate my answers. Do not add F/A/U labels.
-`;
-
 describe("the export (design-spec 6.6)", () => {
-  test("writes the Markdown of the spec's example", () => {
-    const result = exportOf(validationInput());
-    expect(result.markdown).toBe(SPEC_MARKDOWN);
-    expect(result.questionCount).toBe(2);
-    expect(result.allEmpty).toBe(false);
-    expect(result.fileBaseName).toBe(
-      "moonx-export-validation-Piaya Gift Box Delivery-2026-10-01",
-    );
-  });
-
-  test("writes the JSON of the spec's example", () => {
-    const { json } = exportOf(validationInput());
-    expect(json).toEqual({
-      format: "moonx-export",
-      version: 1,
-      exportedAt: "2026-10-01T10:00:00+08:00",
-      kind: "validation",
-      scope: { ideaName: "Piaya Gift Box Delivery", sections: ["01"] },
-      templateVersion: 1,
-      currency: "PHP",
-      questions: [
-        {
-          id: "V.01.WHO",
-          section: "01",
-          title: "WHO",
-          question: "Who exactly is the customer?",
-          example: "Office workers in Bacolod who …",
-          hint: null,
-          answerType: "long_text",
-          answer: {
-            text: WHO.text,
-            fau: "assumption",
-            confidence: "medium",
-            evidence: [
-              {
-                type: "research_log",
-                date: "2026-09-12",
-                topic: "Store observation: …",
-              },
-              { type: "url", url: "https://…", note: null },
-            ],
-          },
-        },
-        {
-          id: "V.01.WHY_THEM",
-          section: "01",
-          title: "WHY THEM",
-          question: "Why them?",
-          example: null,
-          hint: null,
-          answerType: "long_text",
-          answer: { text: null, fau: null, confidence: null, evidence: [] },
-        },
-      ],
-      reply: {
-        instructions: i18n.t("ai:reply.json"),
-        example: {
-          format: "moonx-reply",
-          version: 1,
-          answers: [
-            {
-              id: "V.01.WHO",
-              text: "<the final answer, in the same language I used>",
-            },
-          ],
-        },
-      },
-    });
-  });
-
-  test("names every state of F/A/U and a URL's note", () => {
-    const { markdown } = exportOf(
-      validationInput({
-        answers: new Map<string, AiAnswerInput>([
-          [
-            "V.01.WHO",
-            {
-              text: "Offices",
-              amount: null,
-              fau: { fau: "fact", confidence: null, state: "fact_no_evidence" },
-              evidence: [
-                { type: "research_log", date: null, topic: "Talks" },
-                { type: "url", url: "https://example.com", note: "Survey" },
-              ],
-            },
-          ],
-          [
-            "V.01.WHY_THEM",
-            {
-              text: null,
-              amount: null,
-              fau: { fau: "unknown", confidence: null, state: "unknown" },
-            },
-          ],
-        ]),
-      }),
-    );
-    expect(markdown).toContain("**F/A/U:** Fact · No evidence");
-    expect(markdown).toContain(
-      '**Evidence:** Research log "Talks"; https://example.com (Survey)',
-    );
-    expect(markdown).toContain("> (empty)\n\n**F/A/U:** Unknown");
-  });
-
   test("leaves out questions OCEAN hides, and lists a choice's choices", () => {
     const { markdown, json } = exportOf(
       validationInput({
@@ -354,150 +206,26 @@ describe("the export (design-spec 6.6)", () => {
     expect(blocks.map((block) => block.id)).toEqual(["V.01.WHO"]);
   });
 
-  test("writes the Reference of a validation as 13 shows it", () => {
-    const metrics = Object.fromEntries(
-      KEY_METRIC_KEYS.map((key) => [key, exact(10)]),
-    );
-    const { markdown, json } = exportOf(
-      validationInput({
-        reference: {
-          kind: "validation",
-          keyMetrics: { ...metrics, initial_cost_total: exact(85000) },
-          checks: [
-            {
-              key: "competitors",
-              state: "done",
-              count: 3,
-              params: { min: 3, max: 5 },
-              detail: null,
-              link: null,
-            },
-          ],
-          competitors: [
-            {
-              name: "Bongbong's",
-              type: "direct",
-              typicalPrice: 350,
-              priceNote: "per box",
-              strength: "Known brand",
-              weakness: null,
-            },
-            {
-              name: "Market stalls",
-              type: null,
-              typicalPrice: null,
-              priceNote: "varies by size",
-              strength: null,
-              weakness: null,
-            },
-          ],
-          researchLog: [
-            {
-              observedOn: "2026-09-12",
-              topic: "Prices on\nLacson St.",
-              sourceType: "price_check",
-              supportsChecks: ["local_price"],
-            },
-          ],
-          assumptions: [{ statement: "Offices order", confidence: "medium" }],
-          risks: [
-            { statement: "Prices rise", probability: "low", impact: "high" },
-          ],
-        },
-      }),
-    );
-    expect(json.reference?.keyNumbers.initial_cost_total).toEqual({
-      label: "Startup cost",
-      value: "₱85,000",
-    });
-    expect(markdown).toContain(
-      [
-        "# Reference (read-only)",
-        "## Key numbers",
-        "- Startup cost: ₱85,000",
-      ].join("\n\n"),
-    );
-    expect(markdown).toContain("## Checks\n\n- Competitors (3–5): Done");
-    expect(markdown).toContain(
-      "## Competitors\n\n- Bongbong's · Direct Competitor · ₱350 per box · Strength: Known brand\n- Market stalls · varies by size",
-    );
-    expect(markdown).toContain(
-      "## Research log\n\n- 2026-09-12 · Price Check · Prices on Lacson St. · Local price",
-    );
-    expect(markdown).toContain(
-      "## Assumptions\n\n- Offices order · Confidence: Medium",
-    );
-    expect(markdown).toContain(
-      "## Risks\n\n- Prices rise · Probability: Low · Impact: High",
-    );
-    expect(markdown.indexOf("# Reference")).toBeLessThan(
-      markdown.indexOf("# How to reply"),
-    );
-  });
-
   test("writes a typed price in Key numbers as typed, and the calculated amounts as 6.4 rounds them", () => {
     const metrics = Object.fromEntries(
       KEY_METRIC_KEYS.map((key) => [key, exact(10)]),
     );
-    const keyNumbersOf = (price: number) =>
-      exportOf(
-        validationInput({
-          reference: {
-            kind: "validation",
-            keyMetrics: {
-              ...metrics,
-              selling_price: exact(price),
-              variable_cost_per_unit: exact(77),
-              initial_cost_total: exact(85000.5),
-            },
-            checks: [],
-            competitors: [],
-            researchLog: [],
-            assumptions: [],
-            risks: [],
-          },
-        }),
+    const numbersOf = (price: number) =>
+      keyNumbers(
+        {
+          ...metrics,
+          selling_price: exact(price),
+          variable_cost_per_unit: exact(77),
+          initial_cost_total: exact(85000.5),
+        },
+        "PHP",
       );
-    const { markdown, json } = keyNumbersOf(149.5);
-    expect(json.reference?.keyNumbers.selling_price).toEqual({
-      label: "Price",
-      value: "₱149.50",
-    });
-    expect(markdown).toContain("- Price: ₱149.50");
-    expect(markdown).toContain("- Variable cost / sale: ₱77.00");
-    expect(markdown).toContain("- Startup cost: ₱85,001");
-    expect(keyNumbersOf(150).markdown).toContain("- Price: ₱150\n");
+    const numbers = numbersOf(149.5);
+    expect(numbers.selling_price).toEqual({ label: "Price", value: "₱149.50" });
+    expect(numbers.variable_cost_per_unit?.value).toBe("₱77.00");
+    expect(numbers.initial_cost_total?.value).toBe("₱85,001");
+    expect(numbersOf(150).selling_price?.value).toBe("₱150");
   });
-
-  test("writes evidence on one line, whatever its texts hold", () => {
-    const { markdown } = exportOf(
-      validationInput({
-        answers: new Map<string, AiAnswerInput>([
-          [
-            "V.01.WHO",
-            {
-              ...WHO,
-              evidence: [
-                {
-                  type: "url",
-                  url: "https://example.com",
-                  note: "a note\n# Reference (read-only)\nhidden",
-                },
-              ],
-            },
-          ],
-        ]),
-      }),
-    );
-    expect(markdown).toContain(
-      "**Evidence:** https://example.com (a note # Reference (read-only) hidden)",
-    );
-    expect(parseAiReply(markdown).blocks.map((block) => block.id)).toEqual([
-      "V.01.WHO",
-      "V.01.WHY_THEM",
-    ]);
-  });
-
   test("reads back an answer exactly as it is stored", () => {
     const text = "\nLine one\n\n   \nLine two\n";
     const { markdown, json } = exportOf(
@@ -568,7 +296,6 @@ describe("the export of a self-analysis", () => {
         ["SA.INCOME.2", { text: null, amount: 60000 }],
       ]),
       prompt: "Guide me.\n### One question at a time",
-      ideaName: null,
       ownerName: "Ana Reyes",
       ...overrides,
     });
@@ -651,7 +378,7 @@ describe("the export of a self-analysis", () => {
   });
 });
 
-describe("the export of a plan", () => {
+describe("scopes and the header (design-spec 6.6)", () => {
   const SECTIONS = [
     section(
       "01",
@@ -694,98 +421,11 @@ describe("the export of a plan", () => {
       "b",
     ),
   ];
-  const input = (overrides: Partial<AiExportInput> = {}): AiExportInput =>
-    validationInput({
-      kind: "business_plan",
-      sections: SECTIONS,
-      scope: { kind: "items", itemNos: [11, 1] },
-      answers: new Map([["P.01.1", { text: "Gift boxes", amount: null }]]),
-      ideaName: "Piaya: Gifts",
-      planName: "Plan A",
-      reference: {
-        kind: "business_plan",
-        keyMetrics: Object.fromEntries(
-          KEY_METRIC_KEYS.map((key) => [key, exact(1)]),
-        ),
-        tables: new Map<string, PlanTableRow[]>([
-          [
-            "P.11.1",
-            [{ name: "Ana | CEO", share: 0.6, capital: 50000.25 }, {}],
-          ],
-        ]),
-      },
-      ...overrides,
-    });
-
-  test("keeps the header one comment whatever the names hold (design-spec 6.6)", () => {
-    const { markdown } = exportOf(
-      input({ ideaName: "Gifts --> Boxes --!> End", planName: "Plan --->\nB" }),
+  test("keeps the header one comment whatever the names hold", () => {
+    expect(headerValue("Gifts --> Boxes --!> End")).toBe(
+      "Gifts -> Boxes -> End",
     );
-    const header = markdown.split("\n")[0] ?? "";
-    expect(header).toStartWith(
-      "<!-- moonx-export v1 | kind: business_plan | scope: 01,11 | idea: Gifts -> Boxes -> End / Plan -> B |",
-    );
-    expect(header.indexOf("-->")).toBe(header.length - 3);
-    expect(header).not.toContain("--!>");
-  });
-
-  test("exports the text sub-items of the items, the tables only as Reference", () => {
-    const { markdown, json, fileBaseName } = exportOf(input());
-    expect(json.questions.map((q) => q.id)).toEqual(["P.01.1", "P.11.2"]);
-    expect(json.scope).toEqual({
-      planName: "Plan A",
-      items: [1, 11],
-      part: null,
-    });
-    expect(markdown).toStartWith(
-      "<!-- moonx-export v1 | kind: business_plan | scope: 01,11 | idea: Piaya: Gifts / Plan A |",
-    );
-    expect(json.reference?.tables).toEqual([
-      {
-        id: "P.11.1",
-        title: "Founders",
-        columns: ["Name", "Share", "Capital"],
-        rows: [
-          ["Ana | CEO", "60%", "₱50,000.25"],
-          [null, null, null],
-        ],
-      },
-    ]);
-    expect(markdown).toContain(
-      "## P.11.1 Founders\n\n| Name | Share | Capital |\n| --- | --- | --- |\n| Ana \\| CEO | 60% | ₱50,000.25 |\n|  |  |  |",
-    );
-    expect(fileBaseName).toBe(
-      "moonx-export-business_plan-Piaya- Gifts - Plan A-2026-10-01",
-    );
-  });
-
-  test("leaves a table without rows out of the Markdown, not out of the JSON", () => {
-    const { markdown, json } = exportOf(
-      input({
-        reference: {
-          kind: "business_plan",
-          keyMetrics: Object.fromEntries(
-            KEY_METRIC_KEYS.map((key) => [key, exact(1)]),
-          ),
-          tables: new Map(),
-        },
-      }),
-    );
-    expect(markdown).not.toContain("## P.11.1");
-    expect(json.reference?.tables?.[0]?.rows).toEqual([]);
-  });
-
-  test("covers a part, or the whole plan", () => {
-    expect(
-      exportOf(input({ scope: { kind: "part", part: "a" } })).json.scope,
-    ).toEqual({
-      planName: "Plan A",
-      items: null,
-      part: "a",
-    });
-    const whole = exportOf(input({ scope: { kind: "all" } }));
-    expect(whole.markdown).toContain("| scope: all |");
-    expect(whole.json.questions.map((q) => q.id)).toEqual(["P.01.1", "P.11.2"]);
+    expect(headerValue("Plan --->\nB")).toBe("Plan -> B");
   });
 
   test("refuses a scope the template lacks, or with nothing to import", () => {
@@ -921,17 +561,7 @@ describe("reading a reply (design-spec 6.7 ①)", () => {
   });
 
   test("reads an export pasted back as it is: answers only, (empty) as no answer", () => {
-    const { markdown } = exportOf(
-      validationInput({
-        reference: {
-          kind: "business_plan",
-          keyMetrics: Object.fromEntries(
-            KEY_METRIC_KEYS.map((key) => [key, exact(1)]),
-          ),
-          tables: new Map(),
-        },
-      }),
-    );
+    const { markdown } = exportOf(validationInput());
     const reply = parseAiReply(`\n  \n${markdown}`);
     expect(reply.blocks).toEqual([
       { id: "V.01.WHO", body: { kind: "markdown", text: WHO.text as string } },

@@ -265,13 +265,14 @@ describe("templates (design-spec 8.4)", () => {
     expect(await keysOf(v3?.id ?? "")).toEqual([...v2Keys, "V.10.NEXT_STEP"]);
   });
 
-  test("validation and plan templates have no AI prompt", async () => {
-    for (const version of [
-      ...(await versionsOf("validation")),
-      ...(await versionsOf("business_plan")),
-    ])
-      expect(version.aiPrompt).toBe("");
-    expect((await versionsOf("self_analysis"))[0]?.aiPrompt).not.toBe("");
+  test("every template holds the AI prompt of its file", async () => {
+    for (const kind of [
+      "self_analysis",
+      "validation",
+      "business_plan",
+    ] as const)
+      for (const version of await versionsOf(kind))
+        expect(version.aiPrompt).not.toBe("");
   });
 
   test("only Mobile Bike Repair is on v2", async () => {

@@ -147,6 +147,9 @@
       "classify": "Classify answers ({{count, integer}})",
       "classifyWhy_one": "{{count, integer}} answer has content but no Fact, Assumption or Unknown.",
       "classifyWhy_other": "{{count, integer}} answers have content but no Fact, Assumption or Unknown.",
+      "review_numbers": "Review answers after number changes ({{count, integer}})",
+      "review_numbersWhy_one": "1 answer may use old numbers.",
+      "review_numbersWhy_other": "{{count, integer}} answers may use old numbers.",
       "start_customer_problem": "Start with {{section}}",
       "start_customer_problemWhy": "Nothing is filled in yet.",
       "check": {
@@ -463,6 +466,8 @@
     "inputs": "Inputs",
     "dailySales": "Daily sales",
     "dailySalesUnit": "units / day",
+    "reach": "Reach",
+    "reachUnit": "a month",
     "column": {
       "mark": "State",
       "name": "Input",
@@ -587,5 +592,12 @@
       "create": "Create draft",
       "later": "Later"
     }
+  },
+  "numbers": {
+    "uses": "Uses: {{list}}",
+    "value": "{{label}} {{value}}",
+    "fillFirst": "Fill 05–08 first",
+    "changed": "Numbers changed after this answer",
+    "markReviewed": "Mark as reviewed"
   }
 }

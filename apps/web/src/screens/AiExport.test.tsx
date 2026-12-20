@@ -117,6 +117,21 @@ describe("24 Export for AI (design-spec 6.6)", () => {
     const calls = exportApi();
     renderApp(exportPath(`source=validation&id=${validationId}`));
     const sections = await screen.findByRole("group", { name: "Sections" });
+    // 13's sections, those of rows and numbers too (design-spec 6.6「範囲」).
+    expect(
+      within(sections)
+        .getAllByRole("checkbox")
+        .map((box) => box.closest("label")?.textContent),
+    ).toEqual([
+      "01 Customer & Problem",
+      "02 Market",
+      "03 Research Log",
+      "04 Competitors",
+      "05 Costs",
+      "06–08 Unit Economics",
+      "09 Assumptions & Risks",
+      "10 Final Assessment",
+    ]);
     for (const box of within(sections).getAllByRole("checkbox")) {
       expect((box as HTMLInputElement).checked).toBe(true);
     }
@@ -129,6 +144,9 @@ describe("24 Export for AI (design-spec 6.6)", () => {
       within(sections).getByRole("checkbox", { name: "10 Final Assessment" }),
     );
     await user.click(
+      within(sections).getByRole("checkbox", { name: /^06–08/ }),
+    );
+    await user.click(
       within(sections).getByRole("checkbox", { name: "01 Customer & Problem" }),
     );
     await user.click(
@@ -138,7 +156,7 @@ describe("24 Export for AI (design-spec 6.6)", () => {
     await waitFor(() => expect(exportCalls(calls)).toHaveLength(1));
     // In template order, whatever order they were ticked in.
     expect(exportCalls(calls)[0]?.path).toContain(
-      "sections=01&sections=10&includeEmpty=false",
+      "sections=01&sections=06-08&sections=10&includeEmpty=false",
     );
   });
 
@@ -345,7 +363,7 @@ describe("24 Export for AI (design-spec 6.6)", () => {
     await user.click(screen.getByRole("radio", { name: "Part A" }));
     expect(
       screen.getByRole("checkbox", {
-        name: "Include reference (key numbers and tables)",
+        name: "Include reference (key numbers and the validation)",
       }),
     ).toBeTruthy();
     await user.click(nextButton());

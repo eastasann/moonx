@@ -197,6 +197,17 @@ export const emptyExcerpt = style({
   color: vars.color.text.tertiary,
 });
 
+/**
+ * What needs the user under a quiet card's excerpt (6.2「Numbers changed after this
+ * answer」), in the amber of attention (06 notice) as 6.2's "Not classified yet".
+ */
+export const quietNotice = style({
+  ...typography("caption"),
+  margin: 0,
+  marginBlockStart: vars.space["50"],
+  color: vars.color.notice.fg,
+});
+
 export const status = style({
   ...typography("caption"),
   display: "inline-flex",

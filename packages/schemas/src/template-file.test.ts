@@ -156,10 +156,21 @@ describe("templateFileSchema", () => {
     ]);
   });
 
-  test("refuses what only another kind holds", () => {
-    expect(
-      paths(file("validation", [question("V.01.WHO")], { aiPrompt: "Talk" })),
-    ).toEqual(["aiPrompt"]);
+  test("refuses what only another kind holds; every kind holds an AI prompt", () => {
+    for (const kind of [
+      "self_analysis",
+      "validation",
+      "business_plan",
+    ] as const) {
+      const key = {
+        self_analysis: "SA.WHY.1",
+        validation: "V.01.WHO",
+        business_plan: "P.01.1",
+      }[kind];
+      expect(paths(file(kind, [question(key)], { aiPrompt: "Talk" }))).toEqual(
+        [],
+      );
+    }
     // A blank prompt counts as none.
     expect(
       paths(file("business_plan", [question("P.01.1")], { aiPrompt: " \n" })),

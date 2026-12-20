@@ -2,6 +2,7 @@ import {
   DEFAULT_OPERATING_DAYS,
   DEFAULT_TARGET_MARGIN,
   hasText,
+  keyMetricOf,
 } from "@moonx/domain";
 import {
   formatInputMoney,
@@ -11,16 +12,19 @@ import {
   i18n,
 } from "@moonx/i18n";
 import {
+  type EconomicsField,
   type EconomicsInput,
-  type EconomicsInputField,
   type EconomicsResult,
-  economicsInputFieldSchema,
+  economicsFieldSchema,
   type economicsSchema,
   type FauState,
+  type KeyMetrics,
   numberTextSchema,
   operatingDaysSchema,
   percentToRate,
+  purchasesPerCustomerSchema,
   rateToPercent,
+  reachableCustomersSchema,
   type ScenarioColumn,
   sellingPriceSchema,
   targetMarginInputSchema,
@@ -83,6 +87,7 @@ import {
 import { ModalBoundary } from "../components/ErrorBoundary";
 import { EvidenceSheet } from "../components/EvidenceSheet";
 import { ItemHistoryButton } from "../components/HistoryPanel";
+import { NumbersUsed } from "../components/NumbersUsed";
 import { type RowFieldsSpec, useRowFields } from "../components/RowFields";
 import { SaveFailureNote } from "../components/SaveFeedback";
 import { SectionTitle } from "../components/SectionTitle";
@@ -158,9 +163,14 @@ const SALES_FIELDS = [
   "units_strong",
   "units_capacity",
 ] as const;
+/** The reach of the Reach table, read beside break-even (design-spec 6.4). */
+const REACH_FIELDS = [
+  "reachable_customers_month",
+  "purchases_per_customer_month",
+] as const;
 
 /** M2's `about` for a number (SDD 4章): the validation, keyed by the field. */
-const aboutOf = (validationId: string, field: EconomicsInputField) =>
+const aboutOf = (validationId: string, field: EconomicsField) =>
   `economics_input:${validationId}:${field}`;
 
 /** What M2 is about on 18: a number, or the answer to WORTH. */
@@ -172,7 +182,7 @@ type EvidenceTarget =
 function putNumber(
   queryClient: QueryClient,
   dataKey: EconomicsKey,
-  input: Partial<EconomicsInput> & { fieldKey: EconomicsInputField },
+  input: Partial<EconomicsInput> & { fieldKey: EconomicsField },
 ) {
   putSaved<Economics>(queryClient, dataKey, (data) =>
     data === undefined
@@ -195,7 +205,7 @@ function numberTarget(
   workspaceId: string,
   dataKey: EconomicsKey,
   validationId: string,
-  field: EconomicsInputField,
+  field: EconomicsField,
   noun: string,
 ): SaveTarget {
   return {
@@ -248,7 +258,9 @@ const typedSchemas = {
   units_expected: numberTextSchema(unitsPerDaySchema),
   units_strong: numberTextSchema(unitsPerDaySchema),
   units_capacity: numberTextSchema(unitsPerDaySchema),
-} as const satisfies Record<EconomicsInputField, unknown>;
+  reachable_customers_month: numberTextSchema(reachableCustomersSchema),
+  purchases_per_customer_month: numberTextSchema(purchasesPerCustomerSchema),
+} as const satisfies Record<EconomicsField, unknown>;
 
 /** A number as its field holds it: the text typed, blank for none. */
 interface NumberValues {
@@ -256,7 +268,7 @@ interface NumberValues {
 }
 
 /** The text a field shows for a stored number: the target margin as its %. */
-const typedOf = (field: EconomicsInputField, value: number | null) =>
+const typedOf = (field: EconomicsField, value: number | null) =>
   value === null
     ? ""
     : formatInputNumber(
@@ -606,10 +618,13 @@ function Warnings({ result }: { result: EconomicsResult }) {
  */
 function Results({
   result,
+  keyMetrics,
   targetMargin,
   withScenarios,
 }: {
   result: EconomicsResult;
+  /** For the reach beside break-even. */
+  keyMetrics: KeyMetrics;
   /** The target margin in use: the one entered, else the default. */
   targetMargin: number;
   /** On a phone the scenarios stay in the results; wider, their table is under both. */
@@ -680,6 +695,18 @@ function Results({
           "units",
           t("validation:economics.unit.perDay"),
           breakEvenMore,
+        )}
+        {tile(
+          t("common:metric.reachable_units_month"),
+          keyMetricOf(keyMetrics, "reachable_units_month"),
+          "units",
+          t("validation:economics.unit.perMonth"),
+        )}
+        {tile(
+          t("common:metric.break_even_customers_month"),
+          keyMetricOf(keyMetrics, "break_even_customers_month"),
+          "typedUnits",
+          t("validation:economics.unit.perMonth"),
         )}
         {tile(
           t("validation:economics.result.targetMargin"),
@@ -805,21 +832,19 @@ function EconomicsBody({
   const data = economicsQuery(idea.id, validationId);
   const query = useQuery(data);
   const { isSlow, retry: retrySlow } = useSlowLoading(query.isPending, [data]);
-  const { numbers, result } = useWorksheet(
+  const { numbers, result, keyMetrics } = useWorksheet(
     validationId,
     query.data?.costItems ?? NO_ROWS,
     query.data?.inputs ?? NO_INPUTS,
   );
-  const [sheetField, setSheetField] = useState<EconomicsInputField | null>(
-    null,
-  );
+  const [sheetField, setSheetField] = useState<EconomicsField | null>(null);
   const [editRequest, setEditRequest] = useState<{
     key: string;
     columnId: string;
   } | null>(null);
   const [isWorthOpen, setWorthOpen] = useState(search.q === WORTH);
 
-  const targetOf = (field: EconomicsInputField) =>
+  const targetOf = (field: EconomicsField) =>
     numberTarget(
       queryClient,
       idea.id,
@@ -846,7 +871,7 @@ function EconomicsBody({
       about: aboutOf(validationId, view.input.fieldKey),
       forFact: isFact,
     });
-  const openNumber = (field: EconomicsInputField) => {
+  const openNumber = (field: EconomicsField) => {
     if (isPhone) setSheetField(field);
     else setEditRequest({ key: field, columnId: "value" });
   };
@@ -931,7 +956,7 @@ function EconomicsBody({
   // Leaving 18 sends what waits (design-spec 6.0.2「画面を離れるとき」).
   useEffect(
     () => () => {
-      for (const field of economicsInputFieldSchema.options) {
+      for (const field of economicsFieldSchema.options) {
         autosave.flush(numberKey(validationId, field));
       }
       autosave.flush(answerKey(validationId, WORTH));
@@ -972,7 +997,7 @@ function EconomicsBody({
     );
   }
 
-  const viewOf = (field: EconomicsInputField) =>
+  const viewOf = (field: EconomicsField) =>
     numbers.find(({ input }) => input.fieldKey === field);
   const columns: TableColumn[] = [
     { id: "mark", name: t("validation:economics.column.mark"), isMark: true },
@@ -1001,19 +1026,19 @@ function EconomicsBody({
       isRowActions: true,
     },
   ];
-  const numberItem = (field: EconomicsInputField) =>
+  const numberItem = (field: EconomicsField) =>
     ({
       kind: "item",
       item: { type: "economics_input", id: validationId, key: field },
     }) as const;
-  const showComments = (field: EconomicsInputField) =>
+  const showComments = (field: EconomicsField) =>
     panel.show("comments", numberItem(field));
-  const showHistory = (field: EconomicsInputField) =>
+  const showHistory = (field: EconomicsField) =>
     panel.show("history", numberItem(field));
   const table = (
     label: string,
     unit: string | null,
-    fields: readonly EconomicsInputField[],
+    fields: readonly EconomicsField[],
   ) => (
     <Stack gap="space-100">
       <Flex gap="space-200" alignItems="baseline">
@@ -1035,7 +1060,7 @@ function EconomicsBody({
         })}
         textValue={({ id }) => t(`common:economicsField.${id}`)}
         isRowEditable={() => canEdit}
-        onRowAction={(key) => setSheetField(key as EconomicsInputField)}
+        onRowAction={(key) => setSheetField(key as EconomicsField)}
         editRequest={editRequest}
         onEditRequestMet={() => setEditRequest(null)}
         renderCell={({ id, view }, column, { isEditing, isCard }) => {
@@ -1160,6 +1185,11 @@ function EconomicsBody({
               t("validation:economics.dailySalesUnit"),
               SALES_FIELDS,
             )}
+            {table(
+              t("validation:economics.reach"),
+              t("validation:economics.reachUnit"),
+              REACH_FIELDS,
+            )}
             {costs}
             {worthView !== null && worthQuestion !== null && (
               <QuestionList>
@@ -1184,6 +1214,11 @@ function EconomicsBody({
                     }
                     excerpt={hasText(worthView.text) ? worthView.text : null}
                     commentCount={worth.commentCount}
+                    notice={
+                      worth.numbersChanged
+                        ? t("validation:numbers.changed")
+                        : undefined
+                    }
                     actions={
                       <>
                         <ItemCommentsButton
@@ -1212,6 +1247,16 @@ function EconomicsBody({
                         validationId={validationId}
                         ideaId={idea.id}
                         canEdit={canEdit}
+                        before={
+                          <NumbersUsed
+                            keys={worthQuestion.usesMetrics}
+                            metrics={query.data.metrics}
+                            answer={worthView.answer}
+                            validationId={validationId}
+                            ideaId={idea.id}
+                            canEdit={canEdit}
+                          />
+                        }
                       />
                     )}
                   </QuestionCard>
@@ -1224,6 +1269,7 @@ function EconomicsBody({
         results={
           <Results
             result={result}
+            keyMetrics={keyMetrics}
             targetMargin={
               viewOf("target_margin")?.value ?? DEFAULT_TARGET_MARGIN
             }
@@ -1374,7 +1420,7 @@ export function EconomicsScreen({
           shows: (item) =>
             item.id === data.validationId &&
             (item.type === "economics_input"
-              ? economicsInputFieldSchema.safeParse(item.key).success
+              ? economicsFieldSchema.safeParse(item.key).success
               : item.type === "validation_answer" &&
                 (item.key ?? "").startsWith("V.08.") &&
                 (numbers.data === undefined ||
@@ -1389,7 +1435,7 @@ export function EconomicsScreen({
                 question?.key === target.key ? question.title : undefined,
               );
             }
-            const field = economicsInputFieldSchema.safeParse(target.key);
+            const field = economicsFieldSchema.safeParse(target.key);
             return field.success ? economicsLabel(field.data) : undefined;
           },
         };

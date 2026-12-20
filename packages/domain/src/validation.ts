@@ -8,7 +8,7 @@ import {
   costCategorySchema,
   type EconomicsField,
   type EconomicsResult,
-  economicsFieldSchema,
+  economicsInputFieldSchema,
   type Fau,
   type FauBreakdown,
   type FauState,
@@ -313,7 +313,7 @@ const economicsItems = (
   inputs: ReadonlyMap<EconomicsField, EconomicsInputState>,
   ctx: ViewContext,
 ): FauItem[] =>
-  economicsFieldSchema.options.map((field) => {
+  economicsInputFieldSchema.options.map((field) => {
     const input = inputs.get(field);
     const hasValue = input?.value != null;
     const fau = input?.fau ?? null;

@@ -888,6 +888,7 @@ function answerStore(
             text: after.text,
             fau: after.fau,
             confidence: after.confidence,
+            ...(after.text === null ? {} : { numbersSeenAt: at }),
             ...created,
           })
           .onConflictDoNothing()
@@ -901,6 +902,8 @@ function answerStore(
             text: after.text,
             fau: after.fau,
             confidence: after.confidence,
+            // The text took in the numbers as they are now (SDD 5.7), as V3 does.
+            ...(after.text === stored.text ? {} : { numbersSeenAt: at }),
             ...bumped(stored),
           })
           .where(

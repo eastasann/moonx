@@ -557,7 +557,7 @@ export function commentRoutes({ access, db, now }: CommentRoutesOptions) {
           id: target.id,
           key: target.key ?? null,
         };
-        await checkCommentKey(db, ref, "target.key");
+        await checkCommentKey(db, ref, "target.key", true);
         const at = new Date(now());
         const created = await writeInScope(
           db,

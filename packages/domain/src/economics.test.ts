@@ -5,11 +5,13 @@ import {
   type CostRowInput,
   computeEconomics,
   type EconomicsInput,
+  FUTURE_METRIC_KEYS,
   isLinkedMetricKey,
   KEY_METRIC_KEYS,
   keyMetricOf,
   scenarioOf,
 } from "./economics";
+import { formatMetric } from "./pitch";
 
 const amountRow = (
   category: CostRowInput["category"],
@@ -703,6 +705,19 @@ describe("keyMetricOf", () => {
       bound: "exact",
       reason: "empty",
     });
+  });
+
+  test("a metric the next release calculates is Empty, and formats as a dash's reason", () => {
+    for (const key of FUTURE_METRIC_KEYS) {
+      expect(keyMetricOf(metrics, key)).toEqual({
+        value: null,
+        bound: "exact",
+        reason: "empty",
+      });
+      expect(formatMetric(key, keyMetricOf(metrics, key), "PHP")).toBe("Empty");
+    }
+    // A template cannot name one yet (AD6 unknown_metric_key).
+    expect(isLinkedMetricKey("reachable_units_month", new Set())).toBe(false);
   });
 
   test("any other missing key is a mistake", () => {

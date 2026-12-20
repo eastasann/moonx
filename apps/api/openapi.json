@@ -2365,7 +2365,9 @@
                                       "target_margin_unreachable",
                                       "not_recovered",
                                       "empty",
-                                      "unknown"
+                                      "unknown",
+                                      "needs_reachable_customers",
+                                      "needs_purchases_per_customer"
                                     ]
                                   }
                                 },
@@ -2396,7 +2398,9 @@
                                       "target_margin_unreachable",
                                       "not_recovered",
                                       "empty",
-                                      "unknown"
+                                      "unknown",
+                                      "needs_reachable_customers",
+                                      "needs_purchases_per_customer"
                                     ]
                                   }
                                 },
@@ -2427,7 +2431,9 @@
                                       "target_margin_unreachable",
                                       "not_recovered",
                                       "empty",
-                                      "unknown"
+                                      "unknown",
+                                      "needs_reachable_customers",
+                                      "needs_purchases_per_customer"
                                     ]
                                   }
                                 },
@@ -2458,7 +2464,9 @@
                                       "target_margin_unreachable",
                                       "not_recovered",
                                       "empty",
-                                      "unknown"
+                                      "unknown",
+                                      "needs_reachable_customers",
+                                      "needs_purchases_per_customer"
                                     ]
                                   }
                                 },
@@ -2985,7 +2993,9 @@
                                   "units_conservative",
                                   "units_expected",
                                   "units_strong",
-                                  "units_capacity"
+                                  "units_capacity",
+                                  "reachable_customers_month",
+                                  "purchases_per_customer_month"
                                 ]
                               },
                               "tab": { "type": "string" },
@@ -3298,7 +3308,9 @@
                                       "target_margin_unreachable",
                                       "not_recovered",
                                       "empty",
-                                      "unknown"
+                                      "unknown",
+                                      "needs_reachable_customers",
+                                      "needs_purchases_per_customer"
                                     ]
                                   }
                                 },
@@ -3329,7 +3341,9 @@
                                       "target_margin_unreachable",
                                       "not_recovered",
                                       "empty",
-                                      "unknown"
+                                      "unknown",
+                                      "needs_reachable_customers",
+                                      "needs_purchases_per_customer"
                                     ]
                                   }
                                 },
@@ -3360,7 +3374,9 @@
                                       "target_margin_unreachable",
                                       "not_recovered",
                                       "empty",
-                                      "unknown"
+                                      "unknown",
+                                      "needs_reachable_customers",
+                                      "needs_purchases_per_customer"
                                     ]
                                   }
                                 },
@@ -3391,7 +3407,9 @@
                                       "target_margin_unreachable",
                                       "not_recovered",
                                       "empty",
-                                      "unknown"
+                                      "unknown",
+                                      "needs_reachable_customers",
+                                      "needs_purchases_per_customer"
                                     ]
                                   }
                                 },
@@ -3636,7 +3654,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -3662,7 +3682,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -3688,7 +3710,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -3714,7 +3738,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -3997,7 +4023,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -4023,7 +4051,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -4049,7 +4079,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -4075,7 +4107,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -4364,7 +4398,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -4390,7 +4426,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -4416,7 +4454,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -4442,7 +4482,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -4739,7 +4781,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -4765,7 +4809,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -4791,7 +4837,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -4817,7 +4865,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -5099,7 +5149,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -5125,7 +5177,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -5151,7 +5205,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -5177,7 +5233,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -5444,7 +5502,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -5470,7 +5530,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -5496,7 +5558,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -5522,7 +5586,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -5808,7 +5874,9 @@
                                     "target_margin_unreachable",
                                     "not_recovered",
                                     "empty",
-                                    "unknown"
+                                    "unknown",
+                                    "needs_reachable_customers",
+                                    "needs_purchases_per_customer"
                                   ]
                                 }
                               },
@@ -5839,7 +5907,9 @@
                                     "target_margin_unreachable",
                                     "not_recovered",
                                     "empty",
-                                    "unknown"
+                                    "unknown",
+                                    "needs_reachable_customers",
+                                    "needs_purchases_per_customer"
                                   ]
                                 }
                               },
@@ -5870,7 +5940,9 @@
                                     "target_margin_unreachable",
                                     "not_recovered",
                                     "empty",
-                                    "unknown"
+                                    "unknown",
+                                    "needs_reachable_customers",
+                                    "needs_purchases_per_customer"
                                   ]
                                 }
                               },
@@ -5901,7 +5973,9 @@
                                     "target_margin_unreachable",
                                     "not_recovered",
                                     "empty",
-                                    "unknown"
+                                    "unknown",
+                                    "needs_reachable_customers",
+                                    "needs_purchases_per_customer"
                                   ]
                                 }
                               },
@@ -6112,7 +6186,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -6138,7 +6214,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -6164,7 +6242,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -6190,7 +6270,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -6299,7 +6381,9 @@
                                   "units_conservative",
                                   "units_expected",
                                   "units_strong",
-                                  "units_capacity"
+                                  "units_capacity",
+                                  "reachable_customers_month",
+                                  "purchases_per_customer_month"
                                 ]
                               },
                               "tab": { "type": "string" },
@@ -6470,7 +6554,9 @@
                                   "units_conservative",
                                   "units_expected",
                                   "units_strong",
-                                  "units_capacity"
+                                  "units_capacity",
+                                  "reachable_customers_month",
+                                  "purchases_per_customer_month"
                                 ]
                               },
                               "tab": { "type": "string" },
@@ -8809,7 +8895,9 @@
                                   "units_conservative",
                                   "units_expected",
                                   "units_strong",
-                                  "units_capacity"
+                                  "units_capacity",
+                                  "reachable_customers_month",
+                                  "purchases_per_customer_month"
                                 ]
                               },
                               "tab": { "type": "string" },
@@ -9270,7 +9358,9 @@
                                   "units_conservative",
                                   "units_expected",
                                   "units_strong",
-                                  "units_capacity"
+                                  "units_capacity",
+                                  "reachable_customers_month",
+                                  "purchases_per_customer_month"
                                 ]
                               },
                               "tab": { "type": "string" },
@@ -12332,7 +12422,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -12358,7 +12450,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -12384,7 +12478,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -12410,7 +12506,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -12436,7 +12534,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -12462,7 +12562,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -12488,7 +12590,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -12514,7 +12618,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -12562,7 +12668,9 @@
                                       "target_margin_unreachable",
                                       "not_recovered",
                                       "empty",
-                                      "unknown"
+                                      "unknown",
+                                      "needs_reachable_customers",
+                                      "needs_purchases_per_customer"
                                     ]
                                   }
                                 },
@@ -12593,7 +12701,9 @@
                                       "target_margin_unreachable",
                                       "not_recovered",
                                       "empty",
-                                      "unknown"
+                                      "unknown",
+                                      "needs_reachable_customers",
+                                      "needs_purchases_per_customer"
                                     ]
                                   }
                                 },
@@ -12624,7 +12734,9 @@
                                       "target_margin_unreachable",
                                       "not_recovered",
                                       "empty",
-                                      "unknown"
+                                      "unknown",
+                                      "needs_reachable_customers",
+                                      "needs_purchases_per_customer"
                                     ]
                                   }
                                 },
@@ -12655,7 +12767,9 @@
                                       "target_margin_unreachable",
                                       "not_recovered",
                                       "empty",
-                                      "unknown"
+                                      "unknown",
+                                      "needs_reachable_customers",
+                                      "needs_purchases_per_customer"
                                     ]
                                   }
                                 },
@@ -12686,7 +12800,9 @@
                                       "target_margin_unreachable",
                                       "not_recovered",
                                       "empty",
-                                      "unknown"
+                                      "unknown",
+                                      "needs_reachable_customers",
+                                      "needs_purchases_per_customer"
                                     ]
                                   }
                                 },
@@ -12717,7 +12833,9 @@
                                       "target_margin_unreachable",
                                       "not_recovered",
                                       "empty",
-                                      "unknown"
+                                      "unknown",
+                                      "needs_reachable_customers",
+                                      "needs_purchases_per_customer"
                                     ]
                                   }
                                 },
@@ -12758,7 +12876,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -12784,7 +12904,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -14233,7 +14355,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -14259,7 +14383,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -14285,7 +14411,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -14311,7 +14439,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -14337,7 +14467,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -14363,7 +14495,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -14389,7 +14523,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -14415,7 +14551,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -14463,7 +14601,9 @@
                                       "target_margin_unreachable",
                                       "not_recovered",
                                       "empty",
-                                      "unknown"
+                                      "unknown",
+                                      "needs_reachable_customers",
+                                      "needs_purchases_per_customer"
                                     ]
                                   }
                                 },
@@ -14494,7 +14634,9 @@
                                       "target_margin_unreachable",
                                       "not_recovered",
                                       "empty",
-                                      "unknown"
+                                      "unknown",
+                                      "needs_reachable_customers",
+                                      "needs_purchases_per_customer"
                                     ]
                                   }
                                 },
@@ -14525,7 +14667,9 @@
                                       "target_margin_unreachable",
                                       "not_recovered",
                                       "empty",
-                                      "unknown"
+                                      "unknown",
+                                      "needs_reachable_customers",
+                                      "needs_purchases_per_customer"
                                     ]
                                   }
                                 },
@@ -14556,7 +14700,9 @@
                                       "target_margin_unreachable",
                                       "not_recovered",
                                       "empty",
-                                      "unknown"
+                                      "unknown",
+                                      "needs_reachable_customers",
+                                      "needs_purchases_per_customer"
                                     ]
                                   }
                                 },
@@ -14587,7 +14733,9 @@
                                       "target_margin_unreachable",
                                       "not_recovered",
                                       "empty",
-                                      "unknown"
+                                      "unknown",
+                                      "needs_reachable_customers",
+                                      "needs_purchases_per_customer"
                                     ]
                                   }
                                 },
@@ -14618,7 +14766,9 @@
                                       "target_margin_unreachable",
                                       "not_recovered",
                                       "empty",
-                                      "unknown"
+                                      "unknown",
+                                      "needs_reachable_customers",
+                                      "needs_purchases_per_customer"
                                     ]
                                   }
                                 },
@@ -14659,7 +14809,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -14685,7 +14837,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -15392,7 +15546,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -15418,7 +15574,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -15444,7 +15602,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -15470,7 +15630,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -15496,7 +15658,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -15610,7 +15774,9 @@
                                   "units_conservative",
                                   "units_expected",
                                   "units_strong",
-                                  "units_capacity"
+                                  "units_capacity",
+                                  "reachable_customers_month",
+                                  "purchases_per_customer_month"
                                 ]
                               },
                               "tab": { "type": "string" },
@@ -16130,7 +16296,9 @@
                                           "units_conservative",
                                           "units_expected",
                                           "units_strong",
-                                          "units_capacity"
+                                          "units_capacity",
+                                          "reachable_customers_month",
+                                          "purchases_per_customer_month"
                                         ]
                                       },
                                       "tab": { "type": "string" },
@@ -16230,7 +16398,9 @@
                                       "target_margin_unreachable",
                                       "not_recovered",
                                       "empty",
-                                      "unknown"
+                                      "unknown",
+                                      "needs_reachable_customers",
+                                      "needs_purchases_per_customer"
                                     ]
                                   }
                                 },
@@ -18669,7 +18839,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -18695,7 +18867,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -18721,7 +18895,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -18747,7 +18923,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -19210,7 +19388,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -19236,7 +19416,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -19262,7 +19444,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -19288,7 +19472,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -19754,7 +19940,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -19780,7 +19968,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -19806,7 +19996,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -19832,7 +20024,9 @@
                                 "target_margin_unreachable",
                                 "not_recovered",
                                 "empty",
-                                "unknown"
+                                "unknown",
+                                "needs_reachable_customers",
+                                "needs_purchases_per_customer"
                               ]
                             }
                           },
@@ -20632,7 +20826,9 @@
                               "target_margin_unreachable",
                               "not_recovered",
                               "empty",
-                              "unknown"
+                              "unknown",
+                              "needs_reachable_customers",
+                              "needs_purchases_per_customer"
                             ]
                           }
                         },
@@ -21075,7 +21271,9 @@
                                           "units_conservative",
                                           "units_expected",
                                           "units_strong",
-                                          "units_capacity"
+                                          "units_capacity",
+                                          "reachable_customers_month",
+                                          "purchases_per_customer_month"
                                         ]
                                       },
                                       "tab": { "type": "string" },
@@ -21175,7 +21373,9 @@
                                       "target_margin_unreachable",
                                       "not_recovered",
                                       "empty",
-                                      "unknown"
+                                      "unknown",
+                                      "needs_reachable_customers",
+                                      "needs_purchases_per_customer"
                                     ]
                                   }
                                 },
@@ -21657,7 +21857,9 @@
                               "target_margin_unreachable",
                               "not_recovered",
                               "empty",
-                              "unknown"
+                              "unknown",
+                              "needs_reachable_customers",
+                              "needs_purchases_per_customer"
                             ]
                           }
                         },
@@ -21709,7 +21911,9 @@
                                   "target_margin_unreachable",
                                   "not_recovered",
                                   "empty",
-                                  "unknown"
+                                  "unknown",
+                                  "needs_reachable_customers",
+                                  "needs_purchases_per_customer"
                                 ]
                               }
                             },
@@ -21740,7 +21944,9 @@
                                   "target_margin_unreachable",
                                   "not_recovered",
                                   "empty",
-                                  "unknown"
+                                  "unknown",
+                                  "needs_reachable_customers",
+                                  "needs_purchases_per_customer"
                                 ]
                               }
                             },
@@ -21771,7 +21977,9 @@
                                   "target_margin_unreachable",
                                   "not_recovered",
                                   "empty",
-                                  "unknown"
+                                  "unknown",
+                                  "needs_reachable_customers",
+                                  "needs_purchases_per_customer"
                                 ]
                               }
                             },
@@ -21802,7 +22010,9 @@
                                   "target_margin_unreachable",
                                   "not_recovered",
                                   "empty",
-                                  "unknown"
+                                  "unknown",
+                                  "needs_reachable_customers",
+                                  "needs_purchases_per_customer"
                                 ]
                               }
                             },
@@ -21833,7 +22043,9 @@
                                   "target_margin_unreachable",
                                   "not_recovered",
                                   "empty",
-                                  "unknown"
+                                  "unknown",
+                                  "needs_reachable_customers",
+                                  "needs_purchases_per_customer"
                                 ]
                               }
                             },
@@ -21864,7 +22076,9 @@
                                   "target_margin_unreachable",
                                   "not_recovered",
                                   "empty",
-                                  "unknown"
+                                  "unknown",
+                                  "needs_reachable_customers",
+                                  "needs_purchases_per_customer"
                                 ]
                               }
                             },
@@ -22156,7 +22370,9 @@
                                       "units_conservative",
                                       "units_expected",
                                       "units_strong",
-                                      "units_capacity"
+                                      "units_capacity",
+                                      "reachable_customers_month",
+                                      "purchases_per_customer_month"
                                     ]
                                   },
                                   "tab": { "type": "string" },
@@ -22309,7 +22525,9 @@
                                       "units_conservative",
                                       "units_expected",
                                       "units_strong",
-                                      "units_capacity"
+                                      "units_capacity",
+                                      "reachable_customers_month",
+                                      "purchases_per_customer_month"
                                     ]
                                   },
                                   "tab": { "type": "string" },
@@ -22432,7 +22650,9 @@
                                             "target_margin_unreachable",
                                             "not_recovered",
                                             "empty",
-                                            "unknown"
+                                            "unknown",
+                                            "needs_reachable_customers",
+                                            "needs_purchases_per_customer"
                                           ]
                                         }
                                       },
@@ -22497,7 +22717,9 @@
                                       "units_conservative",
                                       "units_expected",
                                       "units_strong",
-                                      "units_capacity"
+                                      "units_capacity",
+                                      "reachable_customers_month",
+                                      "purchases_per_customer_month"
                                     ]
                                   },
                                   "tab": { "type": "string" },
@@ -22659,7 +22881,9 @@
                                       "units_conservative",
                                       "units_expected",
                                       "units_strong",
-                                      "units_capacity"
+                                      "units_capacity",
+                                      "reachable_customers_month",
+                                      "purchases_per_customer_month"
                                     ]
                                   },
                                   "tab": { "type": "string" },
@@ -22900,7 +23124,9 @@
                                       "units_conservative",
                                       "units_expected",
                                       "units_strong",
-                                      "units_capacity"
+                                      "units_capacity",
+                                      "reachable_customers_month",
+                                      "purchases_per_customer_month"
                                     ]
                                   },
                                   "tab": { "type": "string" },
@@ -23121,7 +23347,9 @@
                                       "units_conservative",
                                       "units_expected",
                                       "units_strong",
-                                      "units_capacity"
+                                      "units_capacity",
+                                      "reachable_customers_month",
+                                      "purchases_per_customer_month"
                                     ]
                                   },
                                   "tab": { "type": "string" },
@@ -23221,7 +23449,9 @@
                                             "target_margin_unreachable",
                                             "not_recovered",
                                             "empty",
-                                            "unknown"
+                                            "unknown",
+                                            "needs_reachable_customers",
+                                            "needs_purchases_per_customer"
                                           ]
                                         }
                                       },
@@ -23277,7 +23507,9 @@
                                       "units_conservative",
                                       "units_expected",
                                       "units_strong",
-                                      "units_capacity"
+                                      "units_capacity",
+                                      "reachable_customers_month",
+                                      "purchases_per_customer_month"
                                     ]
                                   },
                                   "tab": { "type": "string" },
@@ -23428,7 +23660,9 @@
                                       "units_conservative",
                                       "units_expected",
                                       "units_strong",
-                                      "units_capacity"
+                                      "units_capacity",
+                                      "reachable_customers_month",
+                                      "purchases_per_customer_month"
                                     ]
                                   },
                                   "tab": { "type": "string" },
@@ -23573,7 +23807,9 @@
                                       "units_conservative",
                                       "units_expected",
                                       "units_strong",
-                                      "units_capacity"
+                                      "units_capacity",
+                                      "reachable_customers_month",
+                                      "purchases_per_customer_month"
                                     ]
                                   },
                                   "tab": { "type": "string" },
@@ -23814,7 +24050,9 @@
                                       "units_conservative",
                                       "units_expected",
                                       "units_strong",
-                                      "units_capacity"
+                                      "units_capacity",
+                                      "reachable_customers_month",
+                                      "purchases_per_customer_month"
                                     ]
                                   },
                                   "tab": { "type": "string" },
@@ -23937,7 +24175,9 @@
                                       "units_conservative",
                                       "units_expected",
                                       "units_strong",
-                                      "units_capacity"
+                                      "units_capacity",
+                                      "reachable_customers_month",
+                                      "purchases_per_customer_month"
                                     ]
                                   },
                                   "tab": { "type": "string" },
@@ -25481,7 +25721,9 @@
                                         "target_margin_unreachable",
                                         "not_recovered",
                                         "empty",
-                                        "unknown"
+                                        "unknown",
+                                        "needs_reachable_customers",
+                                        "needs_purchases_per_customer"
                                       ]
                                     }
                                   },
@@ -27223,7 +27465,9 @@
                                       "units_conservative",
                                       "units_expected",
                                       "units_strong",
-                                      "units_capacity"
+                                      "units_capacity",
+                                      "reachable_customers_month",
+                                      "purchases_per_customer_month"
                                     ]
                                   },
                                   "tab": { "type": "string" },
@@ -27323,7 +27567,9 @@
                                   "target_margin_unreachable",
                                   "not_recovered",
                                   "empty",
-                                  "unknown"
+                                  "unknown",
+                                  "needs_reachable_customers",
+                                  "needs_purchases_per_customer"
                                 ]
                               }
                             },
@@ -29684,7 +29930,9 @@
                                   "units_conservative",
                                   "units_expected",
                                   "units_strong",
-                                  "units_capacity"
+                                  "units_capacity",
+                                  "reachable_customers_month",
+                                  "purchases_per_customer_month"
                                 ]
                               },
                               "tab": { "type": "string" },

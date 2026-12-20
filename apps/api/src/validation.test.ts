@@ -727,6 +727,47 @@ describe("V3 PUT /api/v1/validations/{validationId}/answers/{questionKey}", () =
     expect(history[1]?.before).toEqual(history[0]?.after);
   });
 
+  test("a save that changes the text takes in the numbers now; one that changes F/A/U only does not", async () => {
+    const team = await teamWithIdea();
+    const seen = async () => {
+      const [row] = await db
+        .select()
+        .from(validationAnswers)
+        .where(
+          and(
+            eq(validationAnswers.validationId, team.validationId),
+            eq(validationAnswers.questionKey, "V.01.WHO"),
+          ),
+        );
+      if (row === undefined) throw new Error("No answer");
+      return row;
+    };
+    await saved(
+      await saveAnswer(team, "V.01.WHO", { text: "Cooks", lockVersion: 0 }),
+    );
+    const first = await seen();
+    expect(first.numbersSeenAt).toEqual(first.updatedAt);
+    await saved(
+      await saveAnswer(team, "V.01.WHO", {
+        classification: { fau: "unknown" },
+        lockVersion: 1,
+      }),
+    );
+    const classified = await seen();
+    expect(classified.updatedAt.getTime()).toBeGreaterThanOrEqual(
+      first.updatedAt.getTime(),
+    );
+    expect(classified.numbersSeenAt).toEqual(first.numbersSeenAt);
+    await saved(
+      await saveAnswer(team, "V.01.WHO", {
+        text: "Home cooks",
+        lockVersion: 2,
+      }),
+    );
+    const edited = await seen();
+    expect(edited.numbersSeenAt).toEqual(edited.updatedAt);
+  });
+
   test("clearing the text clears F/A/U except Unknown", async () => {
     const team = await teamWithIdea();
     await saved(
@@ -1355,6 +1396,17 @@ describe("V4 POST /api/v1/validations/{validationId}/evidence", () => {
       [answerTarget(team, "V.01.RETIRED"), 422, "QUESTION_NOT_FOUND"],
       [
         { type: "economics_input", id: team.validationId, key: "rent" },
+        422,
+        "VALIDATION_FAILED",
+        "target.key",
+      ],
+      // The database holds it, but 18 does not take it yet.
+      [
+        {
+          type: "economics_input",
+          id: team.validationId,
+          key: "reachable_customers_month",
+        },
         422,
         "VALIDATION_FAILED",
         "target.key",

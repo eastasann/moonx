@@ -10,7 +10,8 @@
       "**",
       "!**/routeTree.gen.ts",
       "!packages/db/migrations",
-      "!docs/mockups"
+      "!docs/mockups",
+      "!docs/features/mocks"
     ],
     "maxSize": 8388608
   },

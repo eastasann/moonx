@@ -1,7 +1,7 @@
 import type {
   CostCategory,
   DecisionLogKind,
-  EconomicsField,
+  EconomicsInputField,
   ExecutionStatus,
   ExecutionType,
   LinkTarget,
@@ -11,7 +11,12 @@ import type {
   TargetRef,
   TemplateKind,
 } from "@moonx/schemas";
-import { pitchVariantSchema, plainText, TEXT_LIMITS } from "@moonx/schemas";
+import {
+  economicsInputFieldSchema,
+  pitchVariantSchema,
+  plainText,
+  TEXT_LIMITS,
+} from "@moonx/schemas";
 import type { CompareView } from "@moonx/ui-tokens";
 import { formatPanelTarget } from "./panel-target";
 
@@ -254,7 +259,7 @@ export const costsHref = (
 /** What 18's URL may open with (SDD 4章). */
 export interface EconomicsSearch {
   /** The number to bring into view. */
-  field?: EconomicsField;
+  field?: EconomicsInputField;
   /** The question to open and focus: V.08.WORTH. */
   q?: string;
 }
@@ -522,7 +527,8 @@ function screenHrefOf(target: LinkTarget): string | undefined {
       return ideaId === undefined
         ? undefined
         : economicsHref(workspaceId, ideaId, {
-            field: target.field,
+            // A number 18 does not take yet opens 18 as it is.
+            field: economicsInputFieldSchema.safeParse(target.field).data,
             q: target.questionKey,
           });
     case 19:

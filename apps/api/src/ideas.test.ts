@@ -650,6 +650,8 @@ describe("I3 POST /api/v1/ideas/{ideaId}/duplicate", () => {
       fau: "fact",
       lockVersion: 1,
     });
+    // The copy's answers start from the copy's numbers (SDD 5.7).
+    expect(answer?.numbersSeenAt).toEqual(answer?.createdAt ?? null);
     const links = await db
       .select()
       .from(evidenceLinks)

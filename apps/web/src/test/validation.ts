@@ -4,11 +4,11 @@ import {
   type Competitor,
   type ConditionAnswer,
   type CostItem,
-  type EconomicsField,
   type EconomicsInput,
+  type EconomicsInputField,
   type EconomicsResult,
   type Evidence,
-  economicsFieldSchema,
+  economicsInputFieldSchema,
   type ResearchLogEntry,
   type Risk,
   type TemplateQuestion,
@@ -292,9 +292,9 @@ export const assumed = (
 
 /** The seven numbers of 18 as V12 and V15 return them, those in `values` entered. */
 export const economicsInputs = (
-  values: Partial<Record<EconomicsField, number>> = {},
+  values: Partial<Record<EconomicsInputField, number>> = {},
 ): EconomicsInput[] =>
-  economicsFieldSchema.options.map((fieldKey) => {
+  economicsInputFieldSchema.options.map((fieldKey) => {
     const value = values[fieldKey] ?? null;
     return {
       fieldKey,

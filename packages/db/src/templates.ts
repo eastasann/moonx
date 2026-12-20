@@ -1,5 +1,6 @@
 import {
   isLinkedMetricKey,
+  KEY_METRIC_KEYS,
   type MeasureText,
   type PitchSection,
   pitchTemplateOverflows,
@@ -12,7 +13,6 @@ import {
   isQuestionKey,
   issueDetails,
   PLAN_LIST_COLUMNS,
-  planReferenceSpecSchema,
   type QuestionOptions,
   questionOptionsSchema,
   TEMPLATE_ANSWER_TYPES,
@@ -33,6 +33,7 @@ import {
   templates,
   templateVersions,
 } from "./schema";
+import { metricKeysOfReference } from "./validation-state";
 
 // Importing a template file (AD10), checking a version before it is published and
 // publishing it (AD6), as SDD 5.13 specifies them. The operator API and the seed both
@@ -315,7 +316,7 @@ export interface TemplateContent {
       displayCondition: unknown;
       /** Plans only: what the draft copies (SDD 6.3 `copy_from`). */
       copyFrom?: unknown;
-      /** Plans only: what the sub-item shows beside it (SDD 6.3 `reference`). */
+      /** What the sub-item or question shows beside it (SDD 6.3 `reference`). */
       reference?: unknown;
     }[];
   }[];
@@ -414,14 +415,6 @@ const pitchDeckErrors = (
         )?.id ?? null,
     }),
   );
-};
-
-/** The keys of the key numbers a sub-item's references list (SDD 6.3 `metrics`). */
-const referencedMetricKeysOf = (reference: unknown): string[] => {
-  const parsed = planReferenceSpecSchema.array().safeParse(reference);
-  return parsed.success
-    ? parsed.data.flatMap((spec) => (spec.kind === "metrics" ? spec.keys : []))
-    : [];
 };
 
 /** The keys a number sub-item names; none for options of any other kind. */
@@ -556,7 +549,7 @@ export function checkTemplateContent(
           });
       }
       // A reference lists single values, never a scenario's column (P4 `metrics`).
-      for (const metricKey of referencedMetricKeysOf(question.reference)) {
+      for (const metricKey of metricKeysOfReference(question.reference)) {
         if (
           !isLinkedMetricKey(metricKey, costRowKeys) ||
           (SCENARIO_METRIC_KEYS as readonly string[]).includes(metricKey)
@@ -564,6 +557,17 @@ export function checkTemplateContent(
           errors.push({
             code: "unknown_metric_key",
             message: `${key} refers to ${metricKey}, which is not a key number a reference can show`,
+            nodeId: question.id,
+          });
+      }
+    }
+    if (content.kind === "validation") {
+      // A validation question's metrics are single values of its own validation.
+      for (const metricKey of metricKeysOfReference(question.reference)) {
+        if (!(KEY_METRIC_KEYS as readonly string[]).includes(metricKey))
+          errors.push({
+            code: "unknown_metric_key",
+            message: `${key} uses ${metricKey}, which is not a key number a question can show`,
             nodeId: question.id,
           });
       }

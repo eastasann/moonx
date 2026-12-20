@@ -45,6 +45,7 @@ const question = (
       : null,
   displayCondition,
   hasFau: true,
+  usesMetrics: [],
 });
 
 const section = (
@@ -280,7 +281,7 @@ describe("a new validation (design-spec 6.1 作ったばかり)", () => {
       ["03", null, null, 0],
       ["04", null, null, 0],
       ["05", 0, 24, null],
-      ["06-08", 0, 7, null],
+      ["06-08", 0, 9, null],
       ["09", null, null, 0],
       ["10", 0, 6, null],
     ]);
@@ -289,8 +290,8 @@ describe("a new validation (design-spec 6.1 作ったばかり)", () => {
   });
 
   test("everything is Empty", () => {
-    // 10 + 8 + 2 patterns + WORTH + 6 answers, 24 cost rows, 7 numbers.
-    expect(result.fau.empty).toBe(58);
+    // 10 + 8 + 2 patterns + WORTH + 6 answers, 24 cost rows, 9 numbers.
+    expect(result.fau.empty).toBe(60);
     expect(result.fau.fact + result.fau.assumption.total).toBe(0);
   });
 

@@ -75,6 +75,7 @@ import {
 } from "../components/ideaActions";
 import { dotState } from "../components/ideaParts";
 import { ModalSendFailure } from "../components/ModalFailure";
+import { NumbersUsed } from "../components/NumbersUsed";
 import { ReorderDialog } from "../components/ReorderDialog";
 import { RowEvidence, RowEvidenceSheet } from "../components/RowEvidence";
 import {
@@ -590,12 +591,14 @@ const patternId = (questionKey: string) => `pattern-${questionKey}`;
 function PatternQuestions({
   home,
   patterns,
+  metrics,
   answers,
   focusKey,
   canEdit,
 }: {
   home: ValidationHome;
   patterns: CompetitorList["patterns"];
+  metrics: CompetitorList["metrics"];
   answers: Answers;
   focusKey: string | undefined;
   canEdit: boolean;
@@ -682,6 +685,11 @@ function PatternQuestions({
                 }
                 excerpt={hasText(view.text) ? view.text : null}
                 commentCount={answer.commentCount}
+                notice={
+                  answer.numbersChanged
+                    ? t("validation:numbers.changed")
+                    : undefined
+                }
                 actions={
                   <>
                     <ItemCommentsButton
@@ -708,6 +716,16 @@ function PatternQuestions({
                     validationId={validationId}
                     ideaId={idea.id}
                     canEdit={canEdit}
+                    before={
+                      <NumbersUsed
+                        keys={question.usesMetrics}
+                        metrics={metrics}
+                        answer={view.answer}
+                        validationId={validationId}
+                        ideaId={idea.id}
+                        canEdit={canEdit}
+                      />
+                    }
                   />
                 )}
               </QuestionCard>
@@ -894,7 +912,7 @@ function CompetitorsBody({
     );
   }
 
-  const { items, patterns, guidance } = query.data;
+  const { items, patterns, guidance, metrics } = query.data;
   const title =
     home.sections.find(({ key }) => key === "04")?.title ??
     t("validation:competitors.title");
@@ -1058,6 +1076,7 @@ function CompetitorsBody({
         <PatternQuestions
           home={home}
           patterns={patterns}
+          metrics={metrics}
           answers={answers}
           focusKey={search.q}
           canEdit={canEdit}

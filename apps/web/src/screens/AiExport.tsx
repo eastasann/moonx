@@ -24,7 +24,12 @@ import { type AiTarget, AiTargetScreen } from "../components/AiTargetScreen";
 import { rateLimitWords } from "../components/SendFailure";
 import { FailureState, LoadingBlock } from "../components/states";
 import { dashboardHref, useWorkspace } from "../components/workspace";
-import { aiImportHref, parseScope, scopeParam } from "../lib/ai";
+import {
+  aiImportHref,
+  parseScope,
+  scopeParam,
+  sectionKeyText,
+} from "../lib/ai";
 import { copyText, downloadText } from "../lib/files";
 import { aiExportQuery } from "../lib/queries";
 import {
@@ -243,7 +248,7 @@ function ExportFlow({
     const sectionLabel = (section: (typeof sections)[number]) =>
       kind === "self_analysis"
         ? section.title
-        : `${section.key} ${section.title}`;
+        : `${sectionKeyText(section.key)} ${section.title}`;
     content = (
       <Stack gap="space-400">
         {isPlan ? (

@@ -1,6 +1,7 @@
 import {
   type Database,
   type DatabaseTransaction,
+  executionItems,
   ideas,
   loadTemplateSections,
   planAnswerContent,
@@ -19,21 +20,28 @@ import {
 } from "@moonx/db";
 import {
   type AiAnswerInput,
+  type AiExportV2Answer,
+  type AiExportV2Row,
   type AiScope,
   buildAiExport,
+  buildAiExportV2,
   hasText,
   isImportable,
   isQuestionShown,
-  type PlanReferenceInput,
+  numberShortId,
+  type PlanReferenceV2,
   readChoice,
+  rowShortIds,
+  scopeKeysV2,
   scopeSections,
-  type ValidationReferenceInput,
+  VALIDATION_SCOPE_KEYS,
 } from "@moonx/domain";
+import { formatInputMoney, formatInputPercent, i18n } from "@moonx/i18n";
 import {
-  type AiEvidence,
   type AiExportQuery,
   aiExportQuerySchema,
   aiExportSchema,
+  type Classification,
   type Confidence,
   countChars,
   type Evidence,
@@ -41,12 +49,12 @@ import {
   type Fau,
   type ImportChange,
   type ImportContext,
+  type ImportContextRows,
   importApplyResultSchema,
   importApplySchema,
   importContextQuerySchema,
   importContextSchema,
   type PlanTableRow,
-  type Role,
   type TargetRef,
   TEXT_LIMITS,
   type TemplateKind,
@@ -56,6 +64,9 @@ import {
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { Elysia } from "elysia";
 import type { AccessPlugin, Caller, ScopeLocator } from "./access";
+import { applyImportV2, isImportableV2 } from "./ai-apply";
+import { costItemViews, inputRows, inputViews, liveCostRows } from "./costs";
+import { dueWindow } from "./due";
 import { requestContext } from "./entry";
 import { ApiError } from "./errors";
 import {
@@ -66,8 +77,14 @@ import {
 } from "./history";
 import { findIdea, loadIdeaContexts } from "./idea-views";
 import { lockActiveCaller } from "./lock";
-import { planContentTime, requirePlan } from "./plan-views";
+import {
+  executionItemViews,
+  planContentTime,
+  requirePlan,
+  storedExecutionRow,
+} from "./plan-views";
 import type { Limit, RateLimiter } from "./rate-limit";
+import { entryViews } from "./research-log";
 import type { Scope, ScopeRef } from "./scope";
 import { writeInScope } from "./scope";
 import {
@@ -83,9 +100,12 @@ import {
   loadEvidence,
 } from "./validation-items";
 import {
+  assumptionViews,
+  competitorViews,
   liveAssumptions,
   liveCompetitors,
   liveRisks,
+  riskViews,
 } from "./validation-lists";
 import { invalid, sameContent } from "./validation-writes";
 
@@ -160,8 +180,11 @@ function required<T>(value: T | undefined, what: string): T {
   return value;
 }
 
+/** Whether a saved answer holds anything: a text, an amount or a table's rows (as X3). */
 const hasValue = (answer: StoredAnswer) =>
-  hasText(answer.text) || answer.amount !== null;
+  hasText(answer.text) ||
+  answer.amount !== null ||
+  (answer.rows?.length ?? 0) > 0;
 
 async function templateSectionsOf(db: Executor, versionId: string) {
   return (await loadTemplateSections(db, [versionId])).get(versionId) ?? [];
@@ -339,107 +362,14 @@ async function answerEvidence(
   return (key) => evidence(ref(key));
 }
 
-/** Evidence as the export writes it: research logs not deleted, and URLs. */
-const exportedEvidence = (evidence: readonly Evidence[]): AiEvidence[] =>
-  evidence.flatMap((piece): AiEvidence[] => {
-    if (piece.kind === "url") {
-      if (piece.url === null)
-        throw new Error(`URL evidence ${piece.id} has no URL`);
-      return [{ type: "url", url: piece.url, note: piece.note }];
-    }
-    const log = piece.researchLog;
-    return log === null || log.deleted
-      ? []
-      : [{ type: "research_log", date: log.observedOn, topic: log.topic }];
-  });
-
-/** The answers of `target` as the export reads them, with F/A/U and evidence for a validation. */
-async function exportAnswers(
-  db: Executor,
-  target: AiTarget,
-): Promise<Map<string, AiAnswerInput>> {
-  const keys = [...target.answers.keys()];
-  const evidence =
-    target.kind === "validation"
-      ? await answerEvidence(db, target.id, keys)
-      : null;
-  return new Map(
-    [...target.answers].map(([key, row]) => {
-      if (evidence === null) {
-        return [key, { text: row.text, amount: row.amount }];
-      }
-      const item = evidence(key);
-      const classification = classificationOf(
-        {
-          hasValue: hasText(row.text),
-          fau: row.fau,
-          confidence: row.confidence,
-        },
-        item,
-      );
-      return [
-        key,
-        {
-          text: row.text,
-          amount: null,
-          fau: {
-            fau: classification.fau,
-            confidence: classification.confidence,
-            state: classification.state,
-          },
-          evidence: exportedEvidence(item.evidence),
-        },
-      ];
-    }),
+/** A self-analysis's answers as the export reads them. */
+const exportAnswers = (target: AiTarget): Map<string, AiAnswerInput> =>
+  new Map(
+    [...target.answers].map(([key, row]) => [
+      key,
+      { text: row.text, amount: row.amount },
+    ]),
   );
-}
-
-/** The rows of the Reference (design-spec 6.6) of a validation or plan. */
-async function loadReference(
-  db: Executor,
-  target: AiTarget,
-  role: Role,
-): Promise<ValidationReferenceInput | PlanReferenceInput> {
-  const idea = await findIdea(db, target.ideaId as string);
-  if (idea === undefined) throw new ApiError("NOT_FOUND", "No such idea");
-  const [context] = await loadIdeaContexts(db, [idea], role);
-  if (context === undefined) throw new Error(`No context for ${idea.id}`);
-  const { keyMetrics, checks } = context.evaluation;
-  if (target.kind === "business_plan") {
-    return {
-      kind: "business_plan",
-      keyMetrics,
-      tables: new Map(
-        [...target.answers].map(([key, row]) => [key, row.rows] as const),
-      ),
-    };
-  }
-  const validationId = target.id;
-  // 14's order: newest observation first, undated last (V6).
-  const logs = await db
-    .select()
-    .from(researchLogEntries)
-    .where(
-      and(
-        eq(researchLogEntries.validationId, validationId),
-        isNull(researchLogEntries.deletedAt),
-      ),
-    )
-    .orderBy(
-      sql`${researchLogEntries.observedOn} desc nulls last`,
-      desc(researchLogEntries.createdAt),
-      asc(researchLogEntries.id),
-    );
-  return {
-    kind: "validation",
-    keyMetrics,
-    checks,
-    competitors: await liveCompetitors(db, validationId),
-    researchLog: logs,
-    assumptions: await liveAssumptions(db, validationId),
-    risks: await liveRisks(db, validationId),
-  };
-}
 
 const exportScope = (query: AiExportQuery): AiScope => {
   if (query.items !== undefined) {
@@ -510,11 +440,162 @@ async function retiredQuestions(
   );
 }
 
+const EXECUTION_ORDER = [
+  "milestone",
+  "launch",
+  "kpi",
+  "open_question",
+  "next_action",
+] as const;
+
+/**
+ * The rows and numbers of a validation or plan an import adds to and updates, as their
+ * screens list them, each with the ID the export gives it (design-spec 6.6): for every
+ * row of its kind, so X1 and X2 give a row the same ID whatever the scope.
+ */
+async function loadRowsV2(
+  db: Executor,
+  target: AiTarget,
+  callerId: string,
+  now: Date,
+): Promise<{ rows: ImportContextRows; numbers: ImportContext["numbers"] }> {
+  const workspaceId = target.workspaceId as string;
+  const withIds = <T extends { id: string; templateKey?: string | null }>(
+    kind: Parameters<typeof rowShortIds>[0],
+    rows: readonly T[],
+  ) => {
+    const ids = rowShortIds(kind, rows);
+    return rows.map((row) => ({ ...row, shortId: ids.get(row.id) as string }));
+  };
+  if (target.kind === "business_plan") {
+    const rows = await db
+      .select()
+      .from(executionItems)
+      .where(
+        and(
+          eq(executionItems.businessPlanId, target.id),
+          isNull(executionItems.deletedAt),
+        ),
+      )
+      .orderBy(asc(executionItems.sortOrder), asc(executionItems.createdAt));
+    const { today } = await dueWindow(db, callerId, now);
+    const views = (
+      await executionItemViews(
+        db,
+        workspaceId,
+        rows.map(storedExecutionRow),
+        today,
+      )
+    ).sort(
+      (a, b) =>
+        EXECUTION_ORDER.indexOf(a.type) - EXECUTION_ORDER.indexOf(b.type),
+    );
+    return {
+      rows: {
+        researchLog: [],
+        competitors: [],
+        assumptions: [],
+        risks: [],
+        costItems: [],
+        executionItems: withIds("execution_item", views),
+      },
+      numbers: null,
+    };
+  }
+  const validationId = target.id;
+  // 14's order: newest observation first, undated last (V6).
+  const logs = await db
+    .select()
+    .from(researchLogEntries)
+    .where(
+      and(
+        eq(researchLogEntries.validationId, validationId),
+        isNull(researchLogEntries.deletedAt),
+      ),
+    )
+    .orderBy(
+      sql`${researchLogEntries.observedOn} desc nulls last`,
+      desc(researchLogEntries.createdAt),
+      asc(researchLogEntries.id),
+    );
+  return {
+    rows: {
+      researchLog: withIds(
+        "research_log_entry",
+        await entryViews(db, workspaceId, validationId, logs),
+      ),
+      competitors: withIds(
+        "competitor",
+        await competitorViews(
+          db,
+          workspaceId,
+          validationId,
+          await liveCompetitors(db, validationId),
+        ),
+      ),
+      assumptions: withIds(
+        "assumption",
+        await assumptionViews(
+          db,
+          workspaceId,
+          validationId,
+          await liveAssumptions(db, validationId),
+        ),
+      ),
+      risks: withIds(
+        "risk",
+        await riskViews(
+          db,
+          workspaceId,
+          validationId,
+          await liveRisks(db, validationId),
+        ),
+      ),
+      costItems: withIds(
+        "cost_item",
+        await costItemViews(
+          db,
+          workspaceId,
+          validationId,
+          await liveCostRows(db, validationId),
+        ),
+      ),
+      executionItems: [],
+    },
+    numbers: (
+      await inputViews(
+        db,
+        workspaceId,
+        validationId,
+        await inputRows(db, validationId),
+      )
+    ).map((input) => ({ ...input, shortId: numberShortId(input.fieldKey) })),
+  };
+}
+
+/** A section of 13 as X2 lists it for a validation: its own title, or 13's name. */
+/** A section's name as 13 gives it (design-spec 6.1): the template's for its questions' own. */
+const validationSectionTitle = (key: string, sections: TemplateSection[]) =>
+  (key === "01" || key === "02" || key === "10"
+    ? sections.find((section) => section.key === key)?.title
+    : undefined) ??
+  (i18n.t(`validation:sections.${key}` as never) as unknown as string).replace(
+    /^\S+\s/u,
+    "",
+  );
+
 /** X2 (SDD 5.10 ImportContext). */
 async function importContext(
   db: Executor,
   target: AiTarget,
+  callerId: string,
+  now: Date,
 ): Promise<ImportContext> {
+  const v2 = target.kind !== "self_analysis";
+  const importable = (question: TemplateQuestion) =>
+    v2
+      ? isImportableV2(question, target.kind as "validation" | "business_plan")
+      : isImportable(question, target.kind);
   const pinned = target.sections.flatMap((section) => section.questions);
   const pinnedKeys = new Set(pinned.map((question) => question.key));
   const retired = (
@@ -525,7 +606,7 @@ async function importContext(
         .filter((row) => !pinnedKeys.has(row.questionKey) && hasValue(row))
         .map((row) => row.questionKey),
     )
-  ).filter((question) => isImportable(question, target.kind));
+  ).filter(importable);
   const keys = [...pinned, ...retired].map((question) => question.key);
   const evidence =
     target.kind === "validation"
@@ -541,7 +622,12 @@ async function importContext(
   const texts = new Map(
     [...target.answers].map(([key, row]) => [key, { text: row.text }]),
   );
-  const entry = (question: TemplateQuestion, hidden: boolean) => {
+  /** A question as 25 reads it; one a migration hid has no condition 25 could meet. */
+  const entry = (
+    question: TemplateQuestion,
+    hidden: boolean,
+    isRetired = false,
+  ) => {
     const row = target.answers.get(question.key);
     const text = row?.text ?? null;
     return {
@@ -551,12 +637,15 @@ async function importContext(
       sectionKey: question.sectionKey,
       answerType: question.answerType,
       options: question.options,
-      importable: isImportable(question, target.kind),
+      importable: importable(question),
       hasFau: target.kind === "validation" && question.hasFau,
       hidden,
+      displayCondition: isRetired ? null : question.displayCondition,
+      usesMetrics: question.usesMetrics,
       current: {
         text,
         amount: row?.amount ?? null,
+        rows: row?.rows ?? null,
         classification:
           evidence === null
             ? null
@@ -587,21 +676,308 @@ async function importContext(
       currency: target.currency,
       archived: target.archived,
     },
-    sections: target.sections.map((section) => ({
-      key: section.key,
-      title: section.title,
-      part: section.part,
-      importable: section.questions.some((question) =>
-        isImportable(question, target.kind),
-      ),
-    })),
+    // A validation is scoped by 13's sections, each of which can take rows or answers.
+    sections:
+      target.kind === "validation"
+        ? VALIDATION_SCOPE_KEYS.map((key) => ({
+            key,
+            title: validationSectionTitle(key, target.sections),
+            part: null,
+            importable: true,
+          }))
+        : target.sections.map((section) => ({
+            key: section.key,
+            title: section.title,
+            part: section.part,
+            importable: section.questions.some(
+              (question) =>
+                importable(question) ||
+                (v2 && question.answerType === "execution_view"),
+            ),
+          })),
     questions: [
       ...pinned.map((question) =>
         entry(question, !isQuestionShown(question, texts)),
       ),
-      ...retired.map((question) => entry(question, true)),
+      ...retired.map((question) => entry(question, true, true)),
     ],
+    ...(v2
+      ? await loadRowsV2(db, target, callerId, now)
+      : { rows: null, numbers: null }),
   };
+}
+
+/** Evidence as the v2 export writes it: a research log's ID, a URL with its note. */
+function evidenceLines(
+  evidence: readonly Evidence[],
+  logIds: ReadonlyMap<string, string>,
+): string[] {
+  return evidence.flatMap((piece) => {
+    if (piece.kind === "url") {
+      if (piece.url === null) return [];
+      return [piece.note === null ? piece.url : `${piece.url} (${piece.note})`];
+    }
+    const log = piece.researchLog;
+    if (log === null || log.deleted) return [];
+    return [logIds.get(log.id) ?? ""].filter((id) => id !== "");
+  });
+}
+
+/** The validation a plan builds on, as its Reference lists it (design-spec 6.6). */
+async function planReferenceV2(
+  db: Executor,
+  scope: Scope,
+  caller: Caller,
+  now: Date,
+): Promise<PlanReferenceV2> {
+  const validation = await validationTarget(db, scope, false);
+  const { rows } = await loadRowsV2(db, validation, caller.id, now);
+  const currency = validation.currency;
+  // As 15–17 and 16 show them: amounts with the currency, choices by their names.
+  const money = (value: number | null) =>
+    value === null ? null : formatInputMoney(value, currency);
+  const named = (group: string, value: string | null) =>
+    value === null
+      ? null
+      : (i18n.t(`${group}.${value}` as never) as unknown as string);
+  const join = (...parts: (string | null | undefined)[]) =>
+    parts.filter((part): part is string => hasText(part ?? null)).join(" · ");
+  return {
+    answers: validation.sections.flatMap((section) =>
+      section.questions.flatMap((question) => {
+        const text = validation.answers.get(question.key)?.text ?? null;
+        return hasText(text)
+          ? [{ id: question.key, title: question.title, text: text as string }]
+          : [];
+      }),
+    ),
+    competitors: rows.competitors.map((row) =>
+      join(
+        row.name,
+        named("common:competitorType", row.type),
+        money(row.typicalPrice),
+        row.priceNote,
+      ),
+    ),
+    researchLog: rows.researchLog.map((row) =>
+      join(
+        row.observedOn,
+        named("common:sourceType", row.sourceType),
+        row.topic,
+      ),
+    ),
+    costRows: rows.costItems.map((row) =>
+      join(
+        named("ai:v2.category", row.category),
+        row.name,
+        row.inputMode === "percent_of_price"
+          ? row.percent === null
+            ? null
+            : formatInputPercent(row.percent)
+          : money(row.amount),
+      ),
+    ),
+    assumptions: rows.assumptions.map((row) =>
+      join(
+        row.statement,
+        row.confidence === null
+          ? null
+          : i18n.t("ai:v2.reference.confidence", {
+              level: named("common:confidence", row.confidence),
+            }),
+      ),
+    ),
+    risks: rows.risks.map((row) =>
+      join(
+        row.statement,
+        row.probability === null
+          ? null
+          : i18n.t("ai:v2.reference.probability", {
+              level: named("common:confidence", row.probability),
+            }),
+        row.impact === null
+          ? null
+          : i18n.t("ai:v2.reference.impact", {
+              level: named("common:confidence", row.impact),
+            }),
+      ),
+    ),
+  };
+}
+
+/**
+ * X1 for a validation or plan (design-spec 6.6 v2): everything its scope can import,
+ * with the app's instructions and the template version's prompt.
+ *
+ * @throws {ApiError} VALIDATION_FAILED for a section or item the template lacks,
+ * EMPTY_SCOPE for a scope with nothing to import
+ */
+async function exportV2(
+  db: Executor,
+  target: AiTarget,
+  query: AiExportQuery,
+  scope: Scope,
+  caller: Caller,
+  now: Date,
+  version: { versionNumber: number; aiPrompt: string },
+) {
+  const kind = target.kind as "validation" | "business_plan";
+  const aiScope = exportScope(query);
+  const keys = scopeKeysV2({ kind, sections: target.sections, scope: aiScope });
+  if ("problem" in keys) {
+    throw invalid(
+      aiScope.kind === "items" ? "items" : "sections",
+      "invalid_value",
+      aiScope.kind === "items"
+        ? "The template has no such item"
+        : "The template has no such section",
+    );
+  }
+  const { rows, numbers } = await loadRowsV2(db, target, caller.id, now);
+  const logIds = new Map(rows.researchLog.map((row) => [row.id, row.shortId]));
+  const idea = await findIdea(db, target.ideaId as string);
+  if (idea === undefined) throw new ApiError("NOT_FOUND", "No such idea");
+  const [context] = await loadIdeaContexts(db, [idea], scope.role);
+  if (context === undefined) throw new Error(`No context for ${idea.id}`);
+  const { keyMetrics, checks } = context.evaluation;
+  const evidence =
+    kind === "validation"
+      ? await answerEvidence(db, target.id, [...target.answers.keys()])
+      : null;
+  const answers = new Map<string, AiExportV2Answer>(
+    [...target.answers].map(([key, row]): [string, AiExportV2Answer] => {
+      if (evidence === null) return [key, { text: row.text, rows: row.rows }];
+      const item = evidence(key);
+      const classification = classificationOf(
+        {
+          hasValue: hasText(row.text),
+          fau: row.fau,
+          confidence: row.confidence,
+        },
+        item,
+      );
+      return [
+        key,
+        {
+          text: row.text,
+          fau: {
+            fau: classification.fau,
+            confidence: classification.confidence,
+            state: classification.state,
+          },
+          evidence: evidenceLines(item.evidence, logIds),
+        },
+      ];
+    }),
+  );
+  const fauOf = (classification: Classification) => ({
+    fau: classification.fau,
+    confidence: classification.confidence,
+    state: classification.state,
+  });
+  const executionSection = (type: string) =>
+    target.sections.find((section) =>
+      section.questions.some(
+        (question) =>
+          question.options?.kind === "execution_view" &&
+          question.options.executionType === type,
+      ),
+    )?.key ?? "";
+  const exportRows: AiExportV2Row[] = [
+    ...rows.researchLog.map((row) => ({
+      kind: "research_log_entry" as const,
+      shortId: row.shortId,
+      section: "03",
+      title: row.topic,
+      values: row as unknown as Record<string, unknown>,
+    })),
+    ...rows.competitors.map((row) => ({
+      kind: "competitor" as const,
+      shortId: row.shortId,
+      section: "04",
+      title: row.name,
+      values: row as unknown as Record<string, unknown>,
+      evidence: evidenceLines(row.evidence, logIds),
+    })),
+    ...rows.costItems.map((row) => ({
+      kind: "cost_item" as const,
+      shortId: row.shortId,
+      section: "05",
+      title: row.name,
+      values: row as unknown as Record<string, unknown>,
+      category: row.category,
+      inputMode: row.inputMode,
+      fau: fauOf(row.classification),
+      evidence: evidenceLines(row.classification.evidence, logIds),
+    })),
+    ...rows.assumptions.map((row) => ({
+      kind: "assumption" as const,
+      shortId: row.shortId,
+      section: "09",
+      title: row.statement,
+      values: row as unknown as Record<string, unknown>,
+      evidence: evidenceLines(row.evidence, logIds),
+    })),
+    ...rows.risks.map((row) => ({
+      kind: "risk" as const,
+      shortId: row.shortId,
+      section: "09",
+      title: row.statement,
+      values: row as unknown as Record<string, unknown>,
+    })),
+    ...rows.executionItems.map((row) => ({
+      kind: "execution_item" as const,
+      shortId: row.shortId,
+      section: executionSection(row.type),
+      title: row.title,
+      values: row as unknown as Record<string, unknown>,
+      executionType: row.type,
+    })),
+  ];
+  return buildAiExportV2(
+    {
+      kind,
+      sections: target.sections,
+      scope: aiScope,
+      answers,
+      questionMetrics: new Map(
+        target.sections.flatMap((section) =>
+          section.questions.map((question) => [
+            question.key,
+            question.usesMetrics,
+          ]),
+        ),
+      ),
+      rows: exportRows,
+      numbers: (numbers ?? []).map((number) => ({
+        field: number.fieldKey,
+        shortId: number.shortId,
+        value: number.value,
+        fau: fauOf(number.classification),
+        evidence: evidenceLines(number.classification.evidence, logIds),
+      })),
+      keyMetrics,
+      checks: kind === "validation" ? checks : [],
+      prompt: version.aiPrompt,
+      templateVersion: version.versionNumber,
+      currency: target.currency,
+      ideaName: target.ideaName ?? "",
+      planName: target.planName,
+      exportedAt: now,
+      timeZone: await callerTimeZone(db, caller.id),
+      includeEmpty: query.includeEmpty,
+      includeExamples: query.includeExamples,
+      reference: query.includeReference
+        ? {
+            plan:
+              kind === "business_plan"
+                ? await planReferenceV2(db, scope, caller, now)
+                : null,
+          }
+        : null,
+    },
+    keys.keys,
+  );
 }
 
 // ---- X3 ----
@@ -1125,6 +1501,40 @@ export function aiRoutes({ access, db, limiter, now }: AiRoutesOptions) {
       "/api/v1/ai/export",
       async ({ caller, scope, query }) => {
         const target = await loadTarget(db, query.source, caller, scope);
+        const [version] = await db
+          .select({
+            versionNumber: templateVersions.versionNumber,
+            aiPrompt: templateVersions.aiPrompt,
+          })
+          .from(templateVersions)
+          .where(eq(templateVersions.id, target.templateVersionId));
+        if (version === undefined) {
+          throw new Error(`No template version ${target.templateVersionId}`);
+        }
+        if (scope !== null) {
+          const result = await exportV2(
+            db,
+            target,
+            query,
+            scope,
+            caller,
+            new Date(now()),
+            version,
+          );
+          if (result.itemCount === 0) {
+            throw new ApiError(
+              "EMPTY_SCOPE",
+              "The scope holds nothing to import",
+            );
+          }
+          // Refusals before this are not counted, as P13 counts only what it makes.
+          await count(caller.id);
+          return result;
+        }
+        // Without a scope, the caller's own self-analysis: the v1 export.
+        if (target.kind !== "self_analysis") {
+          throw new Error(`A ${target.kind} is read in a scope`);
+        }
         const aiScope = exportScope(query);
         const scoped = scopeSections(target.kind, target.sections, aiScope);
         if ("problem" in scoped) {
@@ -1142,39 +1552,24 @@ export function aiRoutes({ access, db, limiter, now }: AiRoutesOptions) {
         }
         // Refusals before this are not counted, as P13 counts only what it makes.
         await count(caller.id);
-        const [version] = await db
-          .select({
-            versionNumber: templateVersions.versionNumber,
-            aiPrompt: templateVersions.aiPrompt,
-          })
-          .from(templateVersions)
-          .where(eq(templateVersions.id, target.templateVersionId));
-        if (version === undefined) {
-          throw new Error(`No template version ${target.templateVersionId}`);
-        }
-        return buildAiExport(
+        const v1 = buildAiExport(
           {
             kind: target.kind,
             sections: target.sections,
             scope: aiScope,
-            answers: await exportAnswers(db, target),
-            prompt: target.kind === "self_analysis" ? version.aiPrompt : "",
+            answers: exportAnswers(target),
+            prompt: version.aiPrompt,
             templateVersion: version.versionNumber,
             currency: target.currency,
-            ideaName: target.ideaName,
-            planName: target.planName,
-            ownerName: target.kind === "self_analysis" ? target.name : null,
+            ownerName: target.name,
             exportedAt: new Date(now()),
             timeZone: await callerTimeZone(db, caller.id),
             includeEmpty: query.includeEmpty,
             includeExamples: query.includeExamples,
-            reference:
-              query.includeReference && scope !== null
-                ? await loadReference(db, target, scope.role)
-                : null,
           },
           scoped.sections,
         );
+        return { ...v1, itemCount: v1.questionCount };
       },
       {
         located: { to: exportLocator, need: "write" },
@@ -1190,7 +1585,12 @@ export function aiRoutes({ access, db, limiter, now }: AiRoutesOptions) {
     .get(
       "/api/v1/ai/import/context",
       async ({ caller, scope, query }) =>
-        importContext(db, await loadTarget(db, query.target, caller, scope)),
+        importContext(
+          db,
+          await loadTarget(db, query.target, caller, scope),
+          caller.id,
+          new Date(now()),
+        ),
       {
         located: { to: contextLocator, need: "write" },
         query: importContextQuerySchema,
@@ -1218,6 +1618,44 @@ export function aiRoutes({ access, db, limiter, now }: AiRoutesOptions) {
           client: requestContext(request).client,
           at: when,
         });
+        if ("version" in body) {
+          if (scope === null) {
+            throw invalid(
+              "target.type",
+              "invalid_value",
+              "A self-analysis takes the first form",
+            );
+          }
+          const result = await writeInScope(db, scope, at, async (tx) => {
+            await count(caller.id, tx);
+            const isPlan = body.target.type === "business_plan";
+            const target = isPlan
+              ? await planTarget(tx, scope, true)
+              : await validationTarget(tx, scope, true);
+            // A plan's changes come under its lock, after its latest version (SDD 6.3).
+            const when = isPlan ? await planContentTime(tx, target.id, at) : at;
+            return applyImportV2(
+              tx,
+              {
+                kind: body.target.type,
+                id: target.id,
+                workspaceId: scope.workspaceId,
+                sections: target.sections,
+                answers: target.answers,
+              },
+              body,
+              operation(
+                {
+                  type: body.target.type,
+                  id: target.id,
+                  workspaceId: scope.workspaceId,
+                },
+                when,
+              ),
+            );
+          });
+          return { ...result, batchId };
+        }
         let result: { applied: number; needsClassification: number };
         if (scope === null) {
           // Writes to a self-analysis lock it after the caller (SDD 5.8).
@@ -1279,7 +1717,7 @@ export function aiRoutes({ access, db, limiter, now }: AiRoutesOptions) {
             );
           });
         }
-        return { ...result, batchId };
+        return { ...result, added: 0, sections: [], batchId };
       },
       {
         located: { to: applyLocator, need: "writeUnarchived" },

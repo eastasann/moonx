@@ -141,22 +141,11 @@ describe("review (③ Review)", () => {
     expect(same.isChanged).toBe(false);
   });
 
-  test("the F/A/U chosen again goes with the change; none leaves it Unclassified", () => {
-    const draft = {
-      ...draftOf("V.01.WHO", { text: "New" }, "PHP"),
-      classification: {
-        fau: "assumption" as const,
-        confidence: "high" as const,
-      },
-    };
-    expect(changeOf(review(question("V.01.WHO"), draft, "PHP"))).toMatchObject({
-      classification: { fau: "assumption", confidence: "high" },
-    });
-    expect(
-      changeOf(
-        review(question("V.01.WHO"), { ...draft, classification: null }, "PHP"),
-      ),
-    ).not.toHaveProperty("classification");
+  test("the change sends what it writes and the version of the answer shown, never F/A/U", () => {
+    const draft = draftOf("V.01.WHO", { text: "New" }, "PHP");
+    const change = changeOf(review(question("V.01.WHO"), draft, "PHP"));
+    expect(change).toMatchObject({ questionKey: "V.01.WHO", text: "New" });
+    expect(change).not.toHaveProperty("classification");
   });
 
   test("a choice is written as the template spells it, and refused when it is none", () => {

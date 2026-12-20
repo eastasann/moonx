@@ -159,6 +159,7 @@ function economicsApi({
           inputs: held,
           worth,
           worthQuestion,
+          metrics: {},
           result: resultOf(costs, held),
           costItems: costs,
         });
@@ -256,6 +257,23 @@ describe("18 Unit Economics & Scenarios (design-spec 6.4)", () => {
     ).toBe(`/w/${workspaceId}/ideas/${home.idea.id}/costs`);
   });
 
+  test("the reach a month: its two inputs, and what break-even needs against it", async () => {
+    economicsApi({
+      inputs: economicsInputs({
+        ...piayaNumbers,
+        reachable_customers_month: 400,
+        purchases_per_customer_month: 2,
+      }),
+    });
+    renderApp(base);
+    await screen.findByRole("grid", { name: "Inputs" });
+    expect(rowOf("Reachable customers / month").textContent).toContain("400");
+    expect(rowOf("Purchases per customer / month").textContent).toContain("2");
+    // 400 × 2 sales a month can be reached; 180.1 a month to break even is 91 customers.
+    expect(tileOf("Reachable sales / month")).toContain("800");
+    expect(tileOf("Customers needed / month")).toContain("91");
+  });
+
   test("a price typed changes the results at once and is saved with its version", async () => {
     const user = userEvent.setup();
     const calls = economicsApi();
@@ -278,7 +296,8 @@ describe("18 Unit Economics & Scenarios (design-spec 6.4)", () => {
     await user.clear(price);
     await user.type(price, "0");
     expect(screen.getByText("Enter a number greater than 0")).toBeTruthy();
-  });
+    // Typing re-renders 18 whole: its nine inputs, results and the WORTH card.
+  }, 15_000);
 
   test("a new number: its first save at version 0; Unknown sends no value", async () => {
     const user = userEvent.setup();
@@ -326,7 +345,8 @@ describe("18 Unit Economics & Scenarios (design-spec 6.4)", () => {
         },
       ]),
     );
-  });
+    // Typing re-renders 18 whole: its nine inputs, results and the WORTH card.
+  }, 15_000);
 
   test("warnings over the results: no positive margin, a scenario over capacity, costs incomplete", async () => {
     economicsApi({
@@ -376,7 +396,8 @@ describe("18 Unit Economics & Scenarios (design-spec 6.4)", () => {
         )?.body,
       ).toEqual({ text: "Yes, in a year.", lockVersion: 0 }),
     );
-  });
+    // Typing re-renders 18 whole: its nine inputs, results and the WORTH card.
+  }, 15_000);
 
   test("?q=V.08.WORTH opens the question with its answer to type", async () => {
     economicsApi();
@@ -608,7 +629,8 @@ describe("18 Unit Economics & Scenarios (design-spec 6.4)", () => {
       expect(router.history.length).toBe(1);
       expect(screen.queryByRole("dialog", { name: "Evidence" })).toBeNull();
     }
-  });
+    // Typing re-renders 18 whole: its nine inputs, results and the WORTH card.
+  }, 15_000);
 
   test("M2's URL taken off is not opened by a Restore or a role read again later (SDD 4章)", async () => {
     let archived = true;

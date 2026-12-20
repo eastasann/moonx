@@ -768,6 +768,319 @@ describe("V3 PUT /api/v1/validations/{validationId}/answers/{questionKey}", () =
     expect(edited.numbersSeenAt).toEqual(edited.updatedAt);
   });
 
+  test("an answer whose numbers changed after it says so; Mark as reviewed takes it back without a version or history", async () => {
+    const team = await teamWithIdea();
+    const questions02 = async () =>
+      validationQuestionsSchema.parse(
+        await (
+          await app.handle(
+            apiRequest(
+              "GET",
+              `/api/v1/validations/${team.validationId}/questions/02`,
+              { cookie: team.ownerCookie },
+            ),
+          )
+        ).json(),
+      );
+    const shareOf = async () => {
+      const read = await questions02();
+      const share = read.answers.find((a) => a.questionKey === "V.02.SHARE");
+      if (share === undefined) throw new Error("No SHARE");
+      return { share, metrics: read.metrics };
+    };
+    const saveNumber = (body: Record<string, unknown>) =>
+      app.handle(
+        apiRequest(
+          "PUT",
+          `/api/v1/validations/${team.validationId}/economics/selling_price`,
+          { cookie: team.ownerCookie, body },
+        ),
+      );
+    const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
+    await saved(
+      await saveAnswer(team, "V.02.SHARE", {
+        text: "Break-even needs 400 sales a month.",
+        lockVersion: 0,
+      }),
+    );
+    let { share, metrics } = await shareOf();
+    expect(share.numbersChanged).toBe(false);
+    // The metrics 02's questions use (SIZE's and SHARE's), with their values now.
+    expect(Object.keys(metrics).sort()).toEqual([
+      "break_even_customers_month",
+      "break_even_units_month",
+      "reachable_customers_month",
+      "reachable_units_month",
+    ]);
+    await tick();
+    expect((await saveNumber({ value: 250, lockVersion: 0 })).status).toBe(200);
+    ({ share } = await shareOf());
+    expect(share.numbersChanged).toBe(true);
+    expect(share.numbersChangedAt).not.toBeNull();
+    // 13 points at it (V1 review_numbers), ready to decide or not.
+    const steps = (await home(team)).nextSteps;
+    expect(steps.find((step) => step.kind === "review_numbers")).toMatchObject({
+      count: 1,
+      link: { questionKey: "V.02.SHARE" },
+    });
+
+    // Marked reviewed: the time of the change it was told about; no version, no history.
+    const historyBefore = (await historyOf(team, "V.02.SHARE")).length;
+    const marked = await saveAnswer(team, "V.02.SHARE", {
+      numbersSeenThrough: share.numbersChangedAt,
+      lockVersion: share.lockVersion,
+    });
+    expect(marked.status).toBe(200);
+    const after = (await shareOf()).share;
+    expect(after.numbersChanged).toBe(false);
+    expect(after.lockVersion).toBe(share.lockVersion);
+    expect(after.updatedAt).toBe(share.updatedAt);
+    expect((await historyOf(team, "V.02.SHARE")).length).toBe(historyBefore);
+    expect(
+      (await home(team)).nextSteps.some(
+        (step) => step.kind === "review_numbers",
+      ),
+    ).toBe(false);
+
+    // A change of the number's F/A/U alone changes no number the answer used.
+    await tick();
+    expect(
+      (
+        await saveNumber({
+          value: 250,
+          classification: { fau: "assumption", confidence: "high" },
+          lockVersion: 1,
+        })
+      ).status,
+    ).toBe(200);
+    expect((await shareOf()).share.numbersChanged).toBe(false);
+
+    // Read at an old version it is refused, force or not; and it goes alone.
+    const stale = await saveAnswer(team, "V.02.SHARE", {
+      numbersSeenThrough: share.numbersChangedAt,
+      lockVersion: share.lockVersion - 1,
+      force: true,
+    });
+    expect(stale.status).toBe(409);
+    const mixed = await saveAnswer(team, "V.02.SHARE", {
+      text: "Something else",
+      numbersSeenThrough: share.numbersChangedAt,
+      lockVersion: share.lockVersion,
+    });
+    expect(mixed.status).toBe(422);
+  });
+
+  test("numbers changed: a number's first save as Unknown is no change; Mark as reviewed takes no time ahead", async () => {
+    const team = await teamWithIdea();
+    const shareOf = async () => {
+      const read = validationQuestionsSchema.parse(
+        await (
+          await app.handle(
+            apiRequest(
+              "GET",
+              `/api/v1/validations/${team.validationId}/questions/02`,
+              { cookie: team.ownerCookie },
+            ),
+          )
+        ).json(),
+      );
+      const share = read.answers.find((a) => a.questionKey === "V.02.SHARE");
+      if (share === undefined) throw new Error("No SHARE");
+      return share;
+    };
+    const saveNumber = (field: string, body: Record<string, unknown>) =>
+      app.handle(
+        apiRequest(
+          "PUT",
+          `/api/v1/validations/${team.validationId}/economics/${field}`,
+          { cookie: team.ownerCookie, body },
+        ),
+      );
+    const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
+    await saved(
+      await saveAnswer(team, "V.02.SHARE", {
+        text: "Break-even needs 400 sales a month.",
+        lockVersion: 0,
+      }),
+    );
+    await tick();
+    // 18 showed the price Empty; saved as Unknown it is still no value.
+    expect(
+      (
+        await saveNumber("selling_price", {
+          value: null,
+          classification: { fau: "unknown", confidence: null },
+          lockVersion: 0,
+        })
+      ).status,
+    ).toBe(200);
+    expect((await shareOf()).numbersChanged).toBe(false);
+
+    // A reviewed time later than now is taken as now: a change after it still shows.
+    const share = await shareOf();
+    expect(
+      (
+        await saveAnswer(team, "V.02.SHARE", {
+          numbersSeenThrough: "2099-01-01T00:00:00.000Z",
+          lockVersion: share.lockVersion,
+        })
+      ).status,
+    ).toBe(200);
+    await tick();
+    expect(
+      (await saveNumber("selling_price", { value: 260, lockVersion: 1 }))
+        .status,
+    ).toBe(200);
+    expect((await shareOf()).numbersChanged).toBe(true);
+  });
+
+  test("numbers changed: an import, its undo and a duplicate take the numbers in with the answer; an older answer reads its last save", async () => {
+    const team = await teamWithIdea();
+    const post = (path: string, body?: Record<string, unknown>) =>
+      app.handle(
+        apiRequest("POST", path, {
+          cookie: team.ownerCookie,
+          ...(body === undefined ? {} : { body }),
+        }),
+      );
+    const shareOf = async (validationId = team.validationId) => {
+      const read = validationQuestionsSchema.parse(
+        await (
+          await app.handle(
+            apiRequest(
+              "GET",
+              `/api/v1/validations/${validationId}/questions/02`,
+              { cookie: team.ownerCookie },
+            ),
+          )
+        ).json(),
+      );
+      const share = read.answers.find((a) => a.questionKey === "V.02.SHARE");
+      if (share === undefined) throw new Error("No SHARE");
+      return share;
+    };
+    const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
+    await saved(
+      await saveAnswer(team, "V.02.SHARE", {
+        text: "About 300 sales a month.",
+        lockVersion: 0,
+      }),
+    );
+    await tick();
+    // One import writes the answer and the price: the answer took that price in.
+    const imported = await post("/api/v1/ai/import/apply", {
+      version: 2,
+      target: { type: "validation", id: team.validationId },
+      answers: [
+        {
+          questionKey: "V.02.SHARE",
+          text: "Break-even needs 400 sales a month.",
+          baseLockVersion: 1,
+        },
+      ],
+      rows: [],
+      numbers: [{ field: "selling_price", value: 250, baseLockVersion: 0 }],
+    });
+    expect(imported.status).toBe(200);
+    const { batchId } = (await imported.json()) as { batchId: string };
+    expect((await shareOf()).numbersChanged).toBe(false);
+
+    // Its undo puts the answer and the price back together.
+    await tick();
+    expect(
+      (await post(`/api/v1/history/batches/${batchId}/revert`)).status,
+    ).toBe(200);
+    const back = await shareOf();
+    expect(back.text).toBe("About 300 sales a month.");
+    expect(back.numbersChanged).toBe(false);
+
+    // A number saved after the answer: the copy of the idea took both in at once.
+    await tick();
+    const price = await app.handle(
+      apiRequest(
+        "PUT",
+        `/api/v1/validations/${team.validationId}/economics/selling_price`,
+        { cookie: team.ownerCookie, body: { value: 260, lockVersion: 2 } },
+      ),
+    );
+    expect(price.status).toBe(200);
+    expect((await shareOf()).numbersChanged).toBe(true);
+    const copy = ideaDetailSchema.parse(
+      await (await post(`/api/v1/ideas/${team.idea.id}/duplicate`, {})).json(),
+    );
+    expect((await shareOf(copy.validationId)).numbersChanged).toBe(false);
+
+    // An answer saved before the column reads its last save: changes after it show.
+    await db
+      .update(validationAnswers)
+      .set({ numbersSeenAt: null, updatedAt: new Date(Date.now() - 60_000) })
+      .where(
+        and(
+          eq(validationAnswers.validationId, copy.validationId),
+          eq(validationAnswers.questionKey, "V.02.SHARE"),
+        ),
+      );
+    expect((await shareOf(copy.validationId)).numbersChanged).toBe(true);
+  });
+
+  test("numbers changed: a number saved again within the merge window after an answer still shows", async () => {
+    const team = await teamWithIdea();
+    const shareOf = async () => {
+      const read = validationQuestionsSchema.parse(
+        await (
+          await app.handle(
+            apiRequest(
+              "GET",
+              `/api/v1/validations/${team.validationId}/questions/02`,
+              { cookie: team.ownerCookie },
+            ),
+          )
+        ).json(),
+      );
+      const share = read.answers.find((a) => a.questionKey === "V.02.SHARE");
+      if (share === undefined) throw new Error("No SHARE");
+      return share;
+    };
+    const price = (value: number, lockVersion: number) =>
+      app.handle(
+        apiRequest(
+          "PUT",
+          `/api/v1/validations/${team.validationId}/economics/selling_price`,
+          { cookie: team.ownerCookie, body: { value, lockVersion } },
+        ),
+      );
+    const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
+    const priceRows = async () =>
+      (
+        await db
+          .select({ id: changeHistory.id })
+          .from(changeHistory)
+          .where(
+            and(
+              eq(changeHistory.containerId, team.validationId),
+              eq(changeHistory.targetType, "economics_input"),
+            ),
+          )
+      ).length;
+    expect((await price(250, 0)).status).toBe(200);
+    await tick();
+    // No answer took the price in between: the same person's saves are one row.
+    expect((await price(260, 1)).status).toBe(200);
+    expect(await priceRows()).toBe(1);
+    await tick();
+    await saved(
+      await saveAnswer(team, "V.02.SHARE", {
+        text: "Break-even needs 400 sales a month at ₱260.",
+        lockVersion: 0,
+      }),
+    );
+    await tick();
+    // Put back to what it was before the answer: the answer used 260, so it shows.
+    expect((await price(250, 2)).status).toBe(200);
+    expect(await priceRows()).toBe(2);
+    expect((await shareOf()).numbersChanged).toBe(true);
+  });
+
   test("clearing the text clears F/A/U except Unknown", async () => {
     const team = await teamWithIdea();
     await saved(
@@ -1396,17 +1709,6 @@ describe("V4 POST /api/v1/validations/{validationId}/evidence", () => {
       [answerTarget(team, "V.01.RETIRED"), 422, "QUESTION_NOT_FOUND"],
       [
         { type: "economics_input", id: team.validationId, key: "rent" },
-        422,
-        "VALIDATION_FAILED",
-        "target.key",
-      ],
-      // The database holds it, but 18 does not take it yet.
-      [
-        {
-          type: "economics_input",
-          id: team.validationId,
-          key: "reachable_customers_month",
-        },
         422,
         "VALIDATION_FAILED",
         "target.key",

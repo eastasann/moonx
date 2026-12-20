@@ -460,6 +460,10 @@ export const KEY_METRIC_KEYS = [
   "simple_roi",
   "capacity_units_day",
   "operating_days",
+  "reachable_customers_month",
+  "purchases_per_customer_month",
+  "reachable_units_month",
+  "break_even_customers_month",
 ] as const;
 /** One of `KEY_METRIC_KEYS`. The `cost_row:*` keys are plain strings outside it. */
 export type KeyMetricKey = (typeof KEY_METRIC_KEYS)[number];
@@ -576,6 +580,16 @@ export const buildKeyMetrics = (
     operating_days: exact(
       inputValue(input, "operating_days") ?? DEFAULT_OPERATING_DAYS,
     ),
+    reachable_customers_month: inputMetric(
+      input.inputs.reachable_customers_month,
+    ),
+    purchases_per_customer_month: inputMetric(
+      input.inputs.purchases_per_customer_month,
+    ),
+    ...reachMetrics(input, result, {
+      reach: touched("reachable_customers_month"),
+      breakEven: price || monthly || variable,
+    }),
   };
   for (const row of input.costRows) {
     if (row.templateKey === null) continue;
@@ -586,6 +600,115 @@ export const buildKeyMetrics = (
   }
   return metrics;
 };
+
+/**
+ * The reach beside break-even (design-spec 6.4): the sales the reachable customers make
+ * a month (customers × purchases, to two decimal places) and the customers break-even
+ * needs (its sales ÷ purchases, rounded up to a whole customer). No ratio or verdict
+ * between them: the user reads the two side by side.
+ */
+function reachMetrics(
+  input: EconomicsInput,
+  result: EconomicsResult,
+  touched: { reach: boolean; breakEven: boolean },
+): Pick<
+  Record<KeyMetricKey, MetricValue>,
+  "reachable_units_month" | "break_even_customers_month"
+> {
+  const customers = inputValue(input, "reachable_customers_month");
+  const purchases = inputValue(input, "purchases_per_customer_month");
+  const anyReach =
+    touched.reach ||
+    input.inputs.purchases_per_customer_month?.value != null ||
+    input.inputs.purchases_per_customer_month?.fau === "unknown";
+  const reachableUnits =
+    customers === null
+      ? missing(anyReach ? "needs_reachable_customers" : "empty")
+      : purchases === null
+        ? missing("needs_purchases_per_customer")
+        : // Whole customers times purchases in hundredths: exact before rounding.
+          exact(Number(BigInt(customers) * cents(purchases)) / 100);
+  const breakEven = result.breakEvenUnitsMonth;
+  let customersNeeded: MetricValue;
+  if (breakEven.value === null) {
+    customersNeeded =
+      touched.breakEven || anyReach ? breakEven : missing("empty");
+  } else if (purchases === null) {
+    customersNeeded = missing(
+      anyReach ? "needs_purchases_per_customer" : "empty",
+    );
+  } else {
+    customersNeeded = bounded(
+      Math.ceil(breakEven.value / purchases - 1e-9),
+      breakEven.bound,
+    );
+  }
+  return {
+    reachable_units_month: reachableUnits,
+    break_even_customers_month: customersNeeded,
+  };
+}
+
+/**
+ * The inputs each key metric is calculated from (design-spec 6.4): the numbers of 18 and
+ * the tables of 17 whose rows it adds. An answer that uses a metric is told the numbers
+ * changed when one of these changes after it (SDD 5.7「数字が変わった」).
+ */
+export const METRIC_INPUTS: Record<
+  KeyMetricKey,
+  { fields: readonly EconomicsField[]; costs: readonly CostCategory[] }
+> = (() => {
+  const price = ["selling_price"] as const;
+  const days = ["operating_days"] as const;
+  const breakEven = {
+    fields: price,
+    costs: ["monthly_fixed", "variable"] as CostCategory[],
+  };
+  const expected = {
+    fields: [...price, ...days, "units_expected"] as EconomicsField[],
+    costs: ["monthly_fixed", "variable"] as CostCategory[],
+  };
+  return {
+    initial_cost_total: { fields: [], costs: ["initial"] },
+    monthly_fixed_total: { fields: [], costs: ["monthly_fixed"] },
+    variable_cost_per_unit: { fields: price, costs: ["variable"] },
+    selling_price: { fields: price, costs: [] },
+    contribution_margin: { fields: price, costs: ["variable"] },
+    contribution_margin_rate: { fields: price, costs: ["variable"] },
+    break_even_units_month: breakEven,
+    break_even_units_day: { ...breakEven, fields: [...price, ...days] },
+    break_even_revenue: breakEven,
+    target_margin_units_month: {
+      ...breakEven,
+      fields: [...price, "target_margin"],
+    },
+    expected_revenue: {
+      fields: [...price, ...days, "units_expected"],
+      costs: [],
+    },
+    expected_operating_profit: expected,
+    payback_months: { ...expected, costs: [...expected.costs, "initial"] },
+    simple_roi: { ...expected, costs: [...expected.costs, "initial"] },
+    capacity_units_day: { fields: ["units_capacity"], costs: [] },
+    operating_days: { fields: days, costs: [] },
+    reachable_customers_month: {
+      fields: ["reachable_customers_month"],
+      costs: [],
+    },
+    purchases_per_customer_month: {
+      fields: ["purchases_per_customer_month"],
+      costs: [],
+    },
+    reachable_units_month: {
+      fields: ["reachable_customers_month", "purchases_per_customer_month"],
+      costs: [],
+    },
+    break_even_customers_month: {
+      fields: [...price, "purchases_per_customer_month"],
+      costs: ["monthly_fixed", "variable"],
+    },
+  };
+})();
 
 const costRowMetric = (row: CostRowInput, price: number | null) => {
   if (!rowHasValue(row))
@@ -600,28 +723,17 @@ const costRowMetric = (row: CostRowInput, price: number | null) => {
  * One key metric by its key, from `buildKeyMetrics` or a stored snapshot. A
  * `cost_row:{template key}` without an entry is a template row the user deleted (or one
  * the pinned template does not have): it has no value, so it is Empty (design-spec 6.4).
- * Any other missing key is a caller's mistake and throws.
+ * So is a key metric a snapshot saved before it existed lacks. Any other missing key is
+ * a caller's mistake and throws.
  */
 export const keyMetricOf = (metrics: KeyMetrics, key: string): MetricValue => {
   const metric = metrics[key];
   if (metric !== undefined) return metric;
-  if (key.startsWith(COST_ROW_METRIC_PREFIX)) return missing("empty");
-  if ((FUTURE_METRIC_KEYS as readonly string[]).includes(key)) {
+  if (
+    key.startsWith(COST_ROW_METRIC_PREFIX) ||
+    (KEY_METRIC_KEYS as readonly string[]).includes(key)
+  ) {
     return missing("empty");
   }
   throw new Error(`No key metric ${key}`);
 };
-
-/**
- * Key metrics of design-spec 6.4 the release after this one calculates: the reachable
- * customers and sales, and the customers break-even needs. A template or snapshot that
- * names them, written by that release before a rollback to this one, reads them as Empty
- * instead of failing (04_deployment-procedure.md 4.1). Not in `KEY_METRIC_KEYS`, so no
- * template can name them here.
- */
-export const FUTURE_METRIC_KEYS = [
-  "reachable_customers_month",
-  "purchases_per_customer_month",
-  "reachable_units_month",
-  "break_even_customers_month",
-] as const;

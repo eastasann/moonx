@@ -39,6 +39,7 @@ const question = (
   options: null,
   displayCondition: null,
   hasFau: true,
+  usesMetrics: [],
   sortOrder: 0,
   copyFrom: null,
   reference: null,
@@ -207,8 +208,8 @@ describe("27 Admin: Edit Template (design-spec 6.17)", () => {
     expect(within(tree).getByText("Template name")).toBeTruthy();
     expect(within(tree).getByText("Starting cost rows")).toBeTruthy();
     expect(within(tree).getByText("Check thresholds")).toBeTruthy();
-    // Only a self analysis holds an AI prompt; only a plan its execution rows.
-    expect(within(tree).queryByText("AI prompt")).toBeNull();
+    // Every kind holds an AI prompt; only a plan its execution rows.
+    expect(within(tree).getByText("AI prompt")).toBeTruthy();
     expect(within(tree).queryByText("Starting execution rows")).toBeNull();
     expect(
       screen.getByRole("heading", {
@@ -264,7 +265,7 @@ describe("27 Admin: Edit Template (design-spec 6.17)", () => {
 
   test("a node of another kind or version selects nothing", async () => {
     versionApi();
-    renderApp(`/admin/templates/versions/${draftId}?node=ai-prompt`);
+    renderApp(`/admin/templates/versions/${draftId}?node=execution-presets`);
     expect(
       await screen.findByRole("heading", {
         name: "Choose a section, question or setting to see it",

@@ -102,6 +102,11 @@ export interface FauPickerProps {
    * s17-costs.html's whatever the size (design-spec 4.5). @default "M"
    */
   size?: Size;
+  /**
+   * `popover` keeps it closed on a phone too, opening the popover as on a wide screen:
+   * where no sheet edits the row (25 ③'s table, design-spec 6.7). @default "auto"
+   */
+  layout?: "auto" | "popover";
   /** The number it classifies ("Rent"): names the button and the choices. */
   "aria-label": string;
 }
@@ -117,6 +122,7 @@ export interface FauPickerProps {
 export function FauPicker({
   isReadOnly = false,
   size = "M",
+  layout = "auto",
   ...props
 }: FauPickerProps) {
   const { t } = useTranslation(["components", "common"]);
@@ -164,7 +170,7 @@ export function FauPicker({
   if (isReadOnly) {
     return <span className={styles.readOnly}>{summary(cell === null)}</span>;
   }
-  if (isNarrow) {
+  if (isNarrow && layout === "auto") {
     return (
       <fieldset aria-label={props["aria-label"]} className={styles.inline}>
         <span className={styles.readOnly}>{summary(true)}</span>

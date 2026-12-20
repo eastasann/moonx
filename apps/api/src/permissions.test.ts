@@ -1755,6 +1755,40 @@ const ROWS: Row[] = [
     expected: members(403, 200, 200),
   },
   {
+    api: "X3 v2 validation",
+    routes: { "POST /api/v1/ai/import/apply": "located" },
+    async call(caller, team) {
+      const { validation } = await newIdea(team);
+      return request("POST", "/api/v1/ai/import/apply", caller, {
+        version: 2,
+        target: { type: "validation", id: validation.id },
+        answers: [
+          { questionKey: "V.01.WHO", text: "Offices", baseLockVersion: 0 },
+        ],
+        rows: [],
+        numbers: [],
+      });
+    },
+    expected: members(403, 200, 200),
+  },
+  {
+    api: "X3 v2 plan",
+    routes: { "POST /api/v1/ai/import/apply": "located" },
+    async call(caller, team) {
+      const { plan } = await newPlan(team);
+      return request("POST", "/api/v1/ai/import/apply", caller, {
+        version: 2,
+        target: { type: "business_plan", id: plan.id },
+        answers: [
+          { questionKey: "P.01.5", text: "Offices", baseLockVersion: 0 },
+        ],
+        rows: [],
+        numbers: [],
+      });
+    },
+    expected: members(403, 200, 200),
+  },
+  {
     api: "X3 self-analysis",
     routes: { "POST /api/v1/ai/import/apply": "located" },
     async call(caller) {

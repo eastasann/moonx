@@ -296,6 +296,32 @@ describe("TagGroup", () => {
     expect(screen.getByText("No checks")).toBeTruthy();
   });
 
+  test("selectionMode multiple: pressing a tag chooses it, again unchooses it", async () => {
+    const user = userEvent.setup();
+    const changes: string[][] = [];
+    function Choose() {
+      const [chosen, setChosen] = useState(new Set(["permits"]));
+      return (
+        <TagGroup
+          aria-label="Supports check"
+          items={items}
+          selectionMode="multiple"
+          selectedKeys={chosen}
+          onSelectionChange={(keys) => {
+            changes.push([...keys].sort());
+            setChosen(keys);
+          }}
+        />
+      );
+    }
+    render(<Choose />);
+    const local = screen.getByRole("row", { name: "Local price" });
+    expect(local.getAttribute("aria-selected")).toBe("false");
+    await user.click(local);
+    await user.click(screen.getByRole("row", { name: "Permits" }));
+    expect(changes).toEqual([["local_price", "permits"], ["local_price"]]);
+  });
+
   test("without onRemove there are no remove buttons", () => {
     render(<TagGroup aria-label="Filters" items={items} />);
     expect(screen.queryByRole("button")).toBeNull();

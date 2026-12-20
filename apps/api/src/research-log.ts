@@ -251,7 +251,7 @@ async function usageViews(
 }
 
 /** The entries `rows` of `validationId` as 14 lists them (SDD 5.7 ResearchLogEntry). */
-async function entryViews(
+export async function entryViews(
   db: Executor,
   workspaceId: string,
   validationId: string,

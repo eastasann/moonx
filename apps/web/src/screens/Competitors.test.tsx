@@ -173,7 +173,7 @@ function competitorsApi({
     }
     if (method === "GET" && path === listPath) {
       const answerList = () =>
-        Response.json({ items: held, patterns, guidance });
+        Response.json({ items: held, patterns, guidance, metrics: {} });
       const hold = holdList?.();
       return hold === undefined ? answerList() : hold.then(answerList);
     }

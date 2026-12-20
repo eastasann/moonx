@@ -10,7 +10,6 @@ import {
 } from "@moonx/domain";
 import { formatInputNumber, formatList, i18n } from "@moonx/i18n";
 import {
-  type ClassificationInput,
   type ImportChange,
   type ImportContext,
   longTextSchema,
@@ -165,8 +164,6 @@ export interface Draft {
   amount: string | undefined;
   /** "Apply this change" (6.7 ③: on at first). */
   apply: boolean;
-  /** A validation answer's F/A/U chosen again on ③; null keeps it Unclassified. */
-  classification: ClassificationInput | null;
 }
 
 /**
@@ -197,7 +194,6 @@ export const draftOf = (
       ? undefined
       : amountText(answer.amount, currency),
   apply: true,
-  classification: null,
 });
 
 /** A draft held against its question's answer now. */
@@ -301,19 +297,15 @@ export const isValid = (reviewed: Reviewed) =>
   reviewed.questionError === null;
 
 /**
- * The change X3 is sent for `reviewed` (SDD 5.10 ImportChange): the parts it writes, the
- * F/A/U chosen on ③ for a validation answer, and the version of the answer shown.
+ * The change X3 is sent for `reviewed` (SDD 5.10 ImportChange): the parts it writes and
+ * the version of the answer shown.
  */
 export function changeOf(reviewed: Reviewed): ImportChange {
-  const { question, draft, text, amount } = reviewed;
-  const classification = draft.classification;
+  const { question, text, amount } = reviewed;
   return {
     questionKey: question.questionKey,
     ...(text === undefined ? {} : { text }),
     ...(amount === undefined ? {} : { amount }),
-    ...(classification === null || classification.fau === null
-      ? {}
-      : { classification }),
     baseLockVersion: question.current.lockVersion,
   };
 }

@@ -260,6 +260,15 @@ export const planReferenceSpecSchema = z.union([
 export type PlanReferenceSpec = z.infer<typeof planReferenceSpecSchema>;
 
 /**
+ * What a validation question shows beside it (SDD 6.3 `reference`): the key metrics of
+ * design-spec 6.4 it uses, their values and when they change (6.2).
+ */
+export const validationReferenceSpecSchema = z.strictObject({
+  kind: z.literal("metrics"),
+  keys: z.array(keyText).min(1),
+});
+
+/**
  * The answers a question shows on, by question ID. The keys are checked before the
  * values and reported at the condition itself, so a detail's path never repeats a key
  * that is not an ID.
@@ -304,10 +313,13 @@ const questionSchema = (kind: TemplateKind) =>
       kind === "business_plan"
         ? z.array(planCopySourceSchema).nullable()
         : z.null(),
+    // A validation question names only the key metrics it uses (design-spec 6.2).
     reference:
       kind === "business_plan"
         ? z.array(planReferenceSpecSchema).nullable()
-        : z.null(),
+        : kind === "validation"
+          ? z.array(validationReferenceSpecSchema).nullable()
+          : z.null(),
   });
 
 const sectionSchema = (kind: TemplateKind) =>
@@ -404,10 +416,6 @@ const fileFields = {
 /** A list only another kind of template holds: it must be empty. */
 const noneOf = <T extends z.ZodType>(item: T) => z.array(item).max(0);
 
-// Only a self-analysis template has an AI prompt (2026-10-02 user decision, SDD 5.13).
-// Blank counts as empty, as for any optional text.
-const noAiPrompt = plainText(longText).pipe(z.string().max(0));
-
 /** The template file of SDD 5.13 (AD10), checked as design-spec 6.0.8 and 6.17 ask. */
 export const templateFileSchema = z
   .discriminatedUnion("kind", [
@@ -423,7 +431,7 @@ export const templateFileSchema = z
     z.strictObject({
       ...fileFields,
       kind: z.literal("validation"),
-      aiPrompt: noAiPrompt,
+      aiPrompt: plainText(longText),
       sections: z.array(sectionSchema("validation")),
       costDefaults: z.array(templateCostDefaultSchema),
       checkRules: z.array(checkRuleSchema),
@@ -432,7 +440,7 @@ export const templateFileSchema = z
     z.strictObject({
       ...fileFields,
       kind: z.literal("business_plan"),
-      aiPrompt: noAiPrompt,
+      aiPrompt: plainText(longText),
       sections: z.array(sectionSchema("business_plan")),
       costDefaults: noneOf(templateCostDefaultSchema),
       checkRules: noneOf(checkRuleSchema),

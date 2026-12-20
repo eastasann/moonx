@@ -5,7 +5,7 @@ import {
   confidenceSchema,
   costCategorySchema,
   dateOnlySchema,
-  economicsInputFieldSchema,
+  economicsFieldSchema,
   economicsResultSchema,
   evidenceSchema,
   linkTargetSchema,
@@ -32,7 +32,11 @@ import {
   shortTextSchema,
   TEXT_LIMITS,
 } from "./input-rules";
-import { researchLogInputSchema, validationAnswerSchema } from "./validation";
+import {
+  researchLogInputSchema,
+  usedMetricsSchema,
+  validationAnswerSchema,
+} from "./validation";
 
 // The worksheets of a validation that V6–V17 carry (SDD 5.7): the research log (14),
 // competitors (15), assumptions and risks (16), costs (17) and unit economics (18).
@@ -141,6 +145,8 @@ export const competitorListSchema = z.object({
   ),
   /** "aim for 3–5": the template's threshold and the fixed upper guide (design-spec 6.1). */
   guidance: z.object({ min: z.int(), max: z.int() }),
+  /** The values of the key metrics the patterns' questions use. */
+  metrics: usedMetricsSchema,
 });
 
 const competitorFields = {
@@ -277,17 +283,17 @@ export const costItemSchema = versionedSchema.extend({
 export type CostItem = z.infer<typeof costItemSchema>;
 
 export const economicsInputSchema = versionedSchema.extend({
-  fieldKey: economicsInputFieldSchema,
+  fieldKey: economicsFieldSchema,
   value: z.number().nullable(),
   classification: classificationSchema,
   commentCount: z.int().nonnegative(),
 });
 export type EconomicsInput = z.infer<typeof economicsInputSchema>;
 
-/** The numbers of 18, in the order of `economicsInputFieldSchema`, unsaved ones empty at version 0. */
+/** The numbers of 18, in the order of `economicsFieldSchema`, unsaved ones empty at version 0. */
 const allEconomicsInputsSchema = z
   .array(economicsInputSchema)
-  .length(economicsInputFieldSchema.options.length);
+  .length(economicsFieldSchema.options.length);
 
 /** V12. Rows by table (startup, monthly fixed, variable), each in its order. */
 export const costsSchema = z.object({
@@ -328,6 +334,8 @@ export const economicsSchema = z.object({
   worth: validationAnswerSchema,
   /** The question of V.08.WORTH (title, prompt, EXAMPLE, hint); null when the pinned version lacks it. */
   worthQuestion: templateQuestionSchema.nullable(),
+  /** The values of the key metrics the worth question uses. */
+  metrics: usedMetricsSchema,
   result: economicsResultSchema,
   costItems: z.array(costItemSchema),
 });
@@ -335,7 +343,7 @@ export const economicsSchema = z.object({
 /** The path of V16. */
 export const economicsInputParamsSchema = z.object({
   validationId: z.string(),
-  fieldKey: economicsInputFieldSchema,
+  fieldKey: economicsFieldSchema,
 });
 
 /** The body of V16 `PUT /api/v1/validations/{validationId}/economics/{fieldKey}`. */

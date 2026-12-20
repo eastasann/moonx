@@ -608,18 +608,51 @@ describe("a self-analysis template from file to published versions", () => {
 });
 
 describe("the settings only one kind of template has", () => {
-  test("a validation draft takes cost rows and every threshold, and no AI prompt", async () => {
+  test("a validation draft takes cost rows, every threshold and an AI prompt", async () => {
     const imported = templateImportResultSchema.parse(
       await (
         await importFile("validation", bcdxFile("validation.json"))
       ).json(),
     );
     const id = imported.versionId;
-    const prompt = await call("PATCH", `/template-versions/${id}`, {
-      aiPrompt: "Talk to me",
+    const prompt = await detailOf(
+      await call("PATCH", `/template-versions/${id}`, {
+        aiPrompt: "Talk to me",
+      }),
+    );
+    expect(prompt.aiPrompt).toBe("Talk to me");
+    // A question with the key metrics its file gives (V.02.SHARE) is edited as any other;
+    // the metrics stay as the file gave them, and are not sent here.
+    const share = prompt.sections
+      .flatMap((section) => section.questions)
+      .find((q) => q.key === "V.02.SHARE");
+    const retitled = await detailOf(
+      await call("PATCH", `/template-questions/${share?.id}`, {
+        title: "SHARE NEEDED",
+      }),
+    );
+    expect(
+      retitled.sections
+        .flatMap((section) => section.questions)
+        .find((q) => q.key === "V.02.SHARE"),
+    ).toMatchObject({
+      title: "SHARE NEEDED",
+      reference: [
+        {
+          kind: "metrics",
+          keys: [
+            "break_even_units_month",
+            "break_even_customers_month",
+            "reachable_customers_month",
+          ],
+        },
+      ],
     });
-    expect(prompt.status).toBe(422);
-    expect((await errorOf(prompt)).details?.[0]?.path).toBe("aiPrompt");
+    const sent = await call("PATCH", `/template-questions/${share?.id}`, {
+      reference: [{ kind: "metrics", keys: ["break_even_units_month"] }],
+    });
+    expect(sent.status).toBe(422);
+    expect((await errorOf(sent)).details?.[0]?.path).toBe("reference");
     const nonUnique = await call(
       "PUT",
       `/template-versions/${id}/cost-defaults`,

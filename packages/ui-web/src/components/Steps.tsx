@@ -14,6 +14,8 @@ export interface StepsProps {
    * (design-spec 4.5).
    */
   doneLabel: string;
+  /** The step on screen is done too: the procedure is over (25 ④), its mark a check. */
+  isFinished?: boolean;
   "aria-label"?: string;
   "aria-labelledby"?: string;
 }
@@ -23,7 +25,13 @@ export interface StepsProps {
  * done carry a check, the current one is underlined and marked for screen readers as the
  * current step. On a phone only the current step shows its name.
  */
-export function Steps({ steps, currentId, doneLabel, ...props }: StepsProps) {
+export function Steps({
+  steps,
+  currentId,
+  doneLabel,
+  isFinished = false,
+  ...props
+}: StepsProps) {
   const current = steps.findIndex((step) => step.id === currentId);
   if (current === -1) {
     throw new Error(`Steps: no step "${currentId}"`);
@@ -39,8 +47,15 @@ export function Steps({ steps, currentId, doneLabel, ...props }: StepsProps) {
             aria-current={state === "current" ? "step" : undefined}
             className={`${styles.step} ${styles.stepState[state]}`}
           >
-            <span aria-hidden="true" className={styles.marker[state]}>
-              {state === "done" ? (
+            <span
+              aria-hidden="true"
+              className={
+                styles.marker[
+                  state === "current" && isFinished ? "finished" : state
+                ]
+              }
+            >
+              {state === "done" || (state === "current" && isFinished) ? (
                 <IconSlot size="XS">
                   <Check />
                 </IconSlot>

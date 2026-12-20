@@ -41,6 +41,7 @@ const question = (
   options: null,
   displayCondition: null,
   hasFau: false,
+  usesMetrics: [],
   ...extra,
 });
 

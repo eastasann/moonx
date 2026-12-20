@@ -55,7 +55,7 @@ const ALL_COLUMNS = [
  *
  * @throws {ApiError} VALIDATION_FAILED or INVALID_STATUS
  */
-function checkTypeFields(
+export function checkTypeFields(
   type: ExecutionType,
   body: Partial<Record<ExecutionColumn, unknown>> & {
     status?: ExecutionStatus | null;
@@ -145,11 +145,11 @@ function assigneeAfter(
 }
 
 /** When a status change stamps `completed_at` (SDD 5.9 P10). */
-const completes = (status: ExecutionStatus | null) =>
+export const completes = (status: ExecutionStatus | null) =>
   status === "done" || status === "resolved";
 
 /** The fields of `body` for the columns of 22, those sent only. */
-const sentColumns = (body: ExecutionItemCreate | ExecutionItemUpdate) =>
+export const sentColumns = (body: ExecutionItemCreate | ExecutionItemUpdate) =>
   Object.fromEntries(
     ALL_COLUMNS.flatMap((column) =>
       body[column] === undefined ? [] : [[column, body[column]]],

@@ -408,6 +408,17 @@ describe("FauPicker", () => {
     });
     expect(screen.queryByRole("dialog")).toBeNull();
   });
+
+  test("layout popover keeps it closed on a phone, where no sheet edits the row (25 ③)", async () => {
+    setPhoneWidth();
+    const user = userEvent.setup();
+    picker({ state: "assumption", confidence: "high", layout: "popover" });
+    expect(screen.queryByRole("group", { name: "Rent" })).toBeNull();
+    const dialog = await open(user);
+    expect(
+      within(dialog).getByRole("radiogroup", { name: "Rent" }),
+    ).toBeTruthy();
+  });
 });
 
 describe("FauButtons", () => {
@@ -802,6 +813,31 @@ describe("QuestionCard", () => {
     expect(described).toContain("Assumption · Medium");
     expect(described).toContain("2 comments");
     expect(described).toContain("Empty");
+  });
+
+  test("a quiet card's notice goes under its excerpt and is read with it", () => {
+    render(
+      <QuestionCard
+        title="SHARE"
+        question="What share is needed?"
+        mode="quiet"
+        excerpt="387 customers"
+        notice="Numbers changed after this answer"
+      />,
+    );
+    const share = screen.getByRole("region", { name: "SHARE" });
+    expect(
+      within(share).getByText("Numbers changed after this answer"),
+    ).toBeTruthy();
+    const described = (
+      within(share)
+        .getByRole("button", { name: "SHARE" })
+        .getAttribute("aria-describedby") ?? ""
+    )
+      .split(" ")
+      .map((id) => document.getElementById(id)?.textContent)
+      .join(" ");
+    expect(described).toContain("Numbers changed after this answer");
   });
 
   test("a Fact without evidence carries its warning, quiet and focused alike", () => {
@@ -1555,6 +1591,24 @@ describe("Steps", () => {
     expect(items[0]?.textContent).toContain("Paste completed");
     expect(items[0]?.querySelector("svg")).not.toBeNull();
     expect(items[2]?.textContent).toBe("3Review");
+  });
+
+  test("finished: the step on screen carries a check too, still the current one", () => {
+    render(
+      <Steps
+        aria-label="Import"
+        steps={steps}
+        currentId="review"
+        doneLabel="completed"
+        isFinished
+      />,
+    );
+    const items = within(
+      screen.getByRole("list", { name: "Import" }),
+    ).getAllByRole("listitem");
+    expect(items[2]?.getAttribute("aria-current")).toBe("step");
+    expect(items[2]?.querySelector("svg")).not.toBeNull();
+    expect(items[2]?.textContent).toBe("Review");
   });
 
   test("an unknown current step is an error", () => {

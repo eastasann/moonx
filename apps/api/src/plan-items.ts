@@ -241,7 +241,7 @@ const CELL_RULES: Record<
  *
  * @throws {ApiError} VALIDATION_FAILED for what the request settles alone
  */
-function checkRows(
+export function checkRows(
   question: PlanQuestion,
   sent: readonly PlanTableRow[],
   stored: readonly PlanTableRow[],

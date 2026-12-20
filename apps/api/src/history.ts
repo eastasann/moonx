@@ -5,9 +5,22 @@ import {
   type historyAction,
   type historyContainer,
   mergesIntoLatest,
+  templateQuestions,
+  validationAnswers,
+  validations,
 } from "@moonx/db";
 import type { HistorySource, TargetRef, TargetType } from "@moonx/schemas";
-import { and, desc, eq, gte, isNull, ne, notExists } from "drizzle-orm";
+import {
+  and,
+  desc,
+  eq,
+  exists,
+  gte,
+  isNull,
+  ne,
+  notExists,
+  sql,
+} from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { ClientKind } from "./entry";
 import { recordChange } from "./scope";
@@ -198,6 +211,50 @@ const asStored = (value: unknown): unknown =>
  * relying on it: a row that changed, lost its place, shares its moment with another or
  * has a revert pointing at it takes a new row instead.
  */
+/**
+ * Whether an answer of the validation that uses key metrics took in its numbers at or
+ * after `since` (SDD 5.7「数字が変わった」). A number or cost row changed after that keeps
+ * a row of its own: merged, the row would span the moment the answer saw the value, and
+ * the notice could not tell whether a value changed after it.
+ */
+async function numbersSeenSince(
+  tx: DatabaseTransaction,
+  validationId: string,
+  since: Date,
+): Promise<boolean> {
+  const [row] = await tx
+    .select({
+      seen: exists(
+        tx
+          .select({ id: validationAnswers.id })
+          .from(validationAnswers)
+          .innerJoin(
+            validations,
+            eq(validations.id, validationAnswers.validationId),
+          )
+          .innerJoin(
+            templateQuestions,
+            and(
+              eq(
+                templateQuestions.templateVersionId,
+                validations.templateVersionId,
+              ),
+              eq(templateQuestions.questionKey, validationAnswers.questionKey),
+            ),
+          )
+          .where(
+            and(
+              eq(validationAnswers.validationId, validationId),
+              gte(validationAnswers.numbersSeenAt, since),
+              sql`${templateQuestions.reference} @> '[{"kind":"metrics"}]'::jsonb`,
+            ),
+          ),
+      ),
+    })
+    .from(sql`(select 1) as one`);
+  return row?.seen === true;
+}
+
 async function mergeIntoLatest(
   tx: DatabaseTransaction,
   operation: HistoryOperation,
@@ -227,6 +284,13 @@ async function mergeIntoLatest(
       changedById: operation.changedById,
       changedAt: operation.at,
     })
+  ) {
+    return null;
+  }
+  if (
+    (type === "economics_input" || type === "cost_item") &&
+    operation.container.type === "validation" &&
+    (await numbersSeenSince(tx, operation.container.id, latest.changedAt))
   ) {
     return null;
   }

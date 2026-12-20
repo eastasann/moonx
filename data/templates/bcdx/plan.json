@@ -3,7 +3,7 @@
   "formatVersion": 1,
   "kind": "business_plan",
   "name": "Business Plan",
-  "aiPrompt": "",
+  "aiPrompt": "Who you are helping: a founder who validated this idea and now plans how to open and run the business in its first months. The plan is the founder's to-do list and the way they track progress week by week. Amounts are in PHP.\n\nStart by asking: the date the founder wants to open, how many hours a week they can give, and what they have already done (permits, a place, suppliers).\n\nNumbers: take every number from the validation in the Reference. When one looks wrong, tell the founder and suggest correcting it in the validation first, so the validation and the plan stay the same.\n\nMilestones and launch steps: cover the first six months, in the order they must happen (registration and permits before signing up suppliers and opening). Give each a date the founder agrees is realistic, including the time offices take to process papers, and an exit condition anyone can check, such as \"mayor's permit in hand\".\n\nKPIs: three to five things the founder can count every week without special tools, such as sales a day, repeat customers or average spend. Base each target on the validation's numbers, such as the daily sales the break-even needs.\n\nOpen questions and next actions: turn the validation's Unknowns and low-confidence Assumptions into open questions with a date to answer them by, and make the next actions the first steps of the next two weeks.",
   "sections": [
     {
       "key": "01",

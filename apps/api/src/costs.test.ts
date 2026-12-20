@@ -152,7 +152,7 @@ const WORKED = {
 };
 
 describe("V12 GET /api/v1/validations/{validationId}/costs", () => {
-  test("a new idea: the template rows Empty table by table, totals Empty, seven empty numbers", async () => {
+  test("a new idea: the template rows Empty table by table, totals Empty, nine empty numbers", async () => {
     const team = await newTeam();
     const view = await costs(team);
     expect(view.items).toHaveLength(24);
@@ -190,6 +190,8 @@ describe("V12 GET /api/v1/validations/{validationId}/costs", () => {
       ["units_expected", 0, null],
       ["units_strong", 0, null],
       ["units_capacity", 0, null],
+      ["reachable_customers_month", 0, null],
+      ["purchases_per_customer_month", 0, null],
     ]);
     expect(view.result.defaultsUsed).toEqual({
       operatingDays: true,
@@ -866,26 +868,6 @@ describe("V15 and V16 unit economics", () => {
     ).toHaveLength(1);
   });
 
-  test("V16 refuses the numbers the database holds but 18 does not take yet", async () => {
-    const team = await newTeam();
-    for (const field of [
-      "reachable_customers_month",
-      "purchases_per_customer_month",
-    ]) {
-      const response = await saveNumber(team, field, {
-        value: 1,
-        lockVersion: 0,
-      });
-      expect({ field, status: response.status }).toEqual({
-        field,
-        status: 422,
-      });
-    }
-    expect(
-      await historyOf(team.validationId, "reachable_customers_month"),
-    ).toEqual([]);
-  });
-
   test("V16 checks each field by its own rule, and F/A/U as every number", async () => {
     const team = await newTeam();
     const cases: [string, Record<string, unknown>, string, string?][] = [
@@ -933,6 +915,31 @@ describe("V15 and V16 unit economics", () => {
         "value",
       ],
       ["units_expected", { lockVersion: 0 }, "VALIDATION_FAILED", "value"],
+      // The reach a month: whole customers up to the bound, purchases above 0 (6.0.8).
+      [
+        "reachable_customers_month",
+        { value: 2.5, lockVersion: 0 },
+        "OUT_OF_RANGE",
+        "value",
+      ],
+      [
+        "reachable_customers_month",
+        { value: 1_000_000_001, lockVersion: 0 },
+        "OUT_OF_RANGE",
+        "value",
+      ],
+      [
+        "purchases_per_customer_month",
+        { value: 0, lockVersion: 0 },
+        "OUT_OF_RANGE",
+        "value",
+      ],
+      [
+        "purchases_per_customer_month",
+        { value: 1.005, lockVersion: 0 },
+        "OUT_OF_RANGE",
+        "value",
+      ],
       [
         "capacity",
         { value: 1, lockVersion: 0 },

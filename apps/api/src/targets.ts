@@ -18,7 +18,6 @@ import {
 import { pitchSlideKeys } from "@moonx/domain";
 import {
   economicsFieldSchema,
-  economicsInputFieldSchema,
   pitchVariantSchema,
   type TargetRef,
   type TargetType,
@@ -217,8 +216,6 @@ const ANSWER_TABLES = {
  * comments are hidden with it (design-spec 6.0.7).
  *
  * @param path The input path of the key, for the details of a 422.
- * @param writing A new comment: a number takes one only when 18 takes it
- * (`EconomicsInputField`); a list reads the comments of any number the database holds.
  * @throws {ApiError} VALIDATION_FAILED when the key is missing or has no place,
  * NOT_FOUND when it names nothing
  */
@@ -226,7 +223,6 @@ export async function checkCommentKey(
   db: Executor,
   target: Pick<TargetRef, "type" | "id" | "key">,
   path: string,
-  writing = false,
 ): Promise<void> {
   const key = target.key ?? null;
   const keyed =
@@ -242,8 +238,7 @@ export async function checkCommentKey(
   if (key === null) throw invalid(path, "invalid_type", "Required");
   const missing = () => new ApiError("NOT_FOUND", "No such item");
   if (target.type === "economics_input") {
-    const fields = writing ? economicsInputFieldSchema : economicsFieldSchema;
-    if (!fields.safeParse(key).success) throw missing();
+    if (!economicsFieldSchema.safeParse(key).success) throw missing();
     return;
   }
   if (target.type === "pitch_slide") {

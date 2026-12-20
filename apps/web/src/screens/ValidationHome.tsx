@@ -104,6 +104,7 @@ function nextStepLabel(step: NextStep, sections: readonly Section[]): string {
     case "add_evidence":
     case "classify":
     case "check_unknowns":
+    case "review_numbers":
       return t(`${nextStepKey}.${step.kind}`, { count });
     case "start_customer_problem":
     case "start_section":
@@ -148,6 +149,7 @@ function nextStepReason(
       });
     case "classify":
     case "check_unknowns":
+    case "review_numbers":
       return t(`${nextStepKey}.${step.kind}Why`, { count });
     case "start_customer_problem":
     case "ready_to_decide":

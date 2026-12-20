@@ -115,3 +115,9 @@ export const aiExportHref = (workspaceId: string, search: AiSearch) =>
 /** 25 Import from AI (SDD 4章). */
 export const aiImportHref = (workspaceId: string, search: AiSearch) =>
   aiHref(workspaceId, "import", search);
+
+/**
+ * A section's key as 13 shows it: `06-08` of a validation reads 06–08 (the key itself
+ * stays a hyphen in URLs and X1's scope).
+ */
+export const sectionKeyText = (key: string) => key.replace("-", "–");

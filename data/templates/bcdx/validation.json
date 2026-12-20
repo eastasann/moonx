@@ -3,7 +3,7 @@
   "formatVersion": 1,
   "kind": "validation",
   "name": "Business Idea & Validation",
-  "aiPrompt": "",
+  "aiPrompt": "Who you are helping: a founder starting a small local business in the Philippines, usually a shop, food business or service in Bacolod City or elsewhere in Negros Occidental, often with little capital. The validation decides whether to put money into the idea, so it needs figures from the place where the business will run. Amounts are in PHP.\n\nStart by asking: the city and area where the business will be (barangay or street), the starting budget, and what the founder already knows from their own visits or customers. Use their answers to pick where to look. Record what they saw themselves as research log entries too (Store Observation for a visit, Price Check for a price they asked, Other for what customers told them), so it can back a Fact.\n\nWhere to look, and why:\n- Permits, fees and registration: the city or municipal hall (business permit and barangay clearance), DTI (business name), BIR (tax registration) and, for food, the city health office. These set the startup cost and the time before opening.\n- Population and income: PSA, for the city or province rather than the whole country, because demand depends on the people nearby.\n- Rents, wages and supplier prices: local listings and price checks the founder can confirm, such as online marketplaces, local groups, a call to a landlord or a visit to the market or a supplier. Write the date you saw each price.\n- When only a Metro Manila or national figure exists, use it as an Assumption, name its place and year, and say how the local figure may differ.\n\nCompetitors are every place the customer could spend the same money today, not only businesses of the same kind: carinderias, food courts, sari-sari stores, malls and online sellers. Customers compare the idea with these, so list their typical prices too.",
   "sections": [
     {
       "key": "01",
@@ -348,7 +348,16 @@
           "displayCondition": null,
           "hasFau": true,
           "copyFrom": null,
-          "reference": null
+          "reference": [
+            {
+              "kind": "metrics",
+              "keys": [
+                "reachable_customers_month",
+                "reachable_units_month",
+                "break_even_units_month"
+              ]
+            }
+          ]
         },
         {
           "key": "V.02.SHARE",
@@ -361,7 +370,16 @@
           "displayCondition": null,
           "hasFau": true,
           "copyFrom": null,
-          "reference": null
+          "reference": [
+            {
+              "kind": "metrics",
+              "keys": [
+                "break_even_units_month",
+                "break_even_customers_month",
+                "reachable_customers_month"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -418,7 +436,17 @@
           "displayCondition": null,
           "hasFau": true,
           "copyFrom": null,
-          "reference": null
+          "reference": [
+            {
+              "kind": "metrics",
+              "keys": [
+                "initial_cost_total",
+                "expected_operating_profit",
+                "payback_months",
+                "simple_roi"
+              ]
+            }
+          ]
         }
       ]
     },

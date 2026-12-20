@@ -1,4 +1,4 @@
-import { economicsInputFieldSchema } from "@moonx/schemas";
+import { economicsFieldSchema } from "@moonx/schemas";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   EconomicsScreen,
@@ -14,7 +14,7 @@ export const Route = createFileRoute(
   "/_signedIn/w/$workspaceId/ideas/$ideaId/economics",
 )({
   validateSearch: (search: Record<string, unknown>): EconomicsSearch => ({
-    field: economicsInputFieldSchema.safeParse(search.field).data,
+    field: economicsFieldSchema.safeParse(search.field).data,
     q: search.q === "V.08.WORTH" ? search.q : undefined,
   }),
   staticData: { skeleton: EconomicsSkeleton },

@@ -71,6 +71,11 @@ export interface QuestionCardProps {
   excerpt?: string | null;
   /** A quiet card's number of comments; none shows nothing. @default 0 */
   commentCount?: number;
+  /**
+   * What needs the user, under a quiet card's excerpt ("Numbers changed after this
+   * answer", 6.2). An open card shows it in its content, with what to do about it.
+   */
+  notice?: string;
   /** An open card's tools at the end of its header (💬 🕘). */
   actions?: ReactNode;
   /** An open card's content under the question: the answer field, F/A/U, EXAMPLE, Hint. */
@@ -107,6 +112,7 @@ export function QuestionCard({
   status,
   excerpt = null,
   commentCount = 0,
+  notice,
   actions,
   children,
   onFocusRequest,
@@ -117,6 +123,7 @@ export function QuestionCard({
   const titleId = useId();
   const metaId = useId();
   const excerptId = useId();
+  const noticeId = useId();
   const ref = useRef<HTMLElement>(null);
   const Heading = `h${headingLevel}` as const;
   // Pressed while quiet: once open, its first input takes focus.
@@ -166,7 +173,9 @@ export function QuestionCard({
           <Heading className={`${styles.title} ${styles.quietTitle}`}>
             <Button
               id={titleId}
-              aria-describedby={`${metaId} ${excerptId}`}
+              aria-describedby={`${metaId} ${excerptId}${
+                notice === undefined ? "" : ` ${noticeId}`
+              }`}
               onPress={enter}
               onFocus={enter}
               className={styles.press}
@@ -180,6 +189,11 @@ export function QuestionCard({
           >
             {excerpt ?? t("components:questionCard.empty")}
           </p>
+          {notice !== undefined && (
+            <p id={noticeId} className={styles.quietNotice}>
+              {notice}
+            </p>
+          )}
         </div>
         <span id={metaId} className={styles.meta}>
           {/* An empty answer says "Empty" once, where its text would be. */}

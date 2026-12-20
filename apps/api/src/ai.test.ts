@@ -688,6 +688,8 @@ describe("X3 POST /api/v1/ai/import/apply", () => {
       confidence: null,
       lockVersion: 4,
     });
+    // A changed text took in the numbers as they are at the import (SDD 5.7).
+    expect(who?.numbersSeenAt).toEqual(who?.updatedAt ?? null);
     expect(await answerRow(validationId, "V.01.WHY_THEM")).toMatchObject({
       text: "They give gifts every month.",
       lockVersion: 1,

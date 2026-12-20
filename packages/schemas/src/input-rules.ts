@@ -11,6 +11,11 @@ export const TEXT_LIMITS = { short: 200, reason: 5000, long: 20000 } as const;
 
 export const MONEY_MAX = 1_000_000_000_000;
 export const UNITS_PER_DAY_MAX = 1_000_000_000;
+/**
+ * The upper bound of 18's customers and purchases a month: like the daily sales', a bound
+ * against overflow rather than a business limit (design-spec 6.0.8).
+ */
+export const PER_MONTH_MAX = 1_000_000_000;
 export const URL_MAX = 2000;
 export const EMAIL_MAX = 254;
 export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
@@ -347,6 +352,22 @@ export const targetMarginRateSchema = decimal(0, 0.99, 4);
 /** 18 Daily sales of a scenario. */
 export const unitsPerDaySchema = decimal(0, UNITS_PER_DAY_MAX, 2);
 
+/** 18 Customers the business can reach in a month. The range comes before `.int()`, as for operating days. */
+export const reachableCustomersSchema = z
+  .number()
+  .min(0)
+  .max(PER_MONTH_MAX)
+  .int();
+
+/** 18 Purchases a customer makes in a month, with the daily sales' decimal places. */
+export const purchasesPerCustomerSchema = decimal(0, PER_MONTH_MAX, 2).refine(
+  (value) => value > 0,
+  {
+    message: "Must be greater than 0",
+    ...ruleIssue("positive"),
+  },
+);
+
 /** The rule of each number of 18, as the API carries it (the target margin as a rate). */
 export const economicsValueSchemas: Record<
   EconomicsField,
@@ -359,6 +380,8 @@ export const economicsValueSchemas: Record<
   units_expected: unitsPerDaySchema,
   units_strong: unitsPerDaySchema,
   units_capacity: unitsPerDaySchema,
+  reachable_customers_month: reachableCustomersSchema,
+  purchases_per_customer_month: purchasesPerCustomerSchema,
 };
 
 export const versionNameSchema = requiredText(80);

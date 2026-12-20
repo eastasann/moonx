@@ -618,7 +618,10 @@ describe("H3 POST /api/v1/history/batches/{batchId}/revert", () => {
     expect(response.status).toBe(200);
     const result = historyBatchRevertResultSchema.parse(await response.json());
     expect(result.reverted).toBe(2);
-    expect((await answerOf(team, "V.01.WHO"))?.text).toBe("Offices");
+    const who = await answerOf(team, "V.01.WHO");
+    expect(who?.text).toBe("Offices");
+    // The text the revert put back took in the numbers as they are now (SDD 5.7).
+    expect(who?.numbersSeenAt).toEqual(who?.updatedAt ?? null);
     expect((await answerOf(team, "V.01.WHY_THEM"))?.text).toBeNull();
     const rows = await db
       .select()

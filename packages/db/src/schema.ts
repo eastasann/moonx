@@ -163,6 +163,8 @@ export const economicsField = pgEnum("economics_field", [
   "units_expected",
   "units_strong",
   "units_capacity",
+  "reachable_customers_month",
+  "purchases_per_customer_month",
 ]);
 export const evidenceTargetType = pgEnum("evidence_target_type", [
   "validation_answer",
@@ -657,6 +659,9 @@ export const validationAnswers = pgTable(
     questionKey: text().notNull(), // e.g. "V.01.WHO", "V.08.WORTH"
     text: text(), // For choice questions, the chosen value
     ...fauColumns(),
+    // When the answer's text last took in the numbers it uses (SDD 5.7). Null on answers
+    // saved before the column: they read updated_at instead.
+    numbersSeenAt: ts(),
     ...versioned(),
     ...timestamps(),
   },

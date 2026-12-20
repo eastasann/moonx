@@ -227,10 +227,18 @@ function keyedStore(
       const values = columnsOf(
         options.content(content as Record<string, unknown>, []),
       );
+      // An answer whose text a restore changes took in the numbers as they are now
+      // (SDD 5.7), as V3 does.
+      const seen =
+        options.table === validationAnswers &&
+        (row?.text ?? null) !== (values.text ?? null)
+          ? { numbersSeenAt: at }
+          : {};
       if (row === undefined) {
         await tx.insert(table).values({
           ...options.key,
           ...values,
+          ...seen,
           lockVersion: 1,
           updatedById: userId,
           createdAt: at,
@@ -241,6 +249,7 @@ function keyedStore(
           .update(table)
           .set({
             ...values,
+            ...seen,
             lockVersion: stored.lockVersion + 1,
             updatedAt: at,
             updatedById: userId,

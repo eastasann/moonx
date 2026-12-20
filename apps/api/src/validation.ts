@@ -31,6 +31,7 @@ import {
   type Confidence,
   countChars,
   economicsFieldSchema,
+  economicsInputFieldSchema,
   errorBodySchema,
   evidenceCreateSchema,
   evidenceRemovalSchema,
@@ -875,7 +876,15 @@ export function validationRoutes({ access, db, now }: ValidationRoutesOptions) {
               "A Fact needs evidence: attach it through V4 with setFact",
             );
           }
-          const values = { text: nextText, fau, confidence };
+          // A save that changes the text took in the numbers as they are now, so the
+          // answer's "numbers changed" notice starts again from here (SDD 5.7).
+          const textChanged = (current?.text ?? null) !== nextText;
+          const values = {
+            text: nextText,
+            fau,
+            confidence,
+            ...(textChanged ? { numbersSeenAt: at } : {}),
+          };
           if (current === undefined) {
             await createKeyedItem(
               tx,
@@ -969,6 +978,16 @@ export function validationRoutes({ access, db, now }: ValidationRoutesOptions) {
         const result = await writeInScope(db, scope, at, async (tx) => {
           // Read under the idea's lock, which a template migration takes too.
           const { sections } = await validationTemplate(tx, validationId);
+          // A number the database holds but 18 does not take yet takes no evidence; V5
+          // still removes evidence from one (lockTarget reads every number).
+          if (
+            body.target.type === "economics_input" &&
+            body.target.key != null &&
+            economicsFieldSchema.safeParse(body.target.key).success &&
+            !economicsInputFieldSchema.safeParse(body.target.key).success
+          ) {
+            throw invalid("target.key", "invalid_value", "Not a number of 18");
+          }
           const target = await lockTarget(
             tx,
             validationId,

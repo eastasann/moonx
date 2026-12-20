@@ -5,7 +5,7 @@ import {
   confidenceSchema,
   costCategorySchema,
   dateOnlySchema,
-  economicsFieldSchema,
+  economicsInputFieldSchema,
   economicsResultSchema,
   evidenceSchema,
   linkTargetSchema,
@@ -277,17 +277,17 @@ export const costItemSchema = versionedSchema.extend({
 export type CostItem = z.infer<typeof costItemSchema>;
 
 export const economicsInputSchema = versionedSchema.extend({
-  fieldKey: economicsFieldSchema,
+  fieldKey: economicsInputFieldSchema,
   value: z.number().nullable(),
   classification: classificationSchema,
   commentCount: z.int().nonnegative(),
 });
 export type EconomicsInput = z.infer<typeof economicsInputSchema>;
 
-/** The seven numbers of 18, in the order of `economicsFieldSchema`, unsaved ones empty at version 0. */
+/** The numbers of 18, in the order of `economicsInputFieldSchema`, unsaved ones empty at version 0. */
 const allEconomicsInputsSchema = z
   .array(economicsInputSchema)
-  .length(economicsFieldSchema.options.length);
+  .length(economicsInputFieldSchema.options.length);
 
 /** V12. Rows by table (startup, monthly fixed, variable), each in its order. */
 export const costsSchema = z.object({
@@ -335,7 +335,7 @@ export const economicsSchema = z.object({
 /** The path of V16. */
 export const economicsInputParamsSchema = z.object({
   validationId: z.string(),
-  fieldKey: economicsFieldSchema,
+  fieldKey: economicsInputFieldSchema,
 });
 
 /** The body of V16 `PUT /api/v1/validations/{validationId}/economics/{fieldKey}`. */

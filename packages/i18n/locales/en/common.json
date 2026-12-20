@@ -75,7 +75,9 @@
     "units_conservative": "Conservative",
     "units_expected": "Expected",
     "units_strong": "Strong",
-    "units_capacity": "Capacity limit"
+    "units_capacity": "Capacity limit",
+    "reachable_customers_month": "Reachable customers / month",
+    "purchases_per_customer_month": "Purchases per customer / month"
   },
   "itemLabel": {
     "question": "{{section}} {{title}}",
@@ -123,7 +125,11 @@
     "payback_months": "Payback",
     "simple_roi": "ROI",
     "capacity_units_day": "Capacity limit",
-    "operating_days": "Operating days"
+    "operating_days": "Operating days",
+    "reachable_customers_month": "Reachable customers / month",
+    "purchases_per_customer_month": "Purchases per customer / month",
+    "reachable_units_month": "Reachable sales / month",
+    "break_even_customers_month": "Customers needed / month"
   },
   "sourceType": {
     "google_maps_reviews": "Google Maps / Reviews",
@@ -145,6 +151,8 @@
     "not_recovered": "Not recovered: Expected profit is zero or negative",
     "empty": "Empty",
     "unknown": "Unknown",
+    "needs_reachable_customers": "Needs reachable customers",
+    "needs_purchases_per_customer": "Needs purchases per customer",
     "none": "-"
   },
   "scenario": {

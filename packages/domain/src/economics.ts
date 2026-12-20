@@ -606,5 +606,22 @@ export const keyMetricOf = (metrics: KeyMetrics, key: string): MetricValue => {
   const metric = metrics[key];
   if (metric !== undefined) return metric;
   if (key.startsWith(COST_ROW_METRIC_PREFIX)) return missing("empty");
+  if ((FUTURE_METRIC_KEYS as readonly string[]).includes(key)) {
+    return missing("empty");
+  }
   throw new Error(`No key metric ${key}`);
 };
+
+/**
+ * Key metrics of design-spec 6.4 the release after this one calculates: the reachable
+ * customers and sales, and the customers break-even needs. A template or snapshot that
+ * names them, written by that release before a rollback to this one, reads them as Empty
+ * instead of failing (04_deployment-procedure.md 4.1). Not in `KEY_METRIC_KEYS`, so no
+ * template can name them here.
+ */
+export const FUTURE_METRIC_KEYS = [
+  "reachable_customers_month",
+  "purchases_per_customer_month",
+  "reachable_units_month",
+  "break_even_customers_month",
+] as const;

@@ -16,7 +16,7 @@ import {
   costsSchema,
   type EconomicsInput,
   type EconomicsResult,
-  economicsFieldSchema,
+  economicsInputFieldSchema,
   economicsInputParamsSchema,
   economicsInputSaveSchema,
   economicsInputSchema,
@@ -151,8 +151,8 @@ async function costItemViews(
 }
 
 /**
- * The seven numbers of 18 (SDD 5.7 EconomicsInput), in the order of
- * `economicsFieldSchema`: one not saved yet is empty at version 0.
+ * The numbers of 18 (SDD 5.7 EconomicsInput), in the order of
+ * `economicsInputFieldSchema`: one not saved yet is empty at version 0.
  */
 async function inputViews(
   db: Executor,
@@ -161,7 +161,7 @@ async function inputViews(
   rows: readonly InputRow[],
 ): Promise<EconomicsInput[]> {
   const byField = new Map(rows.map((row) => [row.fieldKey, row]));
-  const refs = economicsFieldSchema.options.map((field) => ({
+  const refs = economicsInputFieldSchema.options.map((field) => ({
     type: "economics_input" as const,
     id: validationId,
     key: field,

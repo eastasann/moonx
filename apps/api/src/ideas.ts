@@ -267,6 +267,8 @@ async function duplicateIdea(
   ).map(({ id, ...row }) => ({
     ...row,
     ...fresh,
+    // The copy's answers start from the numbers the copy has (SDD 5.7).
+    numbersSeenAt: at,
     id: crypto.randomUUID(),
     validationId,
     lockVersion: 1,

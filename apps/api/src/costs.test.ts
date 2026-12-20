@@ -866,6 +866,26 @@ describe("V15 and V16 unit economics", () => {
     ).toHaveLength(1);
   });
 
+  test("V16 refuses the numbers the database holds but 18 does not take yet", async () => {
+    const team = await newTeam();
+    for (const field of [
+      "reachable_customers_month",
+      "purchases_per_customer_month",
+    ]) {
+      const response = await saveNumber(team, field, {
+        value: 1,
+        lockVersion: 0,
+      });
+      expect({ field, status: response.status }).toEqual({
+        field,
+        status: 422,
+      });
+    }
+    expect(
+      await historyOf(team.validationId, "reachable_customers_month"),
+    ).toEqual([]);
+  });
+
   test("V16 checks each field by its own rule, and F/A/U as every number", async () => {
     const team = await newTeam();
     const cases: [string, Record<string, unknown>, string, string?][] = [

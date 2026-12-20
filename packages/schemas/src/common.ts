@@ -95,6 +95,7 @@ export const costCategorySchema = z.enum([
 ]);
 export type CostCategory = z.infer<typeof costCategorySchema>;
 
+/** Every number of a validation the DB holds, as `economics_field` lists them. */
 export const economicsFieldSchema = z.enum([
   "selling_price",
   "operating_days",
@@ -103,8 +104,27 @@ export const economicsFieldSchema = z.enum([
   "units_expected",
   "units_strong",
   "units_capacity",
+  "reachable_customers_month",
+  "purchases_per_customer_month",
 ]);
 export type EconomicsField = z.infer<typeof economicsFieldSchema>;
+
+/**
+ * The numbers 18 takes and V15・V16 read and write, in 18's order. The last two of
+ * `economicsFieldSchema` are read (history, links, evidence) but not written yet: the
+ * release that writes them comes after the one that lets every version read them
+ * (04_deployment-procedure.md 4.1).
+ */
+export const economicsInputFieldSchema = z.enum([
+  "selling_price",
+  "operating_days",
+  "target_margin",
+  "units_conservative",
+  "units_expected",
+  "units_strong",
+  "units_capacity",
+]);
+export type EconomicsInputField = z.infer<typeof economicsInputFieldSchema>;
 
 export const executionTypeSchema = z.enum([
   "milestone",
@@ -424,6 +444,8 @@ export const metricReasonSchema = z.enum([
   "not_recovered",
   "empty",
   "unknown",
+  "needs_reachable_customers",
+  "needs_purchases_per_customer",
 ]);
 export type MetricReason = z.infer<typeof metricReasonSchema>;
 
